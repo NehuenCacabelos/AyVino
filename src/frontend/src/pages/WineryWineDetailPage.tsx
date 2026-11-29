@@ -11,6 +11,7 @@ export default function WineryWineDetailPage() {
       wineId={wineId}
       backTo="/bodega/vinos"
       ownerCheckWineryId={winery?.id}
+      embedded={true}
     />
   );
 }

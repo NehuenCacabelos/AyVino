@@ -262,6 +262,7 @@ export interface WineDetailViewProps {
   reviews?: WineReviewItem[];
   ownerMode?: boolean;
   ownerBackTo?: string;
+  embedded?: boolean;
   isRealWine?: boolean;
   isNewMode?: boolean;
   rawWine?: WineResponseDto | null;
@@ -280,6 +281,7 @@ export default function WineDetailView({
   reviews: propReviews,
   ownerMode = false,
   ownerBackTo = '/bodega/vinos',
+  embedded = false,
   isRealWine = false,
   isNewMode = false,
   rawWine,
@@ -1524,8 +1526,14 @@ export default function WineDetailView({
     : (activeVintage.imageId ? imageUrl(activeVintage.imageId, 'detail')! : (activeVintage.imageUrl ? activeVintage.imageUrl.replace('variant=bottle', 'variant=detail') : null));
 
   return (
-    <main className="w-full min-h-screen bg-[#0a0a0c] text-[#e5e1e4] antialiased selection:bg-[#722f37] selection:text-white pt-24 sm:pt-28 pb-20">
-      <div className="max-w-7xl mx-auto px-6 py-8">
+    <main
+      className={
+        embedded
+          ? 'w-full text-[#e5e1e4] antialiased selection:bg-[#722f37] selection:text-white pb-20'
+          : 'w-full min-h-screen bg-[#0a0a0c] text-[#e5e1e4] antialiased selection:bg-[#722f37] selection:text-white pt-24 sm:pt-28 pb-20'
+      }
+    >
+      <div className={embedded ? 'max-w-7xl mx-auto px-6 pb-8' : 'max-w-7xl mx-auto px-6 py-8'}>
         
         {/* Navegación de Retorno Minimalista */}
         <div className="mb-8">

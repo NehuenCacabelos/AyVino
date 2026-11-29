@@ -47,6 +47,7 @@ export default function WineryNewWinePage() {
     <WineDetailView
       wine={emptyWine}
       ownerMode={true}
+      embedded={true}
       isNewMode={true}
       isRealWine={false}
     />
