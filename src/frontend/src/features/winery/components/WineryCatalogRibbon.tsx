@@ -1,4 +1,4 @@
-import { Wine, Layers, CheckCircle2, Clock, AlertTriangle } from 'lucide-react';
+import { Wine, Layers, Clock, AlertTriangle } from 'lucide-react';
 import type { WineryCatalogTotalsDto } from '../types/catalog';
 
 export interface WineryCatalogRibbonProps {
@@ -14,8 +14,8 @@ export default function WineryCatalogRibbon({
     <div
       className={
         isWineryPending
-          ? 'grid grid-cols-2 md:grid-cols-4 gap-3'
-          : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3'
+          ? 'grid grid-cols-2 md:grid-cols-3 gap-3'
+          : 'grid grid-cols-2 lg:grid-cols-4 gap-3'
       }
     >
       {/* 1. Etiquetas */}
@@ -33,11 +33,11 @@ export default function WineryCatalogRibbon({
         </div>
       </div>
 
-      {/* 2. Añadas Totales */}
+      {/* 2. Cosechas */}
       <div className="p-4 rounded-2xl bg-[#121015] border border-white/5 flex items-center justify-between shadow-sm">
         <div>
           <span className="text-[10px] font-mono uppercase tracking-widest text-neutral-400 block mb-1">
-            Añadas totales
+            Cosechas
           </span>
           <span className="font-serif text-2xl font-bold text-zinc-100">
             {totals.vintages}
@@ -48,22 +48,7 @@ export default function WineryCatalogRibbon({
         </div>
       </div>
 
-      {/* 3. Publicadas */}
-      <div className="p-4 rounded-2xl bg-[#121015] border border-white/5 flex items-center justify-between shadow-sm">
-        <div>
-          <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-400/80 block mb-1">
-            Publicadas
-          </span>
-          <span className="font-serif text-2xl font-bold text-emerald-400">
-            {totals.vintagesApproved}
-          </span>
-        </div>
-        <div className="p-2.5 rounded-xl bg-emerald-950/40 border border-emerald-900/40 text-emerald-300">
-          <CheckCircle2 className="w-4 h-4" />
-        </div>
-      </div>
-
-      {/* 4. En Revisión */}
+      {/* 3. En Revisión */}
       <div className="p-4 rounded-2xl bg-[#121015] border border-white/5 flex items-center justify-between shadow-sm">
         <div>
           <span className="text-[10px] font-mono uppercase tracking-widest text-amber-300/80 block mb-1">
@@ -78,9 +63,9 @@ export default function WineryCatalogRibbon({
         </div>
       </div>
 
-      {/* 5. Rechazadas (solo para bodega aprobada) */}
+      {/* 4. Rechazadas (solo para bodega aprobada) */}
       {!isWineryPending && (
-        <div className="p-4 rounded-2xl bg-[#121015] border border-white/5 flex items-center justify-between shadow-sm col-span-2 sm:col-span-1">
+        <div className="p-4 rounded-2xl bg-[#121015] border border-white/5 flex items-center justify-between shadow-sm">
           <div>
             <span className="text-[10px] font-mono uppercase tracking-widest text-neutral-400 block mb-1">
               Rechazadas

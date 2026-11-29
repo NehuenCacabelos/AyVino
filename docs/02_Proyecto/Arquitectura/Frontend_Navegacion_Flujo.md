@@ -178,7 +178,7 @@ flowchart TD
   - Mapa Leaflet de terruño de solo lectura y resumen de catálogo oficial.
 
 ### 2.7 "Mi catálogo" de la Bodega (`WineryCatalogPage.tsx` en `/bodega/vinos`)
-- Cinta de totales consolidados (`WineryCatalogRibbon`: etiquetas, añadas totales, publicadas, en revisión, borradores o rechazadas).
+- Cinta de totales consolidados (`WineryCatalogRibbon`: etiquetas, cosechas, en revisión y rechazadas para bodegas aprobadas).
 - Barra de herramientas con búsqueda instantánea, selectores por tipo, uva, año y estado de añada, orden (nombre, valoración, año más reciente) y alternador de vista grilla/lista (`WineryCatalogToolbar`).
 - Tarjetas de vino con silueta estilizada o foto de la añada más reciente, uva principal y porcentaje, rango de años y badges de estado (`WineryCatalogCard`). Paginación cliente de 12 por página.
 - Soporte integral para bodegas en revisión (`Pending`): las añadas en revisión se visualizan como borradores privados.
