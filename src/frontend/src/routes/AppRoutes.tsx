@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
-import { lazy, Suspense } from 'react';
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { lazy, Suspense, type ReactNode } from 'react';
+import { createBrowserRouter, Navigate, useParams } from 'react-router-dom';
 import RootLayout from '../components/layout/RootLayout';
 import AppLayout from '../components/layout/AppLayout';
 import RouteErrorElement from '../components/layout/RouteErrorElement';
@@ -113,6 +113,34 @@ function DashboardRoute() {
   return <DashboardPage />;
 }
 
+/**
+ * Redirige a usuarios con rol Winery fuera de rutas exclusivas de usuario común.
+ */
+function WineryRedirect({ to, children }: { to: string; children: ReactNode }) {
+  const { user } = useAuth();
+  if (user?.role === 'Winery') {
+    return <Navigate to={to} replace />;
+  }
+  return <>{children}</>;
+}
+
+/**
+ * Evita que una bodega entre a su propio /perfil/:username editable de usuario común.
+ */
+function ProfileRoute() {
+  const { username } = useParams<{ username: string }>();
+  const { user } = useAuth();
+  if (
+    user?.role === 'Winery' &&
+    username &&
+    user.username &&
+    username.toLowerCase() === user.username.toLowerCase()
+  ) {
+    return <Navigate to="/bodega/perfil" replace />;
+  }
+  return <ProfilePage />;
+}
+
 export const router = createBrowserRouter([
   {
     element: <RootLayout />,
@@ -203,9 +231,11 @@ export const router = createBrowserRouter([
           {
             path: '/cava',
             element: (
-              <Suspense fallback={<RouteFallbackLoader />}>
-                <CavaPage />
-              </Suspense>
+              <WineryRedirect to="/bodega/dashboard">
+                <Suspense fallback={<RouteFallbackLoader />}>
+                  <CavaPage />
+                </Suspense>
+              </WineryRedirect>
             ),
           },
           {
@@ -219,9 +249,11 @@ export const router = createBrowserRouter([
           {
             path: '/catalogo',
             element: (
-              <Suspense fallback={<RouteFallbackLoader />}>
-                <CatalogPage />
-              </Suspense>
+              <WineryRedirect to="/bodega/vinos">
+                <Suspense fallback={<RouteFallbackLoader />}>
+                  <CatalogPage />
+                </Suspense>
+              </WineryRedirect>
             ),
           },
           {
@@ -235,9 +267,11 @@ export const router = createBrowserRouter([
           {
             path: '/cuenta',
             element: (
-              <Suspense fallback={<RouteFallbackLoader />}>
-                <AccountPage />
-              </Suspense>
+              <WineryRedirect to="/bodega/configuracion">
+                <Suspense fallback={<RouteFallbackLoader />}>
+                  <AccountPage />
+                </Suspense>
+              </WineryRedirect>
             ),
           },
           {
@@ -252,7 +286,7 @@ export const router = createBrowserRouter([
         path: '/perfil/:username',
         element: (
           <Suspense fallback={<RouteFallbackLoader />}>
-            <ProfilePage />
+            <ProfileRoute />
           </Suspense>
         ),
       },
