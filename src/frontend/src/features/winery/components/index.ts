@@ -24,3 +24,8 @@ export { default as WineryBanner } from './WineryBanner';
 export { default as WineryPublicTopBar } from './WineryPublicTopBar';
 export { default as WineryReadOnlyMap } from './WineryReadOnlyMap';
 export { default as WineryPublicCatalogCard } from './WineryPublicCatalogCard';
+export { default as WineryClaimCandidateCard } from './WineryClaimCandidateCard';
+export { default as WineryClaimFiltersBar, type ClaimReviewsFilter } from './WineryClaimFiltersBar';
+export { default as WineryClaimActionBar } from './WineryClaimActionBar';
+export { default as WineryProfileHeader } from './WineryProfileHeader';
+export { default as WineryProfileOverviewContent } from './WineryProfileOverviewContent';

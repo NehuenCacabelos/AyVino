@@ -7,6 +7,7 @@ export interface RealWineEditViewProps {
   wineId: string | undefined;
   backTo: string;
   ownerCheckWineryId?: number | null;
+  embedded?: boolean;
 }
 
 /**
@@ -18,6 +19,7 @@ export default function RealWineEditView({
   wineId,
   backTo,
   ownerCheckWineryId,
+  embedded = false,
 }: RealWineEditViewProps) {
   const {
     wine,
@@ -101,6 +103,7 @@ export default function RealWineEditView({
       reviews={wine.reviews}
       ownerMode={true}
       ownerBackTo={backTo}
+      embedded={embedded}
       isRealWine={true}
       rawWine={rawWine}
       rawVintages={rawVintages}

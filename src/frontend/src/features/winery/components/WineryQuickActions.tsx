@@ -17,7 +17,7 @@ export default function WineryQuickActions({ wineryId, isApproved }: WineryQuick
     {
       title: 'Publicar etiqueta',
       description: 'Creá una nueva ficha técnica con su corte de uvas, añada inicial y temperaturas recomendadas.',
-      to: '/bodega/vinos',
+      to: '/bodega/vinos/nuevo',
       icon: Plus,
       badge: 'Catálogo',
       color: 'rose',

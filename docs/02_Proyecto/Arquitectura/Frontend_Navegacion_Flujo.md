@@ -168,17 +168,14 @@ flowchart TD
   3. **Cuenta del responsable**: Nombre de usuario y correo electrónico en modo solo lectura (`getCurrentUserApi`).
   4. **Seguridad y acceso**: Cambio de contraseña con validación de 8 caracteres y revelador de clave (`changePasswordApi`).
 
-### 2.6 Ficha Institucional de Bodega (`WineryOverviewPage.tsx` en `/bodega/perfil`)
-- Ficha de perfil estilo `ProfilePage`:
-  - Banner vitivinícola degradado determinista calculado con `getBannerThemeByUsername(winery.name)`.
-  - Logo circular con aro `ring-4` superpuesto sobre el banner.
-  - Nombre en Serif grande, badges de estado oficial, terruño y año de fundación.
-  - Botones de acción: *"Editar configuración"* (hacia `/bodega/configuracion`) y *"Ver cómo lo ven los usuarios"* (hacia `/bodegas/:id`, siempre habilitado).
-  - Cinta de datos compacta en `#17151a` (etiquetas, cosechas, seguidores y puntaje de la comunidad).
-  - Mapa Leaflet de terruño de solo lectura y resumen de catálogo oficial.
+### 2.6 Perfil de Bodega del Dueño (`WineryOwnerProfileLayout.tsx` en `/bodega/perfil`)
+- Integrado en `WineryLayout` (sin barra superior ni footer duplicados; `WineryLayout` cede modo full-bleed `pt-16` sobre `#0b0b0e` para `/bodega/perfil*`), replicando de borde a borde la estructura visual de `/bodegas/:id` mediante los componentes compartidos `WineryProfileHeader` y `WineryProfileOverviewContent`:
+  - Cabecera full-bleed con `WineryBanner` de ancho completo, logo circular superpuesto con `ring-4`, nombre, badge oficial (si aplica), ubicación, año de fundación, enlace externo al sitio web mostrando la URL sin `https://` y métricas de seguidores/valoración.
+  - Acción única en cabecera: *"Editar configuración"* hacia `/bodega/configuracion` (sin *"Seguir bodega"*, sin *"Ver cómo lo ven los usuarios"* ni banner de vista previa).
+  - Pestañas `NavLink` parametrizadas por `basePath = '/bodega/perfil'`: *"La bodega"* (`/bodega/perfil`, índice con `WineryPublicOverviewPage`) y *"Catálogo"* (`/bodega/perfil/catalogo`, reutilizando `WineryPublicCatalogPage`). La ruta heredada `/bodega/perfil/editar` redirige a `/bodega/configuracion`.
 
 ### 2.7 "Mi catálogo" de la Bodega (`WineryCatalogPage.tsx` en `/bodega/vinos`)
-- Cinta de totales consolidados (`WineryCatalogRibbon`: etiquetas, añadas totales, publicadas, en revisión, borradores o rechazadas).
+- Cinta de totales consolidados (`WineryCatalogRibbon`: etiquetas, cosechas, en revisión y rechazadas para bodegas aprobadas).
 - Barra de herramientas con búsqueda instantánea, selectores por tipo, uva, año y estado de añada, orden (nombre, valoración, año más reciente) y alternador de vista grilla/lista (`WineryCatalogToolbar`).
 - Tarjetas de vino con silueta estilizada o foto de la añada más reciente, uva principal y porcentaje, rango de años y badges de estado (`WineryCatalogCard`). Paginación cliente de 12 por página.
 - Soporte integral para bodegas en revisión (`Pending`): las añadas en revisión se visualizan como borradores privados.

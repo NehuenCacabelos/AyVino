@@ -146,4 +146,33 @@ describe('WineryLayout Component', () => {
     expect(screen.queryByText(/gestión y supervisión del ecosistema/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /registrar mi bodega/i })).not.toBeInTheDocument();
   });
+
+  it('en /bodega/perfil renderiza el Outlet full-bleed sobre #0b0b0e sin envoltorio max-w-7xl ni pt-24', () => {
+    vi.spyOn(useMyWineryHook, 'useMyWinery').mockReturnValue({
+      winery: mockWinery,
+      isLoading: false,
+      error: null,
+      isNotFound: false,
+      reload: vi.fn(),
+    });
+
+    const { container } = render(
+      <MemoryRouter initialEntries={['/bodega/perfil']}>
+        <Routes>
+          <Route path="/bodega" element={<WineryLayout />}>
+            <Route path="perfil" element={<div data-testid="profile-child">Perfil Full-Bleed</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByTestId('profile-child')).toBeInTheDocument();
+    const rootShell = container.firstElementChild;
+    expect(rootShell?.className).toContain('bg-[#0b0b0e]');
+
+    const contentContainer = screen.getByTestId('profile-child').parentElement;
+    expect(contentContainer?.className).toContain('pt-16');
+    expect(contentContainer?.className).not.toContain('max-w-7xl');
+    expect(contentContainer?.className).not.toContain('pt-24');
+  });
 });

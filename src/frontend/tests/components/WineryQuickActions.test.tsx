@@ -23,7 +23,7 @@ describe('WineryQuickActions', () => {
     expect(screen.queryByText('Explorar catálogo general')).not.toBeInTheDocument();
 
     const links = screen.getAllByRole('link');
-    expect(links.some((l) => l.getAttribute('href') === '/bodega/vinos')).toBe(true);
+    expect(links.some((l) => l.getAttribute('href') === '/bodega/vinos/nuevo')).toBe(true);
     expect(links.some((l) => l.getAttribute('href') === '/bodega/reclamar')).toBe(true);
     expect(links.some((l) => l.getAttribute('href') === '/catalogo')).toBe(false);
   });
