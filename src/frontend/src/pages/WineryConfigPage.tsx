@@ -44,6 +44,9 @@ import { cn } from '../lib/utils';
 
 type ActiveConfigSection = 'info' | 'region' | 'account' | 'security';
 
+const DARK_SCROLLBAR_CLASS =
+  '[scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.18)_transparent]';
+
 function extractErrorMessage(err: unknown, defaultMsg: string): string {
   if (isAxiosError<{ detail?: string; title?: string; errors?: Record<string, string[]> }>(err)) {
     if (err.response?.status === 401) {
@@ -494,7 +497,12 @@ export default function WineryConfigPage() {
         {/* ========================================================= */}
         {/* BARRA LATERAL (SIDEBAR) */}
         {/* ========================================================= */}
-        <aside className="w-full md:w-72 lg:w-80 shrink-0 border-b md:border-b-0 md:border-r border-white/5 p-6 sm:p-8 flex flex-col justify-between bg-[#121015]/80 overflow-y-auto">
+        <aside
+          className={cn(
+            'w-full md:w-72 lg:w-80 shrink-0 border-b md:border-b-0 md:border-r border-white/5 p-6 sm:p-8 flex flex-col justify-between bg-[#121015]/80 overflow-y-auto',
+            DARK_SCROLLBAR_CLASS,
+          )}
+        >
           <div className="space-y-6">
             {/* Bloque Identidad de la Bodega */}
             <div className="flex flex-col items-center text-center">
@@ -728,7 +736,12 @@ export default function WineryConfigPage() {
         {/* ========================================================= */}
         {/* PANEL PRINCIPAL */}
         {/* ========================================================= */}
-        <section className="flex-1 p-6 sm:p-10 md:p-12 flex flex-col justify-between overflow-y-auto bg-[#0b0b0e]">
+        <section
+          className={cn(
+            'flex-1 p-6 sm:p-10 md:p-12 flex flex-col justify-between overflow-y-auto bg-[#0b0b0e]',
+            DARK_SCROLLBAR_CLASS,
+          )}
+        >
           <div className="max-w-3xl w-full">
             {/* Cabecera Limpia */}
             <div className="border-b border-white/5 pb-4 mb-6">
@@ -914,7 +927,10 @@ export default function WineryConfigPage() {
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Contá la historia del viñedo, el terruño, los métodos de vinificación y la tradición familiar..."
-                    className="w-full p-3 rounded-md bg-[#121015] border border-white/10 text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-1 focus:ring-rose-500/50 transition-colors resize-none leading-relaxed"
+                    className={cn(
+                      'w-full p-3 rounded-md bg-[#121015] border border-white/10 text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-1 focus:ring-rose-500/50 transition-colors resize-none leading-relaxed',
+                      DARK_SCROLLBAR_CLASS,
+                    )}
                   />
                   {infoErrors.description && (
                     <p className="text-[11px] text-rose-400 mt-1">{infoErrors.description}</p>
