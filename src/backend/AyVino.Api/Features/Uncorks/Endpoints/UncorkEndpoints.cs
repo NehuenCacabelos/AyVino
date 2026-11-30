@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using AyVino.Api.Common.Constants;
 using AyVino.Api.Common.Security;
 using AyVino.Api.Features.Uncorks.DTOs;
 using AyVino.Api.Features.Uncorks.Services;
@@ -14,7 +15,7 @@ public static class UncorkEndpoints
     {
         var group = app.MapGroup("/api/users/me/uncorks")
             .WithTags("Uncorks")
-            .RequireAuthorization();
+            .RequireAuthorization(AppPolicies.RequireNonWinery);
 
         group.MapGet("/", async (
             ClaimsPrincipal user,

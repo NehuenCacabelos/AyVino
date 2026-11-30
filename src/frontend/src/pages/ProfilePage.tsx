@@ -279,8 +279,8 @@ export default function ProfilePage() {
     <div className="min-h-screen bg-[#0b0b0e] text-neutral-100 font-sans flex flex-col justify-between selection:bg-rose-900 selection:text-white">
       {/* 1. Top Bar Contextual Slim (reemplaza al Navbar global) */}
       <ProfileTopBar
-        backTo="/dashboard"
-        backLabel="Volver a Explorar"
+        backTo={currentUser?.role === 'Winery' ? '/bodega/dashboard' : '/dashboard'}
+        backLabel={currentUser?.role === 'Winery' ? 'Volver al panel' : 'Volver a Explorar'}
       />
 
       {/* 2. Contenido del Perfil con offset para ProfileTopBar fixed (h-14) */}

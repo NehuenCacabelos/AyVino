@@ -7,6 +7,8 @@ using AyVino.Api.Features.Audit.Services;
 using AyVino.Api.Features.Reviews.DTOs;
 using AyVino.Api.Features.Reviews.Repositories;
 using AyVino.Api.Features.Reviews.Validation;
+using AyVino.Api.Features.Wineries.Repositories;
+using AyVino.Api.Features.Wineries.Rules;
 using AyVino.Api.Features.Wines.Repositories;
 
 namespace AyVino.Api.Features.Reviews.Services;
@@ -14,23 +16,49 @@ namespace AyVino.Api.Features.Reviews.Services;
 public class ReviewService(
     IReviewRepository reviewRepository,
     IWineVintageRepository wineVintageRepository,
-    IAuditService? auditService = null) : IReviewService
+    IAuditService? auditService = null,
+    IWineRepository? wineRepository = null,
+    IWineryRepository? wineryRepository = null) : IReviewService
 {
-    public async Task<ReviewResponseDto> CreateAsync(CreateReviewRequestDto request, int userId, CancellationToken ct = default)
+    public async Task<ReviewResponseDto> CreateAsync(CreateReviewRequestDto request, Actor actor, CancellationToken ct = default)
     {
         ValidateRating(request.Rating);
 
-        if (!await wineVintageRepository.ExistsByIdAsync(request.WineVintageId, ct))
-            throw new NotFoundException($"Cosecha con ID {request.WineVintageId} no encontrada.");
+        if (string.Equals(actor.Role, AppRoles.Winery, StringComparison.Ordinal))
+        {
+            var vintage = await wineVintageRepository.GetByIdAsync(request.WineVintageId, ct)
+                ?? throw new NotFoundException($"Cosecha con ID {request.WineVintageId} no encontrada.");
 
-        if (await reviewRepository.ExistsForUserAndVintageAsync(userId, request.WineVintageId, ct))
+            if (wineRepository is null || wineryRepository is null)
+                throw new InvalidOperationException("No se configuraron los repositorios de vino/bodega para validar propiedad de reseña.");
+
+            var wine = await wineRepository.GetByIdAsync(vintage.WineId, ct)
+                ?? throw new NotFoundException($"Vino con ID {vintage.WineId} no encontrado.");
+
+            if (!wine.WineryId.HasValue)
+                throw new ForbiddenException("Una bodega solo puede reseñar sus propios vinos.");
+
+            var winery = await wineryRepository.GetByIdAsync(wine.WineryId.Value, ct);
+            if (!WineryAccessRules.IsOwner(winery, actor))
+                throw new ForbiddenException("Una bodega solo puede reseñar sus propios vinos.");
+        }
+        else
+        {
+            if (!await wineVintageRepository.ExistsByIdAsync(request.WineVintageId, ct))
+                throw new NotFoundException($"Cosecha con ID {request.WineVintageId} no encontrada.");
+        }
+
+        if (await reviewRepository.ExistsForUserAndVintageAsync(actor.UserId, request.WineVintageId, ct))
             throw new ConflictException("Ya reseñaste esta cosecha.");
 
-        var id = await reviewRepository.CreateAsync(request.ToEntity(userId), ct);
+        var id = await reviewRepository.CreateAsync(request.ToEntity(actor.UserId), ct);
 
         return await reviewRepository.GetResponseByIdAsync(id, ct)
             ?? throw new NotFoundException($"Review con ID {id} no encontrada.");
     }
+
+    public Task<ReviewResponseDto> CreateAsync(CreateReviewRequestDto request, int userId, CancellationToken ct = default)
+        => CreateAsync(request, new Actor(userId, AppRoles.User), ct);
 
     public async Task<ReviewResponseDto> UpdateAsync(int id, UpdateReviewRequestDto request, int userId, CancellationToken ct = default)
     {

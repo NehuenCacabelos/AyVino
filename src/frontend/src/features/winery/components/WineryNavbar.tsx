@@ -66,6 +66,7 @@ export default function WineryNavbar() {
     { label: 'Inicio', to: '/bodega/dashboard', end: true },
     { label: 'Mi catálogo', to: '/bodega/vinos', end: false },
     { label: 'Reclamar vinos', to: '/bodega/reclamar', end: false },
+    { label: 'Maridaje', to: '/maridaje', end: false },
     { label: 'Mi perfil', to: '/bodega/perfil', end: false },
   ];
 

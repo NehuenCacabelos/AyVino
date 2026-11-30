@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using AyVino.Api.Common.Constants;
 using AyVino.Api.Features.Cellars.DTOs;
 using AyVino.Api.Features.Cellars.Services;
 
@@ -8,7 +9,7 @@ public static class CellarItemEndpoints
 {
     public static IEndpointRouteBuilder MapCellarItemEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/cellars/{cellarId:int}/items").WithTags("Cellars").RequireAuthorization();
+        var group = app.MapGroup("/api/cellars/{cellarId:int}/items").WithTags("Cellars").RequireAuthorization(AppPolicies.RequireNonWinery);
 
         group.MapPost("/", async (int cellarId, AddCellarItemRequestDto request, ClaimsPrincipal user, ICellarItemService service, CancellationToken ct) =>
         {

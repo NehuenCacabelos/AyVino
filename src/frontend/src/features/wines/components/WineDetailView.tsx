@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import type { EditorialWine, WineReviewItem, WineVintageDetail } from '../data/editorialWines';
 import { useAuth } from '../../auth';
+import { useOptionalWinery } from '../../winery/context/WineryContext';
 import type { AppOutletContext } from '../../../components/layout/AppLayout';
 import type { CellarWine } from '../../cava';
 import QuickAddBottleModal from '../../cava/components/QuickAddBottleModal';
@@ -324,6 +325,10 @@ export default function WineDetailView({
   } = useQuickAddToCellar();
 
   const wineryId = wine.winery?.wineryId ?? wine.wineryId;
+  const isWineryViewer = user?.role === 'Winery';
+  const myWineryId = useOptionalWinery()?.winery?.id;
+  const isOwnWine = wineryId != null && myWineryId != null && Number(wineryId) === Number(myWineryId);
+  const canReview = !isWineryViewer || isOwnWine || ownerMode;
 
   // Formulario de reseña única por cosecha
   const [existingReview, setExistingReview] = useState<ReviewResponseDto | null>(null);
@@ -1420,7 +1425,7 @@ export default function WineDetailView({
 
   useEffect(() => {
     let isMounted = true;
-    if (isRealWine && !ownerMode && !isNewMode && activeVintage?.id) {
+    if (isRealWine && !ownerMode && !isNewMode && activeVintage?.id && canReview) {
       const vId = Number(activeVintage.id);
       if (!isNaN(vId) && vId > 0 && typeof getMyVintageReview === 'function') {
         const promise = getMyVintageReview(vId);
@@ -1450,7 +1455,7 @@ export default function WineDetailView({
     return () => {
       isMounted = false;
     };
-  }, [isRealWine, ownerMode, isNewMode, activeVintage?.id]);
+  }, [isRealWine, ownerMode, isNewMode, activeVintage?.id, canReview]);
 
   const handleOpenReviewForm = () => {
     setIsReviewFormOpen(true);
@@ -1538,10 +1543,10 @@ export default function WineDetailView({
         {/* Navegación de Retorno Minimalista */}
         <div className="mb-8">
           <Link
-            to={ownerMode ? ownerBackTo : '/dashboard#catalogo'}
+            to={ownerMode ? ownerBackTo : isWineryViewer ? '/bodega/dashboard' : '/dashboard#catalogo'}
             className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-neutral-400 hover:text-white transition-colors"
           >
-            ← Volver a explorar
+            {isWineryViewer && !ownerMode ? '← Volver al panel' : '← Volver a explorar'}
           </Link>
         </div>
 
@@ -1609,36 +1614,48 @@ export default function WineDetailView({
 
             {/* Botones de Acción Principales */}
             <div className="space-y-2">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={handleSaveToCellar}
-                  disabled={ownerMode || isNewMode ? true : undefined}
-                  title={ownerMode ? 'No podés guardar tus propios vinos en tu cava personal' : undefined}
+              {(!isWineryViewer || canReview) && (
+                <div
                   className={
-                    ownerMode || isNewMode
-                      ? 'h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm bg-neutral-800/40 border border-neutral-700/40 text-neutral-500 flex items-center justify-center gap-2 w-full cursor-not-allowed opacity-60'
-                      : 'h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm bg-rose-900/40 border border-rose-700/60 text-rose-100 hover:bg-rose-800/50 flex items-center justify-center gap-2 w-full cursor-pointer'
+                    !isWineryViewer && canReview
+                      ? 'grid grid-cols-1 sm:grid-cols-2 gap-2'
+                      : 'grid grid-cols-1 gap-2'
                   }
                 >
-                  <BookmarkPlus className="w-4 h-4 text-rose-200" />
-                  <span>Guardar en cava</span>
-                </button>
+                  {!isWineryViewer && (
+                    <button
+                      type="button"
+                      onClick={handleSaveToCellar}
+                      disabled={ownerMode || isNewMode ? true : undefined}
+                      title={ownerMode ? 'No podés guardar tus propios vinos en tu cava personal' : undefined}
+                      className={
+                        ownerMode || isNewMode
+                          ? 'h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm bg-neutral-800/40 border border-neutral-700/40 text-neutral-500 flex items-center justify-center gap-2 w-full cursor-not-allowed opacity-60'
+                          : 'h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm bg-rose-900/40 border border-rose-700/60 text-rose-100 hover:bg-rose-800/50 flex items-center justify-center gap-2 w-full cursor-pointer'
+                      }
+                    >
+                      <BookmarkPlus className="w-4 h-4 text-rose-200" />
+                      <span>Guardar en cava</span>
+                    </button>
+                  )}
 
-                <button
-                  type="button"
-                  onClick={handleOpenReviewForm}
-                  disabled={isNewMode}
-                  className={
-                    isNewMode
-                      ? 'h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm border border-neutral-700/60 bg-transparent hover:bg-neutral-800/40 text-neutral-300 flex items-center justify-center gap-2 w-full cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
-                      : 'h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm border border-neutral-700/60 bg-transparent hover:bg-neutral-800/40 text-neutral-300 flex items-center justify-center gap-2 w-full cursor-pointer'
-                  }
-                >
-                  <Edit3 className="w-4 h-4 text-neutral-400" />
-                  <span>{existingReview ? 'Editar reseña' : 'Escribir reseña'}</span>
-                </button>
-              </div>
+                  {canReview && (
+                    <button
+                      type="button"
+                      onClick={handleOpenReviewForm}
+                      disabled={isNewMode}
+                      className={
+                        isNewMode
+                          ? 'h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm border border-neutral-700/60 bg-transparent hover:bg-neutral-800/40 text-neutral-300 flex items-center justify-center gap-2 w-full cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
+                          : 'h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm border border-neutral-700/60 bg-transparent hover:bg-neutral-800/40 text-neutral-300 flex items-center justify-center gap-2 w-full cursor-pointer'
+                      }
+                    >
+                      <Edit3 className="w-4 h-4 text-neutral-400" />
+                      <span>{existingReview ? 'Editar reseña' : 'Escribir reseña'}</span>
+                    </button>
+                  )}
+                </div>
+              )}
 
               <button
                 type="button"
@@ -2360,32 +2377,34 @@ export default function WineDetailView({
                   </p>
                 </div>
                 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsReviewFormOpen((prev) => {
-                      const next = !prev;
-                      if (next && existingReview) {
-                        setNewReviewRating(existingReview.rating);
-                        setNewReviewComment(existingReview.comment || '');
-                      }
-                      return next;
-                    });
-                  }}
-                  disabled={isNewMode}
-                  className={
-                    isNewMode
-                      ? 'rounded-sm border border-rose-800/60 bg-rose-950/30 text-rose-200 hover:bg-rose-900/40 text-xs uppercase tracking-wider px-3.5 py-2 font-medium flex items-center gap-2 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
-                      : 'rounded-sm border border-rose-800/60 bg-rose-950/30 text-rose-200 hover:bg-rose-900/40 text-xs uppercase tracking-wider px-3.5 py-2 font-medium flex items-center gap-2 cursor-pointer transition-colors'
-                  }
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  <span>{isReviewFormOpen ? 'Cerrar formulario' : (existingReview ? 'Editar mi reseña' : '+ Dejar mi reseña')}</span>
-                </button>
+                {canReview && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsReviewFormOpen((prev) => {
+                        const next = !prev;
+                        if (next && existingReview) {
+                          setNewReviewRating(existingReview.rating);
+                          setNewReviewComment(existingReview.comment || '');
+                        }
+                        return next;
+                      });
+                    }}
+                    disabled={isNewMode}
+                    className={
+                      isNewMode
+                        ? 'rounded-sm border border-rose-800/60 bg-rose-950/30 text-rose-200 hover:bg-rose-900/40 text-xs uppercase tracking-wider px-3.5 py-2 font-medium flex items-center gap-2 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
+                        : 'rounded-sm border border-rose-800/60 bg-rose-950/30 text-rose-200 hover:bg-rose-900/40 text-xs uppercase tracking-wider px-3.5 py-2 font-medium flex items-center gap-2 cursor-pointer transition-colors'
+                    }
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>{isReviewFormOpen ? 'Cerrar formulario' : (existingReview ? 'Editar mi reseña' : '+ Dejar mi reseña')}</span>
+                  </button>
+                )}
               </div>
 
               {/* Formulario Interactivo */}
-              {isReviewFormOpen && (
+              {canReview && isReviewFormOpen && (
                 <form
                   onSubmit={handleSubmitReview}
                   className="bg-neutral-900/60 border border-neutral-800 p-6 rounded-lg space-y-5 animate-in fade-in duration-300 shadow-xl"
