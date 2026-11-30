@@ -1,4 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using System.Text;
 using AyVino.Api.Common.Data;
 using AyVino.Api.Common.Extensions;
@@ -219,6 +220,14 @@ builder.Services.AddAuthorization(options => {
     // Policy para usuarios Bodegas
     options.AddPolicy(AppPolicies.RequireWinery, policy => 
         policy.RequireRole(AppRoles.Winery));
+    // Policy para usuarios que NO son Bodegas (User y Admin)
+    options.AddPolicy(AppPolicies.RequireNonWinery, policy =>
+        policy.RequireAuthenticatedUser()
+              .RequireAssertion(ctx =>
+                  !ctx.User.IsInRole(AppRoles.Winery) &&
+                  !ctx.User.HasClaim(c =>
+                      (c.Type == ClaimTypes.Role || string.Equals(c.Type, "role", StringComparison.OrdinalIgnoreCase)) &&
+                      string.Equals(c.Value, AppRoles.Winery, StringComparison.OrdinalIgnoreCase))));
 });
 
 
