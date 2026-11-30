@@ -169,8 +169,8 @@ flowchart TD
   4. **Seguridad y acceso**: Cambio de contraseña con validación de 8 caracteres y revelador de clave (`changePasswordApi`).
 
 ### 2.6 Perfil de Bodega del Dueño (`WineryOwnerProfileLayout.tsx` en `/bodega/perfil`)
-- Embebido dentro de `WineryLayout` (sin barra superior ni footer duplicados), replicando la estructura visual de `/bodegas/:id` mediante los componentes compartidos `WineryProfileHeader` y `WineryProfileOverviewContent`:
-  - Cabecera contenida (`rounded-2xl overflow-hidden`) con `WineryBanner`, logo circular superpuesto con `ring-4`, nombre, badge oficial (si aplica), ubicación, año de fundación, enlace externo al sitio web mostrando la URL sin `https://` y métricas de seguidores/valoración.
+- Integrado en `WineryLayout` (sin barra superior ni footer duplicados; `WineryLayout` cede modo full-bleed `pt-16` sobre `#0b0b0e` para `/bodega/perfil*`), replicando de borde a borde la estructura visual de `/bodegas/:id` mediante los componentes compartidos `WineryProfileHeader` y `WineryProfileOverviewContent`:
+  - Cabecera full-bleed con `WineryBanner` de ancho completo, logo circular superpuesto con `ring-4`, nombre, badge oficial (si aplica), ubicación, año de fundación, enlace externo al sitio web mostrando la URL sin `https://` y métricas de seguidores/valoración.
   - Acción única en cabecera: *"Editar configuración"* hacia `/bodega/configuracion` (sin *"Seguir bodega"*, sin *"Ver cómo lo ven los usuarios"* ni banner de vista previa).
   - Pestañas `NavLink` parametrizadas por `basePath = '/bodega/perfil'`: *"La bodega"* (`/bodega/perfil`, índice con `WineryPublicOverviewPage`) y *"Catálogo"* (`/bodega/perfil/catalogo`, reutilizando `WineryPublicCatalogPage`). La ruta heredada `/bodega/perfil/editar` redirige a `/bodega/configuracion`.
 

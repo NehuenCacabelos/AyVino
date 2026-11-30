@@ -185,6 +185,15 @@ describe('WineryOwnerProfileLayout (/bodega/perfil)', () => {
     const viewCatalogLink = screen.getByRole('link', { name: /ver catálogo/i });
     expect(viewCatalogLink).toHaveAttribute('href', '/bodega/perfil/catalogo');
     expect(screen.getByTestId('mock-map-container')).toBeInTheDocument();
+
+    // Cabecera full-bleed (no encapsulada en card redondeada)
+    const bannerEl = screen.getByTestId('winery-banner-theme');
+    expect(bannerEl.parentElement?.className ?? '').not.toContain('rounded-2xl');
+    const profileHeader = screen
+      .getAllByRole('banner')
+      .find((el) => el.className.includes('bg-[#0b0b0e]') && el.className.includes('border-b'));
+    expect(profileHeader).toBeDefined();
+    expect(profileHeader?.firstElementChild?.className).toContain('max-w-7xl');
   });
 
   it('navega entre las pestañas /bodega/perfil y /bodega/perfil/catalogo manteniendo activa "Mi perfil" en WineryNavbar', async () => {

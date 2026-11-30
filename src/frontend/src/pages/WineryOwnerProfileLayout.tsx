@@ -16,7 +16,7 @@ const OWNER_PROFILE_BASE_PATH = '/bodega/perfil';
 /**
  * WineryOwnerProfileLayout Component (/bodega/perfil)
  * Layout del perfil del dueño dentro de WineryLayout (sin TopBar ni footer propios).
- * Reutiliza la cabecera y pestañas compartidas con la vidriera pública.
+ * Comparte exactamente la misma estructura visual full-bleed de /bodegas/:id.
  */
 export default function WineryOwnerProfileLayout() {
   const { winery } = useWinery();
@@ -102,12 +102,14 @@ export default function WineryOwnerProfileLayout() {
   // Estado 1: 404 (ej. bodega aún no visible en endpoint público)
   if (isNotFound) {
     return (
-      <div className="space-y-6 animate-in fade-in duration-200">
+      <main className="flex-1 flex flex-col items-center justify-center p-6 max-w-7xl mx-auto w-full space-y-6 animate-in fade-in duration-200">
         {winery && winery.status !== 'Approved' && (
-          <WineryStatusBanner status={winery.status} wineryName={winery.name} />
+          <div className="w-full max-w-xl">
+            <WineryStatusBanner status={winery.status} wineryName={winery.name} />
+          </div>
         )}
 
-        <div className="rounded-2xl bg-[#121015] border border-white/10 p-10 text-center space-y-4 shadow-xl max-w-xl mx-auto">
+        <div className="rounded-3xl bg-[#121015] border border-white/5 p-8 sm:p-10 text-center space-y-4 shadow-2xl max-w-md w-full">
           <div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mx-auto text-zinc-400">
             <Building2 className="w-7 h-7 text-rose-400/80" />
           </div>
@@ -127,63 +129,62 @@ export default function WineryOwnerProfileLayout() {
             </Link>
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 
   // Estado 2: Error con reintento
   if (error) {
     return (
-      <div className="rounded-2xl bg-[#121015] border border-white/10 p-10 text-center space-y-4 shadow-xl max-w-xl mx-auto">
-        <div className="w-14 h-14 rounded-2xl bg-rose-950/30 border border-rose-900/40 flex items-center justify-center mx-auto text-rose-400">
-          <AlertTriangle className="w-7 h-7" />
+      <main className="flex-1 flex items-center justify-center p-6 max-w-7xl mx-auto w-full">
+        <div className="rounded-3xl bg-[#121015] border border-white/5 p-8 text-center space-y-4 shadow-2xl max-w-md w-full">
+          <div className="w-14 h-14 rounded-2xl bg-rose-950/30 border border-rose-900/40 flex items-center justify-center mx-auto text-rose-400">
+            <AlertTriangle className="w-7 h-7" />
+          </div>
+          <h1 className="font-serif text-2xl font-medium text-white tracking-tight">
+            Ocurrió un inconveniente
+          </h1>
+          <p className="text-sm text-zinc-400 leading-relaxed font-sans">{error}</p>
+          <button
+            type="button"
+            onClick={() => void handleReload()}
+            className="px-5 py-2.5 rounded-xl bg-[#6e1a24] hover:bg-[#85222e] text-xs font-mono uppercase tracking-wider text-white transition-colors cursor-pointer shadow-lg"
+          >
+            Reintentar
+          </button>
         </div>
-        <h1 className="font-serif text-2xl font-medium text-white tracking-tight">
-          Ocurrió un inconveniente
-        </h1>
-        <p className="text-sm text-zinc-400 leading-relaxed font-sans">{error}</p>
-        <button
-          type="button"
-          onClick={() => void handleReload()}
-          className="px-5 py-2.5 rounded-xl bg-[#6e1a24] hover:bg-[#85222e] text-xs font-mono uppercase tracking-wider text-white transition-colors cursor-pointer shadow-lg"
-        >
-          Reintentar
-        </button>
-      </div>
+      </main>
     );
   }
 
-  // Estado 3: Carga con esqueletos
+  // Estado 3: Carga con esqueletos full-bleed
   if (isLoading || !profile) {
     return (
-      <div className="space-y-8">
-        <div className="rounded-2xl overflow-hidden border border-white/5 bg-[#0b0b0e]">
-          <div className="w-full h-44 sm:h-52 md:h-60 bg-zinc-900/40 animate-pulse" />
-          <div className="px-4 sm:px-6 lg:px-8 pb-6 -mt-14 sm:-mt-16">
-            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
-              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-zinc-900 border-4 border-[#0b0b0e] animate-pulse shrink-0" />
-              <div className="space-y-3 pt-4 sm:pt-16 flex-1 w-full">
-                <div className="h-8 w-64 bg-zinc-900 rounded-lg animate-pulse mx-auto sm:mx-0" />
-                <div className="h-4 w-40 bg-zinc-900/60 rounded animate-pulse mx-auto sm:mx-0" />
-              </div>
+      <div className="flex-1 flex flex-col">
+        <div className="w-full h-44 sm:h-52 md:h-60 lg:h-64 bg-zinc-900/40 animate-pulse" />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full -mt-14 sm:-mt-16">
+          <div className="flex flex-col sm:flex-row items-start gap-6">
+            <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-zinc-900 border-4 border-[#0b0b0e] animate-pulse" />
+            <div className="space-y-3 pt-4 sm:pt-6 flex-1">
+              <div className="h-8 w-64 bg-zinc-900 rounded-lg animate-pulse" />
+              <div className="h-4 w-40 bg-zinc-900/60 rounded animate-pulse" />
             </div>
           </div>
         </div>
-        <div className="flex items-center justify-center p-12">
+        <div className="flex-1 flex items-center justify-center p-12">
           <Loader2 className="w-8 h-8 text-rose-500 animate-spin" />
         </div>
       </div>
     );
   }
 
-  // Estado 4: Vista principal del dueño con cabecera compartida y Outlet
+  // Estado 4: Vista principal del dueño idéntica a /bodegas/:id
   return (
-    <div className="space-y-8 animate-in fade-in duration-300">
+    <div className="flex-1 flex flex-col animate-in fade-in duration-300">
       <WineryProfileHeader
         profile={profile}
         locationLabel={locationLabel}
         basePath={OWNER_PROFILE_BASE_PATH}
-        contained={true}
         actions={
           <Link
             to="/bodega/configuracion"
@@ -195,7 +196,9 @@ export default function WineryOwnerProfileLayout() {
         }
       />
 
-      {contextValue && <Outlet context={contextValue} />}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex-1">
+        {contextValue && <Outlet context={contextValue} />}
+      </main>
     </div>
   );
 }

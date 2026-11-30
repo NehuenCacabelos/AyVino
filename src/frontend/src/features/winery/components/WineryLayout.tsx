@@ -1,4 +1,4 @@
-import { Link, Navigate, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Building2,
   LogOut,
@@ -22,6 +22,8 @@ import WineryErrorState from './WineryErrorState';
 export default function WineryLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const isProfileRoute = pathname === '/bodega/perfil' || pathname.startsWith('/bodega/perfil/');
   const wineryData = useMyWinery();
   const { winery, isLoading, error, isNotFound, reload } = wineryData;
 
@@ -133,20 +135,35 @@ export default function WineryLayout() {
   return (
     <WineryProvider value={wineryData}>
       <WineryCatalogProvider>
-        <div className="min-h-screen bg-[#0f0f11] text-neutral-200 font-sans selection:bg-[#6e1a24] selection:text-white flex flex-col justify-between">
+        <div
+          className={`min-h-screen ${
+            isProfileRoute ? 'bg-[#0b0b0e]' : 'bg-[#0f0f11]'
+          } text-neutral-200 font-sans selection:bg-[#6e1a24] selection:text-white flex flex-col justify-between`}
+        >
         {/* Navbar Superior Persistente */}
         <WineryNavbar />
 
         {/* Área de Contenido Principal */}
-        <main className="flex-1 flex flex-col min-w-0 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 pt-24 sm:pt-28">
-          <div className="w-full space-y-6">
-            {/* Banner de Estado (Pending / Rejected) */}
-            {winery && <WineryStatusBanner status={winery.status} wineryName={winery.name} />}
-
-            {/* Vistas Hijas */}
+        {isProfileRoute ? (
+          <div className="flex-1 flex flex-col min-w-0 w-full pt-16">
+            {winery && winery.status !== 'Approved' && (
+              <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+                <WineryStatusBanner status={winery.status} wineryName={winery.name} />
+              </div>
+            )}
             <Outlet context={wineryData} />
           </div>
-        </main>
+        ) : (
+          <main className="flex-1 flex flex-col min-w-0 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 pt-24 sm:pt-28">
+            <div className="w-full space-y-6">
+              {/* Banner de Estado (Pending / Rejected) */}
+              {winery && <WineryStatusBanner status={winery.status} wineryName={winery.name} />}
+
+              {/* Vistas Hijas */}
+              <Outlet context={wineryData} />
+            </div>
+          </main>
+        )}
 
         {/* Footer Editorial Persistente */}
         <footer className="border-t border-neutral-800 bg-[#0c0c0e] transition-colors">
