@@ -6,6 +6,7 @@ namespace AyVino.Api.Features.Reviews.Services;
 
 public interface IReviewService
 {
+    Task<ReviewResponseDto> CreateAsync(CreateReviewRequestDto request, Actor actor, CancellationToken ct = default);
     Task<ReviewResponseDto> CreateAsync(CreateReviewRequestDto request, int userId, CancellationToken ct = default);
     Task<ReviewResponseDto> UpdateAsync(int id, UpdateReviewRequestDto request, int userId, CancellationToken ct = default);
     Task DeleteAsync(int id, Actor actor, CancellationToken ct = default);

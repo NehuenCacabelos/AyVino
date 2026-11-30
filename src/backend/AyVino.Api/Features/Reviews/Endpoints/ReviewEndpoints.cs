@@ -32,8 +32,8 @@ public static class ReviewEndpoints
 
         group.MapPost("/", async (CreateReviewRequestDto request, ClaimsPrincipal user, IReviewService service, CancellationToken ct) =>
         {
-            var userId = user.GetUserId();
-            var created = await service.CreateAsync(request, userId, ct);
+            var actor = user.GetActor();
+            var created = await service.CreateAsync(request, actor, ct);
             return Results.Created($"/api/reviews/{created.Id}", created);
         }).RequireAuthorization()
           .WithName("CreateReview")
