@@ -46,6 +46,40 @@ export default function WineryKpiRibbon({
     );
   }
 
+  const followersCardContent = (
+    <>
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-neutral-400 font-medium">
+          Seguidores
+        </span>
+        <div className="w-8 h-8 rounded-xl bg-stone-900 border border-white/10 text-neutral-300 flex items-center justify-center shadow-sm group-hover:border-white/20 transition-colors">
+          <Users className="w-4 h-4" />
+        </div>
+      </div>
+      <div className="mt-3">
+        {isWineryApproved ? (
+          <>
+            <p className="font-serif text-3xl font-semibold text-neutral-100 tracking-tight">
+              {followersCount ?? 0}
+            </p>
+            <p className="text-[11px] text-neutral-400 mt-1 font-sans">
+              miembros siguiendo tu bodega
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="font-serif text-2xl font-light text-neutral-500 tracking-tight">
+              —
+            </p>
+            <p className="text-[11px] text-amber-200/70 mt-1 font-sans">
+              Disponible al aprobarse
+            </p>
+          </>
+        )}
+      </div>
+    </>
+  );
+
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       {/* 1. Etiquetas Oficiales */}
@@ -95,37 +129,19 @@ export default function WineryKpiRibbon({
       </div>
 
       {/* 3. Seguidores */}
-      <div className="rounded-2xl bg-[#121015] border border-white/10 p-5 flex flex-col justify-between hover:border-white/20 transition-colors shadow-lg group">
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-neutral-400 font-medium">
-            Seguidores
-          </span>
-          <div className="w-8 h-8 rounded-xl bg-stone-900 border border-white/10 text-neutral-300 flex items-center justify-center shadow-sm group-hover:border-white/20 transition-colors">
-            <Users className="w-4 h-4" />
-          </div>
+      {isWineryApproved ? (
+        <Link
+          to="/bodega/seguidores"
+          aria-label="Ver mis seguidores"
+          className="rounded-2xl bg-[#121015] border border-white/10 p-5 flex flex-col justify-between hover:border-white/20 transition-colors shadow-lg group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+        >
+          {followersCardContent}
+        </Link>
+      ) : (
+        <div className="rounded-2xl bg-[#121015] border border-white/10 p-5 flex flex-col justify-between hover:border-white/20 transition-colors shadow-lg group">
+          {followersCardContent}
         </div>
-        <div className="mt-3">
-          {isWineryApproved ? (
-            <>
-              <p className="font-serif text-3xl font-semibold text-neutral-100 tracking-tight">
-                {followersCount ?? 0}
-              </p>
-              <p className="text-[11px] text-neutral-400 mt-1 font-sans">
-                miembros siguiendo tu bodega
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="font-serif text-2xl font-light text-neutral-500 tracking-tight">
-                —
-              </p>
-              <p className="text-[11px] text-amber-200/70 mt-1 font-sans">
-                Disponible al aprobarse
-              </p>
-            </>
-          )}
-        </div>
-      </div>
+      )}
 
       {/* 4. Calificación Promedio */}
       <div className="rounded-2xl bg-[#121015] border border-white/10 p-5 flex flex-col justify-between hover:border-white/20 transition-colors shadow-lg group">
