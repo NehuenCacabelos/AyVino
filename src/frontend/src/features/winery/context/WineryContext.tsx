@@ -30,3 +30,10 @@ export function useWinery(): UseMyWineryReturn {
   return context;
 }
 
+/**
+ * Hook opcional para leer el contexto de bodega sin lanzar error si no hay WineryProvider.
+ */
+export function useOptionalWinery(): UseMyWineryReturn | undefined {
+  return useContext(WineryContext);
+}
+

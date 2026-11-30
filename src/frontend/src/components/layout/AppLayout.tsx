@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Outlet } from 'react-router-dom';
+import { useAuth } from '../../features/auth';
 import { DashboardNavbar } from '../../features/dashboard';
 import { useMyCellarSummary } from '../../features/cava';
+import { WineryAppShell } from '../../features/winery';
 
 export interface AppOutletContext {
   stockCount: number;
@@ -10,14 +12,9 @@ export interface AppOutletContext {
 }
 
 /**
- * AppLayout Component
- * Layout compartido para la zona privada/autenticada de AyVino:
- * - Persiste DashboardNavbar y el footer compartido en el DOM, evitando desmontajes
- *   y pérdidas de estado visual al transicionar entre /dashboard, /cava, /maridaje y /catalogo.
- * - Sincroniza el inventario de botellas (stockCount) con la API real mediante useMyCellarSummary,
- *   transmitiéndolo hacia las rutas hijas mediante el contexto de Outlet (useOutletContext).
+ * Layout privado para usuarios comunes / administradores.
  */
-export default function AppLayout() {
+function UserAppLayout() {
   const { totalBottles, refresh } = useMyCellarSummary();
   const [overrideStock, setOverrideStock] = useState<number | null>(null);
 
@@ -69,5 +66,21 @@ export default function AppLayout() {
       </footer>
     </div>
   );
+}
+
+/**
+ * AppLayout Component
+ * Selector de layout según el rol del usuario autenticado:
+ * - Si el rol es Winery, monta WineryAppShell (sin ejecutar useMyCellarSummary ni DashboardNavbar).
+ * - Caso contrario, monta UserAppLayout con el comportamiento estándar de cava/usuario.
+ */
+export default function AppLayout() {
+  const { user } = useAuth();
+
+  if (user?.role === 'Winery') {
+    return <WineryAppShell />;
+  }
+
+  return <UserAppLayout />;
 }
 
