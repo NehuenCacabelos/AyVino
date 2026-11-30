@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { Wine, Layers, Users, Star } from 'lucide-react';
 
 export interface WineryKpiRibbonProps {
@@ -48,7 +49,11 @@ export default function WineryKpiRibbon({
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       {/* 1. Etiquetas Oficiales */}
-      <div className="rounded-2xl bg-[#121015] border border-white/10 p-5 flex flex-col justify-between hover:border-white/20 transition-colors shadow-lg group">
+      <Link
+        to="/bodega/vinos"
+        aria-label="Ir a mi catálogo de etiquetas"
+        className="rounded-2xl bg-[#121015] border border-white/10 p-5 flex flex-col justify-between hover:border-white/20 transition-colors shadow-lg group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+      >
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-neutral-400 font-medium">
             Etiquetas
@@ -65,7 +70,7 @@ export default function WineryKpiRibbon({
             {winesCount === 1 ? 'etiqueta en catálogo' : 'etiquetas en catálogo'}
           </p>
         </div>
-      </div>
+      </Link>
 
       {/* 2. Cosechas y Añadas */}
       <div className="rounded-2xl bg-[#121015] border border-white/10 p-5 flex flex-col justify-between hover:border-white/20 transition-colors shadow-lg group">
