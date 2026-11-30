@@ -113,6 +113,7 @@ function Harness({ initialEntries = ['/bodegas/10/catalogo'] }: { initialEntries
               context={{
                 profile: sampleProfile,
                 locationLabel: 'Maipú, Mendoza',
+                basePath: '/bodegas/10',
                 reloadProfile: vi.fn(),
               }}
             />

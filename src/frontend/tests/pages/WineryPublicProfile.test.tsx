@@ -177,6 +177,12 @@ describe('WineryPublicProfile Integration Flow', () => {
     expect(screen.getByText(/120/)).toBeInTheDocument();
     expect(screen.getByText('Etiquetas registradas')).toBeInTheDocument();
     expect(screen.getByText('Cosechas y añadas')).toBeInTheDocument();
+    expect(screen.queryByText('Sitio web')).not.toBeInTheDocument();
+    const websiteLinks = screen.getAllByRole('link', { name: /catenazapata\.com/i });
+    expect(websiteLinks.length).toBeGreaterThanOrEqual(1);
+    expect(websiteLinks[0]).toHaveAttribute('href', 'https://catenazapata.com');
+    expect(screen.getByRole('button', { name: /seguir bodega/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /copiar enlace de bodega/i })).toBeInTheDocument();
   });
 
   it('renderiza cartel de vista previa cuando isPreview es true (dueño o admin)', async () => {

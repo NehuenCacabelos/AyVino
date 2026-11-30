@@ -69,13 +69,7 @@ Siguiendo la **Regla de Aislamiento Estricto** del proyecto, todo el dominio vit
   2. *Región y terruño*: Selector territorial interactivo con `RegionPicker` (mapa satelital o selección en lista).
   3. *Cuenta del responsable*: Nombre de usuario y correo del titular en modo solo lectura (`getCurrentUserApi`).
   4. *Seguridad y acceso*: Formulario de cambio de contraseña con toggle de visibilidad (`changePasswordApi`).
-- **Ficha Institucional de Bodega (`WineryOverviewPage.tsx` en `/bodega/perfil`)**: Rediseño visual alineado con `ProfilePage`:
-  - Banner vitivinícola unificado `WineryBanner` (fotografía oficial o degradado determinista por defecto).
-  - Logo circular con aro `ring-4` superpuesto sobre el banner.
-  - Nombre en Serif grande, badges de estado (`Oficial`, `En revisión`, `Observaciones`), terruño y año de fundación.
-  - Botones de acción: *"Editar configuración"* (hacia `/bodega/configuracion`) y *"Ver cómo lo ven los usuarios"* (hacia `/bodegas/:id`, siempre habilitado).
-  - Cinta de métricas consolidadas (seguidores, etiquetas oficiales, cosechas y puntaje de la comunidad).
-  - Mapa Leaflet de terruño de solo lectura y catálogo resumido.
+- **Perfil de Bodega del Dueño (`WineryOwnerProfileLayout.tsx` en `/bodega/perfil` y `/bodega/perfil/catalogo`)**: Embeber dentro de `WineryLayout` (sin `WineryTopBar` ni footer propios) la misma vista estructurada de la vidriera pública mediante los componentes compartidos `WineryProfileHeader` (con `contained={true}`, banner redondeado, logo superpuesto, enlace de sitio web mostrando la URL truncada sin `https://` y slot de acción único *"Editar configuración"* hacia `/bodega/configuracion`) y `WineryProfileOverviewContent` en la subruta índice (`WineryPublicOverviewPage`), junto con `WineryPublicCatalogPage` en la subruta `catalogo`, parametrizando `basePath` (`/bodega/perfil`) en `WineryPublicOutletContext`. En caso de 404 para bodegas aún no aprobadas, muestra el estado con `WineryStatusBanner`.
 - **"Mi catálogo" de la Bodega (`WineryCatalogPage.tsx` en `/bodega/vinos`)**: Catálogo integral de etiquetas con cinta de métricas (`WineryCatalogRibbon`), barra de búsqueda y filtros reactivos por tipo, uva, año y estado de añada (`WineryCatalogToolbar`), visualización dual grilla/lista (`WineryCatalogCard`), paginación inmutable de 12 etiquetas por página, silueta de botella estilizada propia de bodega (`WineryCatalogBottleSilhouette`), estados vacíos (`WineryCatalogEmptyState`) y navegación directa hacia la plantilla unificada de vino (`/bodega/vinos/nuevo` y `/bodega/vinos/:wineId`).
 - **Ficha Detallada de Vino y Edición In-Place (`WineryWineDetailPage.tsx` en `/bodega/vinos/:wineId`)**: Ficha técnica completa basada en la plantilla editorial unificada (`WineDetailView` con `ownerMode={true}` y `embedded={true}` dentro de `WineryLayout` vía `RealWineEditView`) conectada a datos reales mediante el hook `useRealWine`. Modo edición in-place con barra flotante (`WineEditBar`), agregado de nuevas cosechas con chips borradores (`+ Añada`), edición interactiva de uvas y porcentajes con `grapeBlendUtils`, selección y carga de fotos de botella, catálogo flotante de maridajes y recálculo reactivo del gráfico de radar sensorial.
 - **Alta de Nueva Etiqueta (`WineryNewWinePage.tsx` en `/bodega/vinos/nuevo`)**: Proceso de creación directa sobre la plantilla editorial vacía en modo edición permanente (`embedded={true}` dentro de `WineryLayout`), con barra flotante de publicación ("Publicar etiqueta"), validación de campos obligatorios, subida secuencial de cosecha y foto, y asignación de maridajes.
@@ -152,7 +146,8 @@ src/frontend/src/
 │       │                      # WineryPublicCatalogCard, WineryPublicWineDetailModal, WineryLogo,
 │       │                      # WineryStatusBanner, WineryKpiRibbon, WineryQuickActions,
 │       │                      # WineryChecklistCard, WineryRecentWines, RegionPicker,
-│       │                      # WineryCatalogCard, ImageUploadField, etc.
+│       │                      # WineryCatalogCard, ImageUploadField, WineryProfileHeader,
+│       │                      # WineryProfileOverviewContent, WineryClaimCandidateCard, etc.
 │       ├── context/           # WineryContext (estado global memoizado con useMemo)
 │       ├── hooks/             # useMyWinery (sincronización con /api/wineries/me)
 │       ├── types/             # DTOs tipados estrictos (winery, wine, location, grape, problemDetails)
@@ -173,13 +168,13 @@ src/frontend/src/
 │   ├── WineryRegisterPage.tsx # Registro split-card (/bodega/registro)
 │   ├── WineryDashboardPage.tsx# Inicio del panel (/bodega/dashboard)
 │   ├── WineryConfigPage.tsx   # Configuración inmersiva (/bodega/configuracion)
-│   ├── WineryOverviewPage.tsx # Ficha institucional con banner (/bodega/perfil)
+│   ├── WineryOwnerProfileLayout.tsx # Layout del perfil del dueño (/bodega/perfil)
 │   ├── WineryCatalogPage.tsx  # Mi catálogo del dueño (/bodega/vinos)
 │   ├── WineryWineDetailPage.tsx # Ficha técnica de vino (/bodega/vinos/:wineId)
 │   ├── WineryClaimPage.tsx    # Reclamo de vinos comunitarios (/bodega/reclamar)
 │   ├── WineryPublicProfileLayout.tsx # Layout del perfil público (/bodegas/:id)
-│   ├── WineryPublicOverviewPage.tsx  # Pestaña "La bodega" (/bodegas/:id)
-│   └── WineryPublicCatalogPage.tsx   # Pestaña "Catálogo" (/bodegas/:id/catalogo)
+│   ├── WineryPublicOverviewPage.tsx  # Pestaña "La bodega" (/bodegas/:id y /bodega/perfil)
+│   └── WineryPublicCatalogPage.tsx   # Pestaña "Catálogo" (/bodegas/:id/catalogo y /bodega/perfil/catalogo)
 ├── routes/                    # Data Router v7
 │   └── AppRoutes.tsx          # Definición centralizada con createBrowserRouter
 └── services/                  # Infraestructura

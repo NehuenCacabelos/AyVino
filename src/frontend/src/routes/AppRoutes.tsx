@@ -29,7 +29,7 @@ const WineryPublicCatalogPage = lazy(() => import('../pages/WineryPublicCatalogP
 
 const WineryLayout = lazy(() => import('../features/winery/components/WineryLayout'));
 const WineryDashboardPage = lazy(() => import('../pages/WineryDashboardPage'));
-const WineryOverviewPage = lazy(() => import('../pages/WineryOverviewPage'));
+const WineryOwnerProfileLayout = lazy(() => import('../pages/WineryOwnerProfileLayout'));
 const WineryConfigPage = lazy(() => import('../pages/WineryConfigPage'));
 const WineryCatalogPage = lazy(() => import('../pages/WineryCatalogPage'));
 const WineryNewWinePage = lazy(() => import('../pages/WineryNewWinePage'));
@@ -317,9 +317,27 @@ export const router = createBrowserRouter([
             path: 'perfil',
             element: (
               <Suspense fallback={<RouteFallbackLoader />}>
-                <WineryOverviewPage />
+                <WineryOwnerProfileLayout />
               </Suspense>
             ),
+            children: [
+              {
+                index: true,
+                element: (
+                  <Suspense fallback={<RouteFallbackLoader />}>
+                    <WineryPublicOverviewPage />
+                  </Suspense>
+                ),
+              },
+              {
+                path: 'catalogo',
+                element: (
+                  <Suspense fallback={<RouteFallbackLoader />}>
+                    <WineryPublicCatalogPage />
+                  </Suspense>
+                ),
+              },
+            ],
           },
           {
             path: 'perfil/editar',
