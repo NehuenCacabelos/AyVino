@@ -23,7 +23,8 @@ El frontend de AyVino es una Single Page Application (SPA) desarrollada en **Rea
 | **React** | 19.x | Interfaz reactiva con Concurrent Mode nativo y Functional Components con Hooks. |
 | **TypeScript** | ~5.8 | Tipado estricto de extremo a extremo sin concesiones (`noUnusedLocals`, `noUnusedParameters`, cero `any`). |
 | **Vite** | 8.x | Servidor de desarrollo con Hot Module Replacement (HMR) instantáneo y compilador optimizado. |
-| **Tailwind CSS** | v4 (`@tailwindcss/vite`) | Motor de utilidades moderno de última generación integrado directamente con Vite. |
+| **Material UI (MUI)** | ^9.6 (`@mui/material`, `@mui/icons-material`) | Librería estándar obligatoria para nuevos componentes y refactorizaciones, configurada con `ayvinoTheme` y `StyledEngineProvider enableCssLayer`. |
+| **Tailwind CSS** | v4 (`@tailwindcss/vite`) | Motor de utilidades presente en vistas previas, conviviendo con MUI mediante capas CSS (`@layer theme, base, mui, components, utilities`). |
 | **Lucide React** | ^1.46 | Iconografía vectorial consistente y liviana para acciones de usuario y navegación. |
 | **React Router DOM** | v7.x | Enrutamiento declarativo del lado del cliente. |
 | **Axios** | ^1.20 | Cliente HTTP para comunicación tipada con la API RESTful. |
