@@ -1,4 +1,10 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, type SyntheticEvent } from 'react';
+import Box from '@mui/material/Box';
+import ButtonBase from '@mui/material/ButtonBase';
+import Stack from '@mui/material/Stack';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Typography from '@mui/material/Typography';
 import {
   getAllWineVarieties,
   MAIN_WINE_IDS,
@@ -12,18 +18,9 @@ interface PairingWineSelectorProps {
   onSelectWine: (id: string) => void;
 }
 
-// Gradientes de fallback por categoría cuando no hay imagen
-const CATEGORY_GRADIENT: Record<string, string> = {
-  tinto: 'from-[#722f37] to-[#3c0610]',
-  blanco: 'from-[#5c4300] to-[#1a0e00]',
-  rosado: 'from-[#8e0029] to-[#40000d]',
-  naranjo: 'from-[#7a3e00] to-[#2e1600]',
-};
-
 /**
  * PairingWineSelector Component
- * Galería estilo revista con cards cuadradas (rounded-none), foto de racimo arriba
- * y título con descriptor dentro de la card. Idéntico al diseño de referencia.
+ * Selector minimalista de varietales con Tabs y grilla limpia en MUI.
  */
 export default function PairingWineSelector({
   selectedWineId,
@@ -32,7 +29,6 @@ export default function PairingWineSelector({
   const [activeTab, setActiveTab] = useState<WineFilterTab>('main');
   const allVarieties = useMemo(() => getAllWineVarieties(), []);
 
-  // Conteos dinámicos para los tabs
   const mainCount = MAIN_WINE_IDS.length;
   const tintoCount = useMemo(
     () => allVarieties.filter((w) => w.category === 'tinto').length,
@@ -50,11 +46,11 @@ export default function PairingWineSelector({
     [allVarieties]
   );
 
-  const filterTabs: { label: string; value: WineFilterTab }[] = [
-    { label: `PRINCIPALES (${mainCount})`, value: 'main' },
-    { label: `TINTOS (${tintoCount})`, value: 'tinto' },
-    { label: `BLANCOS (${blancoCount})`, value: 'blanco' },
-    { label: `ROSADOS & NARANJOS (${rosadoNaranjoCount})`, value: 'rosado-naranjo' },
+  const filterTabs: readonly { label: string; value: WineFilterTab }[] = [
+    { label: `Principales (${mainCount})`, value: 'main' },
+    { label: `Tintos (${tintoCount})`, value: 'tinto' },
+    { label: `Blancos (${blancoCount})`, value: 'blanco' },
+    { label: `Rosados & Naranjos (${rosadoNaranjoCount})`, value: 'rosado-naranjo' },
   ];
 
   const filteredVarieties = useMemo<WineVarietyEntry[]>(() => {
@@ -76,105 +72,168 @@ export default function PairingWineSelector({
     }
   }, [activeTab, allVarieties, selectedWineId]);
 
-  return (
-    <div className="space-y-4">
-      {/* 1. Tabs de filtro estilo revista (cuadrados, monoespaciados) */}
-      <div
-        className="flex overflow-x-auto gap-2 pb-1 scrollbar-none"
-        role="tablist"
-        aria-label="Filtro de varietales"
-      >
-        {filterTabs.map((tab) => {
-          const isActive = activeTab === tab.value;
-          return (
-            <button
-              key={tab.value}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setActiveTab(tab.value)}
-              className={[
-                'px-3.5 py-1.5 text-xs font-mono tracking-wider uppercase transition-all duration-150 cursor-pointer rounded-none shrink-0 border',
-                isActive
-                  ? 'bg-[#19181a] border-[#c89d5c]/80 text-white shadow-sm'
-                  : 'bg-[#121214] border-white/5 text-[#8e8c8f] hover:text-white hover:border-white/20',
-              ].join(' ')}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+  const handleTabChange = (_event: SyntheticEvent, value: WineFilterTab) => {
+    setActiveTab(value);
+  };
 
-      {/* 2. Galería de cards cuadradas de uvas */}
-      <div
-        className="flex gap-2.5 sm:gap-3 overflow-x-auto pb-2 scrollbar-none lg:grid lg:grid-cols-7"
+  return (
+    <Stack spacing={2.5} sx={{ width: '100%' }}>
+      {/* 1. Tabs de filtro sobrios */}
+      <Tabs
+        value={activeTab}
+        onChange={handleTabChange}
+        variant="scrollable"
+        scrollButtons="auto"
+        aria-label="Filtro de varietales"
+        sx={{
+          minHeight: 38,
+          borderBottom: '1px solid',
+          borderColor: 'divider',
+          '& .MuiTabs-indicator': {
+            backgroundColor: 'rgba(180, 140, 54, 0.75)',
+            height: 2,
+          },
+        }}
+      >
+        {filterTabs.map((tab) => (
+          <Tab
+            key={tab.value}
+            value={tab.value}
+            label={tab.label}
+            sx={{
+              minHeight: 42,
+              py: 1,
+              px: 2,
+              fontSize: '0.84rem',
+              fontWeight: 500,
+              letterSpacing: '0.01em',
+              color: '#a8a0a4',
+              '&.Mui-selected': {
+                color: 'text.primary',
+                fontWeight: 600,
+              },
+            }}
+          />
+        ))}
+      </Tabs>
+
+      {/* 2. Galería limpia de varietales */}
+      <Box
         role="listbox"
         aria-label="Selector de varietal"
+        sx={{
+          display: { xs: 'flex', lg: 'grid' },
+          gridTemplateColumns: { lg: 'repeat(7, minmax(0, 1fr))' },
+          gap: 1.5,
+          overflowX: { xs: 'auto', lg: 'visible' },
+          pb: { xs: 1, lg: 0 },
+        }}
       >
         {filteredVarieties.map((wine) => {
           const isSelected = wine.id === selectedWineId;
-          const gradient = CATEGORY_GRADIENT[wine.category] ?? CATEGORY_GRADIENT.tinto;
 
           return (
-            <button
+            <ButtonBase
               key={wine.id}
-              type="button"
               role="option"
               aria-selected={isSelected}
               onClick={() => onSelectWine(wine.id)}
-              className={[
-                'min-w-[135px] sm:min-w-[150px] lg:min-w-0 p-2.5 sm:p-3 flex flex-col justify-between cursor-pointer transition-all duration-200 text-left rounded-none group border',
-                isSelected
-                  ? 'bg-[#18171a] border-[#c89d5c] shadow-[0_0_15px_rgba(200,157,92,0.14)] ring-1 ring-[#c89d5c]/30'
-                  : 'bg-[#121214] border-white/5 hover:border-white/20 hover:bg-[#151517]',
-              ].join(' ')}
+              sx={{
+                minWidth: { xs: 136, sm: 148, lg: 0 },
+                p: 1.25,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'stretch',
+                justifyContent: 'space-between',
+                textAlign: 'left',
+                borderRadius: 1,
+                border: '1px solid',
+                borderColor: isSelected
+                  ? 'rgba(180, 140, 54, 0.55)'
+                  : 'divider',
+                bgcolor: isSelected ? 'background.paper' : 'transparent',
+                transition: 'border-color 180ms ease, background-color 180ms ease',
+                '&:hover': {
+                  borderColor: isSelected
+                    ? 'rgba(180, 140, 54, 0.75)'
+                    : 'rgba(255, 255, 255, 0.2)',
+                  bgcolor: 'rgba(255, 255, 255, 0.02)',
+                },
+              }}
             >
-              {/* Imagen del racimo (cuadrada, dentro de la card) */}
-              <div className="w-full aspect-[4/3] overflow-hidden bg-neutral-900 rounded-none mb-2.5">
+              <Box
+                sx={{
+                  width: '100%',
+                  aspectRatio: '4 / 3',
+                  overflow: 'hidden',
+                  borderRadius: 0.75,
+                  bgcolor: 'rgba(255, 255, 255, 0.03)',
+                  mb: 1.25,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
                 {wine.grapeImageUrl ? (
-                  <img
+                  <Box
+                    component="img"
                     src={wine.grapeImageUrl}
                     alt={wine.name}
                     loading="lazy"
-                    className={[
-                      'w-full h-full object-cover transition-transform duration-300',
-                      isSelected
-                        ? 'scale-105'
-                        : 'grayscale-[15%] group-hover:grayscale-0 group-hover:scale-105',
-                    ].join(' ')}
+                    sx={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      filter: isSelected ? 'none' : 'grayscale(25%)',
+                      transition: 'filter 200ms ease',
+                    }}
                   />
                 ) : (
-                  <div
-                    className={`w-full h-full bg-gradient-to-br ${gradient} flex items-center justify-center`}
+                  <Typography
+                    variant="h4"
+                    sx={{ color: 'text.secondary', fontWeight: 500 }}
                   >
-                    <span className="font-serif text-lg text-white/60">
-                      {wine.name.slice(0, 1)}
-                    </span>
-                  </div>
+                    {wine.name.slice(0, 1)}
+                  </Typography>
                 )}
-              </div>
+              </Box>
 
-              {/* Nombre y subtítulo descriptivo DENTRO de la card */}
-              <div className="flex flex-col gap-0.5">
-                <span className="font-serif text-sm sm:text-base text-white font-normal leading-tight truncate">
-                  {wine.name}
-                </span>
-                <span
-                  className={[
-                    'text-[10px] sm:text-[11px] font-mono tracking-widest uppercase truncate leading-tight',
-                    isSelected
-                      ? 'text-[#e5a93c] font-medium'
-                      : 'text-[#737373] group-hover:text-neutral-400',
-                  ].join(' ')}
+              <Stack spacing={0.35} sx={{ minWidth: 0 }}>
+                <Typography
+                  variant="body1"
+                  sx={{
+                    fontFamily: 'h1.fontFamily',
+                    fontSize: '1.05rem',
+                    fontWeight: isSelected ? 600 : 500,
+                    color: 'text.primary',
+                    lineHeight: 1.25,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
                 >
-                  {wine.shortTag || wine.category.toUpperCase()}
-                </span>
-              </div>
-            </button>
+                  {wine.name}
+                </Typography>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontSize: '0.75rem',
+                    color: isSelected
+                      ? 'rgba(251, 191, 36, 0.86)'
+                      : '#9d9498',
+                    lineHeight: 1.3,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {wine.shortTag || wine.category}
+                </Typography>
+              </Stack>
+            </ButtonBase>
           );
         })}
-      </div>
-    </div>
+      </Box>
+    </Stack>
   );
 }

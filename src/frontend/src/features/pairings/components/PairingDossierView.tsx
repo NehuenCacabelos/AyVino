@@ -1,20 +1,37 @@
-import { useState } from 'react';
-import {
-  ArrowRight,
-  X,
-  AlertTriangle,
-  Lightbulb,
-  FlaskConical,
-  Clock,
-} from 'lucide-react';
-import { WineCard, normalizeWineSlug } from '../../wines';
+import { useState, useEffect, useMemo, type MouseEvent } from 'react';
+import Accordion from '@mui/material/Accordion';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import AccordionSummary from '@mui/material/AccordionSummary';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import ButtonBase from '@mui/material/ButtonBase';
+import Divider from '@mui/material/Divider';
+import Stack from '@mui/material/Stack';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import Typography from '@mui/material/Typography';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import CloseIcon from '@mui/icons-material/Close';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import ScheduleIcon from '@mui/icons-material/Schedule';
+import ScienceIcon from '@mui/icons-material/Science';
+import TipsAndUpdatesIcon from '@mui/icons-material/TipsAndUpdates';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import { DashboardWineCard } from '../../dashboard';
+import { searchCatalogWines } from '../../dashboard/api/catalogApi';
+import type { CatalogWineItemDto } from '../../../types/wine';
 import { usePairingRealWines } from '../hooks/usePairingRealWines';
+import {
+  resolveCatalogSearchTerm,
+  selectPairingWines,
+} from '../utils/witnessWineSelection';
 import {
   WineGlassSilhouette,
   detectGlassType,
   getGlassDisplayName,
 } from './WineGlassSilhouette';
 import { WineFoodPairingSection } from './WineFoodPairingSection';
+import { EditorialDishImage } from './EditorialDishImage';
 import {
   type WineVarietyEntry,
   type DishPairingEntry,
@@ -22,6 +39,7 @@ import {
   type WineStyleProfile,
   type WitnessBottle,
   type PairingLink,
+  getAffinitySummary,
   getEnrichedAffinities,
   getEnrichedContrasts,
   getEnrichedClashes,
@@ -38,524 +56,399 @@ interface PairingDossierViewProps {
   onSelectFood: (id: string, fromLabel?: string) => void;
 }
 
-// ─── Constantes de estilo ─────────────────────────────────────────────────────
-const LABEL_MONO =
-  'text-[11px] uppercase tracking-[0.18em] font-mono font-medium';
-
-// ─── Formateador de temperatura con 'a' destacada en ámbar ────────────────────
-function formatTemperature(tempStr: string) {
-  const clean = tempStr.replace(/\s*°C/g, '°C');
-  if (clean.includes(' a ')) {
-    const parts = clean.split(' a ');
-    return (
-      <>
-        <span>{parts[0]}</span>{' '}
-        <span className="text-[#e5a93c] font-sans font-normal">a</span>{' '}
-        <span>{parts[1]}</span>
-      </>
-    );
-  }
-  return <span>{clean}</span>;
+function formatTemperature(tempStr: string): string {
+  return tempStr.replace(/\s*°C/g, '°C');
 }
 
-// ─── Hero image inmersivo para modo plato ─────────────────────────────────────
-function PairingHeroImage({
-  src,
-  alt,
-  children,
+function SourceContextBanner({
+  sourceContext,
+  onClear,
 }: {
-  src: string;
-  alt: string;
-  children?: React.ReactNode;
+  sourceContext: string;
+  onClear?: () => void;
 }) {
   return (
-    <div className="relative w-full rounded-none overflow-hidden aspect-[21/9] md:aspect-[16/7] min-h-[220px] border border-white/10 shadow-2xl">
-      <img
-        src={src}
-        alt={alt}
-        loading="lazy"
-        className="absolute inset-0 w-full h-full object-cover object-center"
-      />
-      <div
-        className="absolute inset-0 bg-gradient-to-t from-[#0e0e10] via-[#0e0e10]/60 to-transparent"
-        aria-hidden="true"
-      />
-      {children && (
-        <div className="absolute inset-0 flex flex-col justify-end p-5 sm:p-7">
-          {children}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Card de afinidad / contraste con foto ────────────────────────────────────
-function PairingAffinityCard({
-  link,
-  variant,
-  mode,
-  currentName,
-  onSelectWine,
-  onSelectFood,
-}: {
-  link: PairingLink;
-  variant: 'affinity' | 'contrast';
-  mode: 'wine' | 'food';
-  currentName: string;
-  onSelectWine: (id: string, anchor?: string, fromLabel?: string) => void;
-  onSelectFood: (id: string, fromLabel?: string) => void;
-}) {
-  const isAffinity = variant === 'affinity';
-  const badgePercent = isAffinity ? '94%' : '72%';
-  const borderColor = isAffinity
-    ? 'border-emerald-500/30 hover:border-emerald-400/60'
-    : 'border-amber-500/30 hover:border-amber-400/60';
-  const badgeColor = isAffinity
-    ? 'bg-emerald-900/70 text-emerald-300 border-emerald-500/40'
-    : 'bg-amber-900/70 text-amber-300 border-amber-500/40';
-  const labelColor = isAffinity ? 'text-emerald-400' : 'text-amber-400';
-  const variantLabel = isAffinity ? 'Afinidad' : 'Contraste';
-  const arrowColor = isAffinity
-    ? 'text-emerald-500/60 group-hover:text-emerald-400'
-    : 'text-amber-500/60 group-hover:text-amber-400';
-
-  const handleClick = () => {
-    if (mode === 'wine') {
-      onSelectFood(link.id, currentName);
-    } else {
-      onSelectWine(link.id, link.styleAnchor, currentName);
-    }
-  };
-
-  return (
-    <button
-      type="button"
-      onClick={handleClick}
-      className={`group relative flex flex-col gap-3 p-4 rounded-none border bg-[#201f21] hover:bg-[#2a2a2c] transition-all duration-200 cursor-pointer text-left w-full ${borderColor}`}
+    <Stack
+      direction="row"
+      spacing={2}
+      sx={{
+        px: 2.25,
+        py: 1.25,
+        borderRadius: 1,
+        border: '1px solid',
+        borderColor: 'divider',
+        bgcolor: 'rgba(255, 255, 255, 0.02)',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+      }}
     >
-      <div className="flex items-center justify-between">
-        <span className={`${LABEL_MONO} ${labelColor}`}>{variantLabel}</span>
-        <span
-          className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-none border ${badgeColor}`}
+      <Typography variant="body2" sx={{ color: '#b4acb0', fontSize: '0.875rem' }}>
+        Sugerencia derivada desde:{' '}
+        <Typography component="span" variant="body2" sx={{ color: 'text.primary', fontWeight: 600 }}>
+          “{sourceContext}”
+        </Typography>
+      </Typography>
+      {onClear && (
+        <Button
+          size="small"
+          color="inherit"
+          startIcon={<CloseIcon sx={{ fontSize: 15 }} />}
+          onClick={onClear}
+          sx={{
+            color: '#b4acb0',
+            fontSize: '0.8rem',
+            fontWeight: 500,
+            flexShrink: 0,
+          }}
         >
-          {badgePercent}
-        </span>
-      </div>
-
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm text-[#e5e1e4] font-sans leading-snug group-hover:text-white transition-colors">
-          {link.label}
-        </span>
-        <ArrowRight
-          className={`w-4 h-4 shrink-0 transition-all duration-150 group-hover:translate-x-0.5 ${arrowColor}`}
-        />
-      </div>
-    </button>
+          Limpiar
+        </Button>
+      )}
+    </Stack>
   );
 }
 
-// ─── Card de clash / alerta ───────────────────────────────────────────────────
-function PairingClashCard({ target, reason }: { target: string; reason: string }) {
+interface MetricCellProps {
+  label: string;
+  value: string;
+  subValue?: string;
+  icon?: React.ReactNode;
+  centered?: boolean;
+}
+
+function MetricCell({
+  label,
+  value,
+  subValue,
+  icon,
+  centered = false,
+}: MetricCellProps) {
   return (
-    <div className="flex items-start gap-3 p-4 rounded-none border border-rose-900/40 bg-rose-950/20">
-      <AlertTriangle
-        className="w-4 h-4 text-rose-400 shrink-0 mt-0.5"
-        aria-hidden="true"
-      />
-      <div className="min-w-0">
-        <span className="text-sm font-semibold text-rose-200 block leading-snug">
-          {target}
-        </span>
-        <span className="text-xs text-rose-300/70 leading-relaxed block mt-0.5">
-          {reason}
-        </span>
-      </div>
-    </div>
+    <Stack
+      spacing={0.6}
+      sx={{
+        minWidth: 0,
+        alignItems: centered ? 'center' : 'flex-start',
+        textAlign: centered ? 'center' : 'left',
+      }}
+    >
+      <Typography
+        variant="caption"
+        sx={{ color: '#9d9498', fontSize: '0.78rem', fontWeight: 500 }}
+      >
+        {label}
+      </Typography>
+      <Stack
+        direction="row"
+        spacing={1.25}
+        sx={{
+          alignItems: 'center',
+          justifyContent: centered ? 'center' : 'flex-start',
+        }}
+      >
+        {icon}
+        <Box sx={{ minWidth: 0 }}>
+          <Typography
+            variant="body1"
+            sx={{
+              color: '#f2eef0',
+              fontSize: '1.05rem',
+              fontWeight: 600,
+              lineHeight: 1.35,
+            }}
+          >
+            {value}
+          </Typography>
+          {subValue && (
+            <Typography
+              variant="caption"
+              sx={{
+                display: 'block',
+                color: '#a8a0a4',
+                fontSize: '0.78rem',
+                mt: 0.25,
+              }}
+            >
+              {subValue}
+            </Typography>
+          )}
+        </Box>
+      </Stack>
+    </Stack>
   );
 }
 
-// ─── Tarjeta Unificada Editorial: Fundamento + Voz del Sommelier ─────────────
-interface WineUnifiedEditorialCardProps {
-  style: WineStyleProfile;
-  wineName: string;
-}
-
-function WineUnifiedEditorialCard({ style, wineName }: WineUnifiedEditorialCardProps) {
-  const serviceMeta = style.serviceMetadata ?? {
-    label: 'TEMPERATURA RECOMENDADA',
-    value: style.servingTemperature,
-  };
-
-  const tipTitle = style.serviceTipTitle ?? 'Consejo de Servicio';
-  const rationaleQuestion =
-    style.rationaleQuestion ?? `¿Por qué el ${wineName} es ideal para este maridaje?`;
-
-  const metrics = style.pairingMetrics ?? [
-    { label: 'CORTE DE GRASA', percentage: 92, variant: 'amber' as const },
-    { label: 'SUAVE AL PALADAR', percentage: 88, variant: 'wine' as const },
-    { label: 'TOQUE A MADERA', percentage: 85, variant: 'zinc' as const },
-  ];
-
-  return (
-    <div className="rounded-2xl border border-white/10 bg-[#121113] shadow-xl overflow-hidden mt-8">
-      <div className="grid grid-cols-1 lg:grid-cols-12">
-        {/* Columna Izquierda: Fundamento y Por qué funciona (~65% / 8 cols) */}
-        <div className="lg:col-span-8 p-6 sm:p-8 flex flex-col justify-between">
-          <div>
-            {/* Header de Fundamento */}
-            <div className="flex items-center gap-2">
-              <FlaskConical className="w-4 h-4 text-amber-400/90 shrink-0" aria-hidden="true" />
-              <span className="text-xs font-mono uppercase tracking-widest text-amber-400/90 font-semibold">
-                POR QUÉ FUNCIONA • FUNDAMENTO
-              </span>
-            </div>
-
-            {/* Pregunta editorial y fundamentación */}
-            <h3 className="font-serif text-2xl sm:text-3xl text-zinc-100 font-normal mt-4 mb-3 tracking-tight leading-snug">
-              {rationaleQuestion}
-            </h3>
-            <p className="text-zinc-300 text-sm sm:text-base leading-relaxed font-light">
-              {style.chemicalRationale}
-            </p>
-          </div>
-
-          {/* Barras de Métricas Sensoriales (al pie del fundamento) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-6 mt-6 border-t border-white/5">
-            {metrics.map((metric) => {
-              const isAmber = metric.variant === 'amber';
-              const isWine = metric.variant === 'wine';
-              const valueColor = isAmber
-                ? 'text-amber-400'
-                : isWine
-                ? 'text-[#e27385]'
-                : 'text-zinc-300';
-              const barFillColor = isAmber
-                ? 'bg-amber-400'
-                : isWine
-                ? 'bg-[#841b2d]'
-                : 'bg-zinc-400';
-
-              return (
-                <div key={metric.label}>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[10px] font-mono tracking-wider text-zinc-400 uppercase">
-                      {metric.label}
-                    </span>
-                    <span className={`text-xs font-semibold ${valueColor}`}>
-                      {metric.percentage}%
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${barFillColor}`}
-                      style={{ width: `${Math.min(100, Math.max(0, metric.percentage))}%` }}
-                      role="progressbar"
-                      aria-valuenow={metric.percentage}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-label={metric.label}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Columna Derecha: Voz del Sommelier (~35% / 4 cols) */}
-        <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-white/10 bg-white/[0.015] p-6 sm:p-8 flex flex-col justify-between">
-          <div className="space-y-4">
-            {/* Header */}
-            <div className="flex items-center gap-2">
-              <Lightbulb className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
-              <span className="text-xs font-mono uppercase tracking-widest text-amber-400 font-semibold">
-                VOZ DEL SOMMELIER
-              </span>
-            </div>
-
-            {/* Título opcional */}
-            {tipTitle && (
-              <h4 className="font-serif text-lg sm:text-xl text-zinc-100 font-normal tracking-tight">
-                {tipTitle}
-              </h4>
-            )}
-
-            {/* Consejo principal de servicio */}
-            <p className="text-zinc-300 text-sm leading-relaxed font-light">
-              {style.serviceTip}
-            </p>
-
-            {/* Consejo cotidiano integrado fluidamente */}
-            {style.practicalTip && (
-              <div className="pt-3 border-t border-white/5 text-xs text-zinc-400 leading-relaxed font-light">
-                <span className="text-amber-400 font-medium block mb-1">
-                  En la práctica:
-                </span>
-                {style.practicalTip}
-              </div>
-            )}
-          </div>
-
-          {/* Footer de servicio */}
-          <div className="mt-6 pt-5 border-t border-white/5 flex items-center justify-between text-xs font-mono text-zinc-500">
-            <div className="flex items-center gap-2 min-w-0">
-              <Clock className="w-3.5 h-3.5 text-zinc-500 shrink-0" aria-hidden="true" />
-              <span className="truncate">{serviceMeta.label}</span>
-            </div>
-            <span className="text-amber-400 font-medium shrink-0 ml-2">
-              {serviceMeta.value}
-            </span>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── Bloque editorial: Tip + Fundamento ──────────────────────────────────────
-function EditorialBlock({ tip, rationale }: { tip: string; rationale: string }) {
-  return (
-    <div className="rounded-none border border-white/[0.06] bg-[#1c1b1d] divide-y divide-white/[0.06]">
-      <div className="p-4 sm:p-5 flex items-start gap-3">
-        <div
-          className="w-1 self-stretch rounded-none bg-[#fbbf24]/80 shrink-0"
-          aria-hidden="true"
-        />
-        <div>
-          <span className={`${LABEL_MONO} text-[#fbbf24]/80 mb-1.5 block`}>
-            Tip del Sommelier
-          </span>
-          <p className="text-sm text-[#e5e1e4] font-sans leading-relaxed">{tip}</p>
-        </div>
-      </div>
-      <div className="p-4 sm:p-5">
-        <span className={`${LABEL_MONO} text-[#a18c8c] mb-1.5 block`}>
-          Fundamento Bioquímico & Organoléptico
-        </span>
-        <p className="text-sm text-[#d8c1c2] font-sans leading-relaxed">{rationale}</p>
-      </div>
-    </div>
-  );
-}
-
-// ─── Lista de etiquetas testigo con WineCard polimórfico y búsqueda real ───────
 function WitnessBottleList({
   bottles,
   varietalName,
+  selectionSeed,
 }: {
   bottles: WitnessBottle[];
   varietalName?: string;
+  selectionSeed: string;
 }) {
-  const { realWines, hasRealWines, isLoading } = usePairingRealWines(varietalName, 4);
+  const searchTerm = resolveCatalogSearchTerm(varietalName);
+  const { realWines } = usePairingRealWines(searchTerm, 4);
+  const [catalogPool, setCatalogPool] = useState<CatalogWineItemDto[]>([]);
 
-  if ((!bottles || bottles.length === 0) && !hasRealWines && !isLoading) {
+  useEffect(() => {
+    const controller = new AbortController();
+
+    searchCatalogWines({ pageSize: 24 }, controller.signal)
+      .then((items) => {
+        setCatalogPool(Array.isArray(items) ? items : []);
+      })
+      .catch((err: unknown) => {
+        if (
+          (err instanceof DOMException && err.name === 'AbortError') ||
+          (typeof err === 'object' &&
+            err !== null &&
+            'code' in err &&
+            (err as { code: string }).code === 'ERR_CANCELED')
+        ) {
+          return;
+        }
+        setCatalogPool([]);
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, []);
+
+  const dashboardWines = useMemo(
+    () =>
+      selectPairingWines({
+        realWines,
+        catalogPool,
+        preferredBottles: bottles,
+        varietalName,
+        selectionSeed,
+        limit: 4,
+      }),
+    [realWines, catalogPool, bottles, varietalName, selectionSeed]
+  );
+
+  if (dashboardWines.length === 0) {
     return null;
   }
 
-  const titleCount = hasRealWines ? realWines.length : bottles.length;
+  const includesCatalogWine = dashboardWines.some((item) => Boolean(item.id));
 
   return (
-    <div className="space-y-4 pt-6 border-t border-white/[0.08]">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className={`${LABEL_MONO} text-[#fbbf24] font-bold block`}>
-              Curaduría de Cava
-            </span>
-            {hasRealWines && (
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono tracking-wider uppercase bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">
-                Catálogo Real
-              </span>
-            )}
-          </div>
-          <h4 className="font-serif text-2xl sm:text-3xl text-white font-semibold tracking-tight">
-            Etiquetas de la Cava ({titleCount})
-          </h4>
-        </div>
-        <p className="text-xs font-sans text-zinc-400 max-w-sm">
-          {hasRealWines
-            ? 'Etiquetas reales activas en el catálogo que expresan este perfil organoléptico.'
-            : 'Ejemplares icónicos de bodegas asociadas que expresan este perfil organoléptico en su máxima pureza.'}
-        </p>
-      </div>
+    <Stack spacing={3.5}>
+      <Divider />
+      <Stack spacing={0.75}>
+        <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
+          <Typography
+            variant="h3"
+            sx={{ fontSize: { xs: '1.75rem', sm: '2.1rem' }, color: '#f4f1f3' }}
+          >
+            Etiquetas de la Cava ({dashboardWines.length})
+          </Typography>
+          {includesCatalogWine && (
+            <Typography
+              variant="caption"
+              sx={{
+                color: 'rgba(251, 191, 36, 0.85)',
+                fontSize: '0.78rem',
+                fontWeight: 500,
+              }}
+            >
+              · Catálogo real
+            </Typography>
+          )}
+        </Stack>
+        <Typography variant="body2" sx={{ fontSize: '0.925rem', color: '#b4acb0', maxWidth: 460, lineHeight: 1.6 }}>
+          {includesCatalogWine
+            ? 'Botellas reales del catálogo y etiquetas recomendadas de esta cepa.'
+            : 'Botellas recomendadas para probar esta cepa.'}
+        </Typography>
+      </Stack>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
-        {hasRealWines
-          ? realWines.map((item) => (
-              <WineCard
-                key={`real-wine-${item.id}`}
-                variant="pairing"
-                badgeText={
-                  item.sourceType === 'Official'
-                    ? 'Ficha Oficial'
-                    : 'Selección Cava'
-                }
-                to={`/vinos/${item.id}`}
-                wine={{
-                  id: item.id,
-                  name: item.name,
-                  winery:
-                    item.wineryName ||
-                    item.wineryNameText ||
-                    'Bodega Argentina',
-                  region: item.regionName || undefined,
-                  vintage: item.vintage ? String(item.vintage) : undefined,
-                  grape: item.varietal || varietalName,
-                  imageUrl: item.imageUrl || undefined,
-                  rating: item.averageRating,
-                  reviewCount: item.reviewCount,
-                  sourceType: item.sourceType,
-                  isOfficial: item.sourceType === 'Official',
-                }}
-              />
-            ))
-          : bottles.map((bottle) => {
-              const wineSlug = normalizeWineSlug(bottle.label);
-              const targetHref = `/vinos/${wineSlug}`;
-
-              return (
-                <WineCard
-                  key={`${bottle.winery}-${bottle.label}`}
-                  variant="pairing"
-                  badgeText="Etiqueta Testigo"
-                  to={targetHref}
-                  wine={{
-                    name: bottle.label,
-                    winery: bottle.winery,
-                    region: bottle.region,
-                    vintage: bottle.vintage,
-                    grape: varietalName,
-                    sourceType: 'Official',
-                    isOfficial: true,
-                  }}
-                />
-              );
-            })}
-      </div>
-    </div>
+      <Box
+        component="ul"
+        sx={{
+          listStyle: 'none',
+          p: 0,
+          m: 0,
+          display: 'grid',
+          gridTemplateColumns: {
+            xs: '1fr',
+            sm: 'repeat(2, minmax(0, 1fr))',
+            lg: 'repeat(4, minmax(0, 1fr))',
+          },
+          gap: 2.5,
+        }}
+      >
+        {dashboardWines.map((wineItem) => (
+          <DashboardWineCard
+            key={wineItem.id ? `real-wine-${wineItem.id}` : `${wineItem.winery}-${wineItem.name}`}
+            wine={wineItem}
+            hideQuickActions
+          />
+        ))}
+      </Box>
+    </Stack>
   );
 }
 
-// ─── Grid de Afinidad + Contraste + Evitar ───────────────────────────────────
-function SuggestionsSection({
+function DishWineSuggestions({
   affinities,
   contrasts,
   clashes,
-  mode,
   currentName,
   onSelectWine,
-  onSelectFood,
-  titleLabel,
 }: {
   affinities: PairingLink[];
   contrasts: PairingLink[];
   clashes: { target: string; reason: string }[];
-  mode: 'wine' | 'food';
   currentName: string;
   onSelectWine: (id: string, anchor?: string, fromLabel?: string) => void;
-  onSelectFood: (id: string, fromLabel?: string) => void;
-  titleLabel: string;
 }) {
+  const renderList = (
+    title: string,
+    subtitle: string,
+    links: PairingLink[]
+  ) => (
+    <Stack spacing={2.25}>
+      <Stack spacing={0.5}>
+        <Typography variant="h4" sx={{ fontSize: '1.25rem', color: '#f4f1f3', fontWeight: 600 }}>
+          {title}
+        </Typography>
+        <Typography variant="body2" sx={{ color: '#a8a0a4', fontSize: '0.9rem', lineHeight: 1.55 }}>
+          {subtitle}
+        </Typography>
+      </Stack>
+
+      <Divider />
+
+      <Stack divider={<Divider />}>
+        {links.map((link) => (
+          <ButtonBase
+            key={link.id}
+            onClick={() => onSelectWine(link.id, link.styleAnchor, currentName)}
+            sx={{
+              width: '100%',
+              py: 2,
+              px: 1,
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              textAlign: 'left',
+              gap: 2,
+              borderRadius: 0.75,
+              transition: 'background-color 150ms ease',
+              '&:hover': {
+                bgcolor: 'rgba(255, 255, 255, 0.025)',
+              },
+            }}
+          >
+            <Typography variant="body1" sx={{ fontSize: '1rem', color: '#f1edf0', fontWeight: 500 }}>
+              {link.label}
+            </Typography>
+            <ArrowForwardIcon sx={{ fontSize: 16, color: '#9d9498', flexShrink: 0 }} />
+          </ButtonBase>
+        ))}
+      </Stack>
+    </Stack>
+  );
+
   return (
-    <div className="space-y-5">
-      <h3 className={`${LABEL_MONO} text-[#a18c8c]`}>{titleLabel}</h3>
+    <Stack spacing={4}>
+      <Stack spacing={0.75}>
+        <Typography
+          variant="h3"
+          sx={{ fontSize: { xs: '1.85rem', sm: '2.25rem' }, color: '#f4f1f3' }}
+        >
+          Vinos sugeridos para este plato
+        </Typography>
+        <Typography variant="body2" sx={{ fontSize: '0.95rem', color: '#b4acb0', maxWidth: 560, lineHeight: 1.6 }}>
+          Estilos que acompañan muy bien esta comida, ya sea sumando cuerpo o aportando frescura.
+        </Typography>
+      </Stack>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="space-y-2">
-          <span className={`${LABEL_MONO} text-emerald-400 block`}>
-            Afinidad — Espejo Organoléptico
-          </span>
-          <div className="flex flex-col gap-2">
-            {affinities.map((link) => (
-              <PairingAffinityCard
-                key={link.id}
-                link={link}
-                variant="affinity"
-                mode={mode}
-                currentName={currentName}
-                onSelectWine={onSelectWine}
-                onSelectFood={onSelectFood}
-              />
-            ))}
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <span className={`${LABEL_MONO} text-amber-400 block`}>
-            Contraste — Corte & Balance
-          </span>
-          <div className="flex flex-col gap-2">
-            {contrasts.map((link) => (
-              <PairingAffinityCard
-                key={link.id}
-                link={link}
-                variant="contrast"
-                mode={mode}
-                currentName={currentName}
-                onSelectWine={onSelectWine}
-                onSelectFood={onSelectFood}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+          gap: 6,
+          alignItems: 'start',
+        }}
+      >
+        {renderList(
+          'Por afinidad',
+          'Vinos con cuerpo y carácter que acompañan la intensidad del plato.',
+          affinities
+        )}
+        {renderList(
+          'Por contraste',
+          'Vinos frescos que alivianan el plato y limpian el paladar.',
+          contrasts
+        )}
+      </Box>
 
       {clashes.length > 0 && (
-        <div className="space-y-2">
-          <span className={`${LABEL_MONO} text-rose-400 block`}>
-            Combinaciones a Evitar
-          </span>
-          <div className="flex flex-col gap-2">
-            {clashes.map((clash) => (
-              <PairingClashCard
-                key={clash.target}
-                target={clash.target}
-                reason={clash.reason}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Banner de procedencia ────────────────────────────────────────────────────
-function SourceContextBanner({
-  sourceContext,
-  onClear,
-  accent,
-}: {
-  sourceContext: string;
-  onClear?: () => void;
-  accent: 'rose' | 'amber';
-}) {
-  const colorCls =
-    accent === 'rose'
-      ? 'text-[#ffb2b8]/80 border-[#ffb2b8]/20'
-      : 'text-[#fbbf24]/80 border-[#fbbf24]/20';
-  return (
-    <div
-      className={`flex items-center justify-between text-xs font-sans py-2 px-4 rounded-lg border bg-white/[0.03] ${colorCls}`}
-    >
-      <span>Sugerencia derivada desde: &ldquo;{sourceContext}&rdquo;</span>
-      {onClear && (
-        <button
-          type="button"
-          onClick={onClear}
-          className="hover:text-white transition-colors cursor-pointer text-[10px] uppercase tracking-wider flex items-center gap-1 ml-3 shrink-0"
+        <Accordion
+          variant="outlined"
+          disableGutters
+          sx={{
+            bgcolor: 'rgba(114, 47, 55, 0.045)',
+            borderColor: 'rgba(159, 18, 57, 0.28)',
+            borderRadius: '8px !important',
+            boxShadow: 'none',
+            '&:before': { display: 'none' },
+          }}
         >
-          <X className="w-3 h-3" />
-          <span>Limpiar</span>
-        </button>
+          <AccordionSummary
+            expandIcon={<ExpandMoreIcon sx={{ color: '#b8adb1' }} />}
+            sx={{
+              px: { xs: 2, sm: 2.5 },
+              py: 1.35,
+              '&:hover': { bgcolor: 'rgba(114, 47, 55, 0.08)' },
+            }}
+          >
+            <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+              <WarningAmberIcon sx={{ fontSize: 19, color: 'rgba(251, 191, 36, 0.78)' }} />
+              <Typography variant="subtitle1" sx={{ fontSize: '0.975rem', fontWeight: 600, color: '#f1edf0' }}>
+                Combinaciones desaconsejadas ({clashes.length})
+              </Typography>
+            </Stack>
+          </AccordionSummary>
+          <AccordionDetails sx={{ px: { xs: 2, sm: 2.5 }, pt: 0, pb: 2.25 }}>
+            <Divider sx={{ mb: 1.75, borderColor: 'rgba(255, 255, 255, 0.06)' }} />
+            <Stack spacing={1.5}>
+              {clashes.map((clash) => (
+                <Stack
+                  key={clash.target}
+                  spacing={0.5}
+                  sx={{
+                    p: { xs: 1.75, sm: 2 },
+                    borderRadius: 1.25,
+                    bgcolor: 'rgba(20, 20, 23, 0.65)',
+                    border: '1px solid rgba(255, 255, 255, 0.06)',
+                    borderLeft: '3px solid rgba(159, 18, 57, 0.62)',
+                  }}
+                >
+                  <Typography variant="subtitle1" sx={{ fontSize: '1rem', fontWeight: 600, color: '#f4f1f3' }}>
+                    {clash.target}
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontSize: '0.9375rem', color: '#cfc8cc', lineHeight: 1.65 }}>
+                    {clash.reason.charAt(0).toUpperCase() + clash.reason.slice(1)}
+                  </Typography>
+                </Stack>
+              ))}
+            </Stack>
+          </AccordionDetails>
+        </Accordion>
       )}
-    </div>
+    </Stack>
   );
 }
 
 /**
  * PairingDossierView Component
- * Ficha editorial inmersiva de Maridaje (Modo Cepa y Modo Plato).
+ * Ficha técnica abierta de Maridaje compuesta con MUI (Modo Vino y Modo Plato).
  */
 export default function PairingDossierView({
   mode,
@@ -567,283 +460,489 @@ export default function PairingDossierView({
   onSelectWine,
   onSelectFood,
 }: PairingDossierViewProps) {
-  // MODO CEPA: sub-estilo activo
-  const initialStyleId = wine
-    ? (styleAnchor ?? wine.styles[0]?.styleId ?? '')
-    : '';
-  const [activeStyleId, setActiveStyleId] = useState<string>(initialStyleId);
+  const [selectedStyleId, setSelectedStyleId] = useState<string | null>(
+    styleAnchor ?? null
+  );
 
   // ─────────────────────────────────────────────────────────────────────────────
   // MODO PLATO — "¿Qué vas a comer?"
   // ─────────────────────────────────────────────────────────────────────────────
   if (mode === 'food' && dish) {
-    const foodImageUrl =
-      'foodImageUrl' in dish ? dish.foodImageUrl : undefined;
+    const foodImageUrl = 'foodImageUrl' in dish ? dish.foodImageUrl : undefined;
     const categoryLabel =
       'familyId' in dish ? 'Plato Específico' : 'Categoría Gastronómica';
 
     return (
-      <article className="space-y-8 animate-fadeIn">
+      <Stack component="article" spacing={{ xs: 5, md: 6.5 }}>
         {sourceContext && (
           <SourceContextBanner
             sourceContext={sourceContext}
             onClear={onClearSourceContext}
-            accent="amber"
           />
         )}
 
-        <header className="space-y-2">
-          <span className={`${LABEL_MONO} text-[#fbbf24]/80`}>{categoryLabel}</span>
-          <h2 className="text-3xl sm:text-4xl font-serif font-semibold tracking-tight text-[#e5e1e4] leading-tight">
+        <Stack
+          spacing={1.5}
+          sx={{
+            borderLeft: '2px solid rgba(180, 140, 54, 0.55)',
+            pl: { xs: 2, sm: 3 },
+          }}
+        >
+          <Typography
+            variant="overline"
+            sx={{ color: 'rgba(251, 191, 36, 0.85)', letterSpacing: '0.14em' }}
+          >
+            {categoryLabel}
+          </Typography>
+          <Typography
+            variant="h2"
+            sx={{
+              fontSize: { xs: '2.4rem', sm: '3.15rem', md: '3.5rem' },
+              lineHeight: 1.06,
+              color: '#f4f1f3',
+            }}
+          >
             {dish.name}
-          </h2>
-          <p className="text-sm text-[#d8c1c2] font-sans max-w-2xl leading-relaxed">
+          </Typography>
+          <Typography
+            variant="body1"
+            sx={{
+              fontFamily: 'h1.fontFamily',
+              fontStyle: 'italic',
+              fontSize: { xs: '1.1rem', sm: '1.225rem' },
+              color: '#c8c0c4',
+              maxWidth: 740,
+              lineHeight: 1.65,
+            }}
+          >
             {dish.tagline}
-          </p>
-        </header>
+          </Typography>
+        </Stack>
 
         {foodImageUrl && (
-          <PairingHeroImage src={foodImageUrl} alt={dish.name}>
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-black/60 backdrop-blur-sm border border-white/10">
-                <span className={`${LABEL_MONO} text-[#fbbf24]`}>Temperatura</span>
-                <span className="text-sm font-mono font-bold text-white">
-                  {dish.servingTemperature}
-                </span>
-              </div>
-              <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-black/60 backdrop-blur-sm border border-white/10">
-                <WineGlassSilhouette glassware={dish.glassware} className="w-5 h-7 text-[#fbbf24] shrink-0" />
-                <div>
-                  <span className={`${LABEL_MONO} text-[#fbbf24] text-[10px] block leading-none mb-0.5`}>Copa</span>
-                  <span className="text-sm text-white font-medium">{dish.glassware}</span>
-                </div>
-              </div>
-            </div>
-          </PairingHeroImage>
+          <Box
+            sx={{
+              borderRadius: 1.5,
+              overflow: 'hidden',
+              border: '1px solid',
+              borderColor: 'divider',
+            }}
+          >
+            <EditorialDishImage
+              src={foodImageUrl}
+              alt={dish.name}
+              height={{ xs: 220, sm: 300 }}
+            />
+          </Box>
         )}
 
-        <EditorialBlock tip={dish.serviceTip} rationale={dish.chemicalRationale} />
+        {/* Métricas técnicas delimitadas por Divider */}
+        <Box>
+          <Divider />
+          <Box
+            sx={{
+              py: 3,
+              display: 'grid',
+              gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+              gap: 3.5,
+            }}
+          >
+            <MetricCell label="Temperatura de servicio" value={formatTemperature(dish.servingTemperature)} />
+            <MetricCell
+              label="Copa recomendada"
+              value={dish.glassware}
+              subValue={getGlassDisplayName(detectGlassType(dish.glassware))}
+              icon={
+                <WineGlassSilhouette
+                  glassware={dish.glassware}
+                  className="w-5 h-7 text-amber-300/75 shrink-0"
+                />
+              }
+            />
+          </Box>
+          <Divider />
+        </Box>
 
-        <SuggestionsSection
+        {/* Cierre integrado: Fundamento & Voz del Sommelier */}
+        <Box
+          sx={{
+            bgcolor: 'rgba(20, 20, 23, 0.55)',
+            border: '1px solid',
+            borderColor: 'divider',
+            borderRadius: 2,
+            p: { xs: 2.75, sm: 4 },
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', md: '1.2fr auto 1fr' },
+            gap: { xs: 3.5, md: 5 },
+            alignItems: 'stretch',
+          }}
+        >
+          <Stack spacing={1.75}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+              <ScienceIcon sx={{ fontSize: 17, color: 'rgba(251, 191, 36, 0.82)' }} />
+              <Typography variant="overline" sx={{ color: 'rgba(251, 191, 36, 0.85)', letterSpacing: '0.14em' }}>
+                Por qué funciona esta combinación
+              </Typography>
+            </Stack>
+            <Typography
+              variant="body1"
+              sx={{ fontSize: '1rem', color: '#d8d2d6', lineHeight: 1.75 }}
+            >
+              {dish.chemicalRationale}
+            </Typography>
+          </Stack>
+
+          <Divider
+            orientation="vertical"
+            flexItem
+            sx={{ display: { xs: 'none', md: 'block' } }}
+          />
+          <Divider sx={{ display: { xs: 'block', md: 'none' } }} />
+
+          <Stack spacing={1.75}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+              <TipsAndUpdatesIcon sx={{ fontSize: 17, color: 'rgba(251, 191, 36, 0.82)' }} />
+              <Typography variant="overline" sx={{ color: 'rgba(251, 191, 36, 0.85)', letterSpacing: '0.14em' }}>
+                Voz del Sommelier
+              </Typography>
+            </Stack>
+            <Typography variant="body1" sx={{ fontSize: '1rem', color: '#e5e0e3', lineHeight: 1.75 }}>
+              {dish.serviceTip}
+            </Typography>
+          </Stack>
+        </Box>
+
+        <DishWineSuggestions
           affinities={dish.affinities}
           contrasts={dish.contrasts}
           clashes={dish.clashes}
-          mode="food"
           currentName={dish.name}
           onSelectWine={onSelectWine}
-          onSelectFood={onSelectFood}
-          titleLabel="Armonizaciones Enológicas Sugeridas"
         />
 
         <WitnessBottleList
           bottles={dish.witnessBottles}
           varietalName={dish.affinities?.[0]?.label || dish.name}
+          selectionSeed={`food:${dish.id}`}
         />
-      </article>
+      </Stack>
     );
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // MODO CEPA — "¿Qué vas a tomar?" (Idéntico a la imagen de referencia)
+  // MODO CEPA — "¿Qué vas a tomar?"
   // ─────────────────────────────────────────────────────────────────────────────
   if (mode === 'wine' && wine) {
     const hasMultipleStyles = wine.styles.length > 1;
     const activeStyle: WineStyleProfile =
-      wine.styles.find((s) => s.styleId === activeStyleId) ?? wine.styles[0];
+      wine.styles.find((s) => s.styleId === selectedStyleId) ?? wine.styles[0];
+
+    const serviceMeta = activeStyle.serviceMetadata ?? {
+      label: 'Temperatura recomendada',
+      value: activeStyle.servingTemperature,
+    };
+
+    const tipTitle = activeStyle.serviceTipTitle ?? 'Consejo de Servicio';
+    const rationaleQuestion =
+      activeStyle.rationaleQuestion ??
+      `¿Por qué el ${wine.name} funciona en este registro?`;
+
+    const handleStyleChange = (
+      _event: MouseEvent<HTMLElement>,
+      nextStyleId: string | null
+    ) => {
+      if (nextStyleId !== null) {
+        setSelectedStyleId(nextStyleId);
+      }
+    };
+
+    const originText =
+      wine.id === 'malbec'
+        ? `Varietal insignia · ${wine.originNote || 'Primera Zona y Valle de Uco'}`
+        : wine.originNote || 'Terruño Argentino';
 
     return (
-      <article className="space-y-8 animate-fadeIn">
+      <Stack component="article" spacing={{ xs: 5, md: 6.5 }}>
         {sourceContext && (
           <SourceContextBanner
             sourceContext={sourceContext}
             onClear={onClearSourceContext}
-            accent="rose"
           />
         )}
 
-        {/* 1. ARTÍCULO PRINCIPAL DE LA CEPA SELECCIONADA (ESTILO REVISTA EDITORIAL) */}
-        <section
-          key={wine.id}
-          aria-label={`Ficha editorial de ${wine.name}`}
-          className="relative rounded-2xl border border-white/10 bg-[#121113] p-6 sm:p-8 md:p-10 text-white shadow-2xl overflow-hidden"
-        >
-          {/* Imagen de fondo integrada a la derecha (50-60% del ancho) con gradientes de fusión suaves */}
-          {wine.grapeImageUrl && (
-            <div className="pointer-events-none absolute inset-y-0 right-0 w-1/2 md:w-3/5 overflow-hidden select-none">
-              <img
-                src={wine.grapeImageUrl}
-                alt=""
-                aria-hidden="true"
-                className="w-full h-full object-cover object-center opacity-25"
-              />
-              <div
-                className="absolute inset-0 bg-gradient-to-l from-transparent via-[#121113]/70 to-[#121113]"
-                aria-hidden="true"
-              />
-              <div
-                className="absolute inset-0 bg-gradient-to-t from-[#121113] via-transparent to-[#121113]/40"
-                aria-hidden="true"
-              />
-            </div>
-          )}
-
-          <div className="relative z-10 flex flex-col justify-between">
-            {/* Bloque Superior: Header, Título, Descripción y Perfiles con espaciado natural y desahogado */}
-            <div>
-              {/* Encabezado Dinámico: Solo Malbec muestra "VARIETAL INSIGNIA • ", el resto muestra su región/terroir */}
-              <div className="mb-4">
-                <span className="text-xs font-mono uppercase tracking-widest text-amber-400/80 font-medium">
-                  {wine.id === 'malbec'
-                    ? `VARIETAL INSIGNIA • ${wine.originNote?.toUpperCase() || 'PRIMERA ZONA Y VALLE DE UCO'}`
-                    : (wine.originNote?.toUpperCase() || 'TERRUÑO ARGENTINO')}
-                </span>
-              </div>
-
-              {/* Título amplio y con presencia */}
-              <h2 className="font-serif text-5xl sm:text-6xl font-normal text-zinc-100 tracking-tight leading-none mb-4">
-                {wine.name}
-              </h2>
-
-              {/* Descripción editorial con espacio y tamaño cómodo para leer */}
-              <p className="text-zinc-300 font-serif italic text-base sm:text-lg leading-relaxed max-w-2xl sm:max-w-3xl">
-                {wine.tagline}
-              </p>
-
-              {/* Selector de Perfiles (Tabs/Toggles) - Exclusivo para cepas con más de un estilo (Malbec y Chardonnay) */}
-              {hasMultipleStyles && (
-                <div
-                  className="mt-6 sm:mt-7 flex flex-wrap items-center gap-2.5 sm:gap-3"
-                  role="tablist"
-                  aria-label="Estilos del varietal"
+        {/* 1. Bloque principal del varietal continuo con sus características */}
+        <Box>
+          <Stack
+            spacing={3.5}
+            sx={{
+              borderLeft: '2px solid rgba(114, 47, 55, 0.72)',
+              pl: { xs: 2, sm: 3 },
+              pb: 3.5,
+            }}
+          >
+            <Stack spacing={2.75}>
+              <Stack spacing={1.25}>
+                <Typography
+                  variant="overline"
+                  sx={{ color: 'rgba(251, 191, 36, 0.85)', letterSpacing: '0.14em' }}
                 >
-                  {wine.styles.map((s) => {
-                    const isStyleActive = activeStyleId === s.styleId;
-                    return (
-                      <button
+                  {originText}
+                </Typography>
+
+                <Typography
+                  variant="h2"
+                  sx={{
+                    fontSize: { xs: '2.5rem', sm: '3.25rem', md: '3.6rem' },
+                    lineHeight: 1.05,
+                    color: '#f4f1f3',
+                  }}
+                >
+                  {wine.name}
+                </Typography>
+
+                <Typography
+                  variant="body1"
+                  sx={{
+                    fontFamily: 'h1.fontFamily',
+                    fontStyle: 'italic',
+                    fontSize: { xs: '1.1rem', sm: '1.25rem' },
+                    color: '#c8c0c4',
+                    maxWidth: 740,
+                    lineHeight: 1.65,
+                  }}
+                >
+                  {wine.tagline}
+                </Typography>
+              </Stack>
+
+              {hasMultipleStyles && (
+                <Box>
+                  <ToggleButtonGroup
+                    exclusive
+                    size="small"
+                    value={activeStyle.styleId}
+                    onChange={handleStyleChange}
+                    aria-label="Estilos del varietal"
+                    sx={{
+                      bgcolor: 'background.paper',
+                      border: '1px solid',
+                      borderColor: 'divider',
+                      borderRadius: 1,
+                      p: 0.5,
+                      gap: 0.5,
+                      '& .MuiToggleButtonGroup-grouped': {
+                        borderRadius: 0.75,
+                        border: '1px solid transparent',
+                        m: 0,
+                      },
+                    }}
+                  >
+                    {wine.styles.map((s) => (
+                      <ToggleButton
                         key={s.styleId}
-                        type="button"
-                        role="tab"
-                        aria-selected={isStyleActive}
-                        onClick={() => setActiveStyleId(s.styleId)}
-                        className={[
-                          'px-5 py-2.5 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 cursor-pointer border',
-                          isStyleActive
-                            ? 'bg-[#5a1a24] hover:bg-[#6e202c] text-white border-transparent shadow-sm'
-                            : 'bg-white/5 border-white/10 text-zinc-400 hover:text-white hover:bg-white/10',
-                        ].join(' ')}
+                        value={s.styleId}
+                        sx={{
+                          px: 2.25,
+                          py: 0.85,
+                          textTransform: 'none',
+                          fontSize: '0.875rem',
+                          fontWeight: 500,
+                          color: '#a8a0a4',
+                          '&:hover': {
+                            bgcolor: 'rgba(255, 255, 255, 0.04)',
+                            color: 'text.primary',
+                          },
+                          '&.Mui-selected': {
+                            bgcolor: 'rgba(114, 47, 55, 0.28)',
+                            borderColor: 'rgba(159, 18, 57, 0.36)',
+                            color: '#ebd8db',
+                          },
+                          '&.Mui-selected:hover': {
+                            bgcolor: 'rgba(114, 47, 55, 0.36)',
+                          },
+                        }}
                       >
                         {s.styleName}
-                      </button>
-                    );
-                  })}
-                </div>
+                      </ToggleButton>
+                    ))}
+                  </ToggleButtonGroup>
+                </Box>
               )}
-            </div>
+            </Stack>
 
-            {/* Métricas Organolépticas (Cápsula inferior a distancia visual armónica, sin huecos vacíos) */}
-            <div className="mt-8 sm:mt-10 rounded-xl border border-white/5 bg-black/40 p-5 sm:p-6 backdrop-blur-md">
-              <div
-                className={[
-                  'grid gap-6 sm:gap-8',
-                  activeStyle.tannins
-                    ? 'grid-cols-2 sm:grid-cols-4 md:grid-cols-5'
-                    : 'grid-cols-2 sm:grid-cols-4',
-                ].join(' ')}
-              >
-                {/* 1. TEMPERATURA */}
-                <div>
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 mb-1.5 block">
-                    TEMPERATURA
-                  </span>
-                  <span className="text-sm font-semibold text-amber-400 font-mono">
-                    {formatTemperature(activeStyle.servingTemperature)}
-                  </span>
-                </div>
+            {/* Características del vino integradas en la misma pieza */}
+            <Box
+              sx={{
+                pt: 0.5,
+                display: 'grid',
+                gridTemplateColumns: {
+                  xs: 'repeat(2, minmax(0, 1fr))',
+                  sm: activeStyle.tannins
+                    ? 'repeat(4, minmax(0, 1fr))'
+                    : 'repeat(3, minmax(0, 1fr))',
+                },
+                gap: 3.5,
+                justifyItems: 'center',
+              }}
+            >
+              <MetricCell
+                centered
+                label="Temperatura de servicio"
+                value={formatTemperature(activeStyle.servingTemperature)}
+              />
+              <MetricCell centered label="Acidez" value={activeStyle.acidity} />
+              <MetricCell centered label="Cuerpo / Densidad" value={activeStyle.body} />
+              {activeStyle.tannins && (
+                <MetricCell centered label="Taninos" value={activeStyle.tannins} />
+              )}
+            </Box>
+          </Stack>
+          <Divider />
+        </Box>
 
-                {/* 2. COPA RECOMENDADA */}
-                <div>
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 mb-1.5 block">
-                    COPA RECOMENDADA
-                  </span>
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="w-9 h-11 rounded-lg bg-white/[0.04] border border-white/10 shrink-0 flex items-center justify-center text-amber-400 shadow-sm"
-                      title={getGlassDisplayName(detectGlassType(activeStyle.glassware))}
-                    >
-                      <WineGlassSilhouette
-                        glassware={activeStyle.glassware}
-                        className="w-6 h-8 text-amber-400"
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <span className="text-sm font-medium text-zinc-200 leading-snug block">
-                        {activeStyle.glassware}
-                      </span>
-                      <span className="text-[10px] font-mono text-amber-400/80 uppercase tracking-wider block mt-0.5">
-                        {getGlassDisplayName(detectGlassType(activeStyle.glassware))}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 3. ACIDEZ */}
-                <div>
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 mb-1.5 block">
-                    ACIDEZ
-                  </span>
-                  <span className="text-sm font-medium text-zinc-200 leading-snug block">
-                    {activeStyle.acidity}
-                  </span>
-                </div>
-
-                {/* 4. CUERPO / DENSIDAD */}
-                <div>
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 mb-1.5 block">
-                    CUERPO / DENSIDAD
-                  </span>
-                  <span className="text-sm font-medium text-zinc-200 leading-snug block">
-                    {activeStyle.body}
-                  </span>
-                </div>
-
-                {/* 5. TANINOS (Solo si la cepa los posee) */}
-                {activeStyle.tannins && (
-                  <div>
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 mb-1.5 block">
-                      TANINOS
-                    </span>
-                    <span className="text-sm font-semibold text-amber-400 leading-snug block">
-                      {activeStyle.tannins}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 2. FUNDAMENTO Y VOZ DEL SOMMELIER (TARJETA UNIFICADA INTEGRADA) */}
-        <WineUnifiedEditorialCard
-          style={activeStyle}
-          wineName={wine.name}
-        />
-
-        {/* 3. MARIDAJES GASTRONÓMICOS SUGERIDOS (GRID EDITORIAL DE 3 COLUMNAS) */}
+        {/* 2. Qué comer con este vino */}
         <WineFoodPairingSection
           affinities={getEnrichedAffinities(activeStyle)}
           contrasts={getEnrichedContrasts(activeStyle)}
           clashes={getEnrichedClashes(activeStyle)}
           wineName={wine.name}
+          affinityLegend={getAffinitySummary(wine.id, activeStyle)}
           onSelectWine={onSelectWine}
           onSelectFood={onSelectFood}
         />
 
-        {/* 4. ETIQUETAS DE LA CAVA */}
+        {/* 3. Etiquetas de la Cava */}
         <WitnessBottleList
           bottles={activeStyle.witnessBottles}
           varietalName={wine.name}
+          selectionSeed={`wine:${wine.id}:${activeStyle.styleId}`}
         />
-      </article>
+
+        {/* 5. Cierre integrado: Fundamento & Voz del Sommelier */}
+        <Box
+          sx={{
+            bgcolor: 'rgba(20, 20, 23, 0.55)',
+            border: '1px solid',
+            borderColor: 'divider',
+            borderRadius: 2,
+            p: { xs: 2.75, sm: 4 },
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', md: '1.25fr auto 1fr' },
+            gap: { xs: 3.5, md: 5 },
+            alignItems: 'stretch',
+          }}
+        >
+          {/* Columna Izquierda: Fundamento */}
+          <Stack spacing={1.75}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+              <ScienceIcon sx={{ fontSize: 17, color: 'rgba(251, 191, 36, 0.85)' }} />
+              <Typography variant="overline" sx={{ color: 'rgba(251, 191, 36, 0.85)', letterSpacing: '0.14em' }}>
+                Por qué funciona · Fundamento
+              </Typography>
+            </Stack>
+            <Typography
+              variant="h4"
+              sx={{
+                fontSize: { xs: '1.45rem', sm: '1.7rem' },
+                color: '#f4f1f3',
+                lineHeight: 1.28,
+              }}
+            >
+              {rationaleQuestion}
+            </Typography>
+            <Typography
+              variant="body1"
+              sx={{ fontSize: '1rem', color: '#d8d2d6', lineHeight: 1.75 }}
+            >
+              {activeStyle.chemicalRationale}
+            </Typography>
+          </Stack>
+
+          <Divider
+            orientation="vertical"
+            flexItem
+            sx={{ display: { xs: 'none', md: 'block' } }}
+          />
+          <Divider sx={{ display: { xs: 'block', md: 'none' } }} />
+
+          {/* Columna Derecha: Voz del Sommelier integrada en la misma pieza */}
+          <Stack
+            spacing={2.25}
+            sx={{
+              justifyContent: 'space-between',
+            }}
+          >
+            <Stack spacing={1.5}>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <TipsAndUpdatesIcon sx={{ fontSize: 17, color: 'rgba(251, 191, 36, 0.85)' }} />
+                <Typography variant="overline" sx={{ color: 'rgba(251, 191, 36, 0.85)', letterSpacing: '0.14em' }}>
+                  Voz del Sommelier
+                </Typography>
+              </Stack>
+
+              {tipTitle && (
+                <Typography
+                  variant="h5"
+                  sx={{ fontFamily: 'h1.fontFamily', fontSize: '1.25rem', fontWeight: 600, color: '#f4f1f3' }}
+                >
+                  {tipTitle}
+                </Typography>
+              )}
+
+              <Typography variant="body1" sx={{ fontSize: '0.985rem', color: '#e5e0e3', lineHeight: 1.72 }}>
+                {activeStyle.serviceTip}
+              </Typography>
+
+              {activeStyle.practicalTip && (
+                <Typography variant="body2" sx={{ fontSize: '0.9375rem', color: '#b8afb3', lineHeight: 1.65 }}>
+                  <Typography
+                    component="span"
+                    variant="body2"
+                    sx={{ fontSize: '0.9375rem', color: 'rgba(251, 191, 36, 0.88)', fontWeight: 600 }}
+                  >
+                    En la práctica:{' '}
+                  </Typography>
+                  {activeStyle.practicalTip}
+                </Typography>
+              )}
+            </Stack>
+
+            <Stack
+              direction="row"
+              spacing={1.5}
+              sx={{
+                pt: 1.75,
+                borderTop: '1px solid',
+                borderColor: 'divider',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <Stack direction="row" spacing={0.75} sx={{ minWidth: 0, alignItems: 'center' }}>
+                <ScheduleIcon sx={{ fontSize: 16, color: '#9d9498', flexShrink: 0 }} />
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: '#a8a0a4',
+                    fontSize: '0.8rem',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {serviceMeta.label}
+                </Typography>
+              </Stack>
+              <Typography
+                variant="body2"
+                sx={{ color: 'rgba(251, 191, 36, 0.88)', fontSize: '0.85rem', fontWeight: 600, flexShrink: 0 }}
+              >
+                {serviceMeta.value}
+              </Typography>
+            </Stack>
+          </Stack>
+        </Box>
+      </Stack>
     );
   }
 

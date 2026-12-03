@@ -208,3 +208,27 @@ Toda la selección se serializa en SearchParams — sin estado local fuera del c
 | `style` | `tradicional` \| `altura` etc. | Sub-terruño activo |
 | `from` | Nombre de origen | Contexto de navegación bidireccional |
 
+---
+
+## Migración Incremental a Material UI (MUI)
+
+### Paso 1: `PairingModeSelector.tsx`
+- Reemplazado el control nativo en Tailwind por `ToggleButtonGroup` (`exclusive`, `fullWidth`) y `ToggleButton` de `@mui/material` con íconos `WineBar` y `Restaurant` de `@mui/icons-material`.
+- En `PairingInteractiveHub.tsx`, el contenedor del selector se ajustó a `<Box sx={{ width: '100%' }}>` para alinear el selector al 100% del ancho del contenedor principal (`max-w-6xl`).
+- Estética sobria alineada a `ayvinoTheme`: superficie mate (`background.paper` `#141417`), borde fino (`divider`), cero sombras y tintes apagados en selección (borgoña tenue para `wine`, arena/ámbar tenue para `food`).
+
+### Paso 2: Rediseño Editorial Completo de `/maridaje` en MUI
+- **`PairingPage.tsx` y `PairingInteractiveHub.tsx`**: Layout continuo con `<Container maxWidth="lg">` y `<Stack>` separados por `<Divider />` finos, sin recuadros ni halos radiales.
+- **`PairingWineSelector.tsx` y `PairingFoodSelector.tsx`**:
+  - `PairingWineSelector`: Filtros con `Tabs`/`Tab` y grilla limpia de varietales con `ButtonBase` e imagen `4:3`, usando las fotografías de copa `copa-vino-rosado.jpg` y `copa-vino-naranjo.jpg` para `Vinos Rosados` y `Vinos Naranjos`.
+  - `PairingFoodSelector`: Categorías con `Tabs`/`Tab`, chip *"Toda la categoría"* y grilla de platos con tarjetas `4:3` homologadas al formato de cepas, mostrando las fotografías locales de los 23 platos en `pairingsData.ts` (eliminado el plato `matrimonio` y los placeholders `.png` duplicados).
+- **`PairingDossierView.tsx`**:
+  - Bloque principal del varietal continuo con filete editorial lateral sutil (`borderLeft`) extendido a lo largo del encabezado, el selector de estilo (`ToggleButtonGroup`) y la tira centrada de características técnicas (*Temperatura de servicio, Acidez, Cuerpo / Densidad, Taninos*) sin `<Divider />` interno.
+  - Priorización en modo vino: tras el bloque continuo del varietal se muestran primero **Qué comer con este vino** y **Etiquetas de la Cava**, y debajo el cierre unificado de **Por qué funciona · Fundamento** (`1rem` / `1.75` line-height) y **Voz del Sommelier** en un único panel continuo dividido por `<Divider orientation="vertical" flexItem />` en desktop (en ambos modos, vino y plato).
+  - **`WitnessBottleList`**: Muestra hasta 4 tarjetas `DashboardWineCard` (`hideQuickActions`) filtradas estrictamente por la cepa seleccionada (`matchesVarietal` y `resolveCatalogSearchTerm` en `witnessWineSelection.ts`), priorizando vinos reales del catálogo (`/api/wines/search`) sin mezclar otras cepas.
+- **`WineFoodPairingSection.tsx` y subcomponentes**:
+  - Encabezado continuo **Qué comer con este vino** (sin `<Divider />` debajo del título) y lenguaje cercano sin tecnicismos: columnas **Por afinidad** (con leyenda breve cotidiana adaptada a la cepa/estilo mediante `getAffinitySummary`) y **Por contraste** sin emojis ni íconos decorativos, con 1 sugerencia principal (`FeaturedPairingCard` sin metadatos redundantes de temperatura/copa/efecto/textura) y platos secundarios apilados como filas separadas por `<Divider />` (`SecondaryPairingCard`).
+  - **Combinaciones desaconsejadas**: `<Accordion variant="outlined">` con acento cálido sutil de `ayvinoTheme` (`rgba(159, 18, 57, 0.28)`), conteniendo tarjetas `PairingAlertCard` con borde lateral apagado, explicación en lenguaje cotidiano y botón claro de alternativa sugerida (*Mejor probá con*).
+
+
+

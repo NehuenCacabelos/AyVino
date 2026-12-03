@@ -1,20 +1,31 @@
+import Box from '@mui/material/Box';
+import Container from '@mui/material/Container';
 import { PairingInteractiveHub } from '../features/pairings';
 
 /**
  * PairingPage Component (/maridaje)
- * Guía y selector interactivo y bidireccional ("¿Qué vas a tomar?" vs "¿Qué vas a comer?"):
- * - Sincronizado reactivamente con URL SearchParams (?mode=wine&wine=... o ?mode=food&food=...).
- * - Fondo oscuro sobrio (#0a0a0c) alineado con WineDetailPage.
+ * Guía y selector interactivo bidireccional ("¿Qué vas a tomar?" vs "¿Qué vas a comer?").
+ * Compuesta directamente con MUI sobre fondo base oscuro mate de ayvinoTheme.
  */
 export default function PairingPage() {
   return (
-    <div className="relative min-h-screen bg-[#0a0a0c] text-[#e5e1e4] antialiased selection:bg-[#722f37] selection:text-white flex flex-col justify-between overflow-x-hidden">
-      {/* Contenido Principal de Maridaje Tipográfico */}
-      <main className="relative z-10 mx-auto flex w-full max-w-7xl flex-col px-4 sm:px-6 lg:px-8 pb-24 pt-28 sm:pt-36">
-        <section id="maridaje" aria-label="El Arte del Maridaje">
+    <Box
+      component="main"
+      sx={{
+        minHeight: '100vh',
+        bgcolor: 'background.default',
+        color: 'text.primary',
+        display: 'flex',
+        flexDirection: 'column',
+        pt: { xs: 14, sm: 16 },
+        pb: 12,
+      }}
+    >
+      <Container maxWidth="lg" sx={{ px: { xs: 2, sm: 3, lg: 4 } }}>
+        <Box component="section" id="maridaje" aria-label="El Arte del Maridaje">
           <PairingInteractiveHub />
-        </section>
-      </main>
-    </div>
+        </Box>
+      </Container>
+    </Box>
   );
 }

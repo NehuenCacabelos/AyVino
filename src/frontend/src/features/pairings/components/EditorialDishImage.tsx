@@ -1,83 +1,130 @@
+import type { ReactNode } from 'react';
+import Box from '@mui/material/Box';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import RestaurantIcon from '@mui/icons-material/Restaurant';
 import { useState } from 'react';
-import { Utensils } from 'lucide-react';
 
 interface EditorialDishImageProps {
   src?: string;
   alt: string;
   badge?: string;
-  badgeIcon?: React.ReactNode;
-  className?: string;
+  badgeIcon?: ReactNode;
+  height?: number | { xs?: number; sm?: number };
 }
 
 /**
  * EditorialDishImage Component
- * Contenedor visual de fotografía gastronómica estilo revista "Cuaderno Enogastronómico":
- * - Altura fija responsiva con aspect ratio preservado
- * - Gradientes de fusión nocturna (#0e0e10)
- * - Skeleton loader / Fallback visual con micro-gradiente borravino ante fallos de carga
- * - Badge flotante superior con glassmorphism
+ * Contenedor fotográfico editorial en MUI con transición sobria a fondo oscuro mate.
  */
 export function EditorialDishImage({
   src,
   alt,
   badge,
   badgeIcon,
-  className = '',
+  height = { xs: 156, sm: 176 },
 }: EditorialDishImageProps) {
-  const [imageLoaded, setImageLoaded] = useState(false);
-  const [hasError, setHasError] = useState(!src);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+
+  const hasError = !src || failedSrc === src;
+  const imageLoaded = Boolean(src) && loadedSrc === src;
 
   return (
-    <div
-      className={`relative w-full h-36 sm:h-40 overflow-hidden bg-[#1c1b1d] select-none ${className}`}
+    <Box
+      sx={{
+        position: 'relative',
+        width: '100%',
+        height,
+        overflow: 'hidden',
+        bgcolor: 'rgba(255, 255, 255, 0.02)',
+        userSelect: 'none',
+      }}
     >
-      {/* Fallback o Placeholder mientras carga o si falla */}
       {(!imageLoaded || hasError) && (
-        <div
-          className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-[#1e1418] via-[#141316] to-[#0e0e10] p-4 text-center animate-pulse"
+        <Stack
+          spacing={1}
           aria-hidden="true"
+          sx={{
+            position: 'absolute',
+            inset: 0,
+            bgcolor: '#121215',
+            p: 2,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
-          <div className="w-10 h-10 rounded-full bg-white/[0.04] border border-white/10 flex items-center justify-center text-[#ffb2b8]/40 mb-2">
-            <Utensils className="w-5 h-5" />
-          </div>
-          <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-500">
-            {hasError ? 'Fotografía de archivo' : 'Cargando imagen...'}
-          </span>
-        </div>
+          <RestaurantIcon sx={{ fontSize: 22, color: 'text.secondary', opacity: 0.6 }} />
+          <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.75rem' }}>
+            {hasError ? 'Fotografía de archivo' : 'Cargando imagen'}
+          </Typography>
+        </Stack>
       )}
 
-      {/* Imagen Real con efecto hover zoom */}
       {src && !hasError && (
-        <img
+        <Box
+          component="img"
           src={src}
           alt={alt}
           loading="lazy"
-          onLoad={() => setImageLoaded(true)}
-          onError={() => setHasError(true)}
-          className={`w-full h-full object-cover object-center transition-all duration-700 ease-out group-hover:scale-105 ${
-            imageLoaded ? 'opacity-100' : 'opacity-0'
-          }`}
+          onLoad={() => setLoadedSrc(src)}
+          onError={() => setFailedSrc(src)}
+          sx={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            objectPosition: 'center',
+            opacity: imageLoaded ? 1 : 0,
+            transition: 'opacity 300ms ease',
+            display: 'block',
+          }}
         />
       )}
 
-      {/* Gradiente de sombra editorial nocturna suavizado para no generar hueco negro */}
-      <div
-        className="absolute inset-0 bg-gradient-to-t from-[#0e0e10] via-transparent to-transparent pointer-events-none"
+      {/* Fundido sutil inferior hacia la superficie */}
+      <Box
         aria-hidden="true"
+        sx={{
+          position: 'absolute',
+          inset: 0,
+          background: 'linear-gradient(to top, #141417 0%, rgba(20, 20, 23, 0.15) 45%, transparent 100%)',
+          pointerEvents: 'none',
+        }}
       />
 
-      {/* Badge Flotante Superior (si existe) */}
       {badge && (
-        <div className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded bg-black/70 backdrop-blur-md border border-white/10 flex items-center gap-1.5 shadow-lg">
-          {badgeIcon && <span className="text-[#fbbf24] shrink-0">{badgeIcon}</span>}
-          <span className="font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#fbbf24]">
+        <Stack
+          direction="row"
+          spacing={0.75}
+          sx={{
+            position: 'absolute',
+            top: 12,
+            left: 12,
+            px: 1.25,
+            py: 0.4,
+            borderRadius: 0.75,
+            bgcolor: 'rgba(13, 13, 15, 0.82)',
+            border: '1px solid',
+            borderColor: 'divider',
+            alignItems: 'center',
+          }}
+        >
+          {badgeIcon}
+          <Typography
+            variant="caption"
+            sx={{
+              fontSize: '0.72rem',
+              fontWeight: 500,
+              color: '#ece8eb',
+              lineHeight: 1.2,
+            }}
+          >
             {badge}
-          </span>
-        </div>
+          </Typography>
+        </Stack>
       )}
-    </div>
+    </Box>
   );
 }
 
 export default EditorialDishImage;
-
