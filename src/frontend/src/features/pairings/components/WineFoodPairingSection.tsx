@@ -9,7 +9,6 @@ import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import type {
   EnrichedFoodRecommendation,
   EnrichedChemicalClash,
@@ -207,43 +206,40 @@ export function WineFoodPairingSection({
         {renderContrastColumn()}
       </Box>
 
-      {/* Combinaciones desaconsejadas: Accordion con acento cálido sutil */}
+      {/* Combinaciones desaconsejadas: Accordion sobrio integrado con ayvinoTheme */}
       {clashes.length > 0 && (
         <Accordion
           variant="outlined"
           disableGutters
           sx={{
-            bgcolor: 'rgba(114, 47, 55, 0.045)',
-            borderColor: 'rgba(159, 18, 57, 0.28)',
+            bgcolor: 'rgba(20, 20, 23, 0.45)',
+            borderColor: 'divider',
             borderRadius: '8px !important',
             boxShadow: 'none',
             '&:before': { display: 'none' },
           }}
         >
           <AccordionSummary
-            expandIcon={<ExpandMoreIcon sx={{ color: '#b8adb1' }} />}
+            expandIcon={<ExpandMoreIcon sx={{ color: '#a8a0a4' }} />}
             sx={{
               px: { xs: 2, sm: 2.5 },
               py: 1.35,
-              '&:hover': { bgcolor: 'rgba(114, 47, 55, 0.08)' },
+              '&:hover': { bgcolor: 'rgba(255, 255, 255, 0.025)' },
             }}
           >
-            <Stack direction="row" spacing={1.5} sx={{ minWidth: 0, alignItems: 'center' }}>
-              <WarningAmberIcon sx={{ fontSize: 19, color: 'rgba(251, 191, 36, 0.78)', flexShrink: 0 }} />
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="subtitle1" sx={{ fontSize: '0.975rem', fontWeight: 600, color: '#f1edf0' }}>
-                  Combinaciones desaconsejadas ({clashes.length})
-                </Typography>
-                <Typography variant="body2" sx={{ color: '#b4acb0', fontSize: '0.875rem' }}>
-                  Platos que suelen tapar los sabores del vino o resultar pesados
-                </Typography>
-              </Box>
-            </Stack>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="subtitle1" sx={{ fontSize: '0.975rem', fontWeight: 600, color: '#ece8eb' }}>
+                Combinaciones desaconsejadas ({clashes.length})
+              </Typography>
+              <Typography variant="body2" sx={{ color: '#a8a0a4', fontSize: '0.875rem' }}>
+                Platos que suelen tapar los sabores del vino o resultar pesados
+              </Typography>
+            </Box>
           </AccordionSummary>
 
           <AccordionDetails sx={{ px: { xs: 2, sm: 2.5 }, pt: 0, pb: 2.25 }}>
-            <Divider sx={{ mb: 1.75, borderColor: 'rgba(255, 255, 255, 0.06)' }} />
-            <Stack spacing={1.5}>
+            <Divider sx={{ mb: 1.75, borderColor: 'divider' }} />
+            <Stack spacing={1.25}>
               {clashes.map((clash) => (
                 <PairingAlertCard
                   key={clash.target}

@@ -50,8 +50,14 @@ describe('PairingPage (/maridaje) — Rediseño MUI Editorial', () => {
       name: /Etiquetas de la Cava \(4\)/i,
     });
     const rationaleLabel = screen.getByText(/Por qué funciona · Fundamento/i);
-    const sommelierLabel = screen.getByText(/Voz del Sommelier/i);
+    const sommelierLabel = screen.getByText(/Tips de sommelier/i);
 
+    expect(
+      screen.queryByText(/Cuaderno Enogastronómico AyVino/i)
+    ).toBeNull();
+    expect(screen.queryByText(/En la práctica:/i)).toBeNull();
+    expect(screen.queryByText(/Voz del Sommelier/i)).toBeNull();
+    expect(screen.queryByText(/Sabor metálico/i)).toBeNull();
     expect(harmoniesHeading).toBeInTheDocument();
     expect(cellarHeading).toBeInTheDocument();
     expect(rationaleLabel).toBeInTheDocument();
@@ -93,6 +99,15 @@ describe('PairingPage (/maridaje) — Rediseño MUI Editorial', () => {
       screen.getAllByText(/Ideal para cortes a la brasa con algo de grasa/i).length
     ).toBeGreaterThan(0);
 
+    const pinotOption = screen.getByRole('option', { name: /Pinot Noir/i });
+    fireEvent.click(pinotOption);
+    expect(
+      screen.getAllByText(/Ideal para pescados grasos como salmón o trucha/i).length
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(/Salmón rosado y trucha patagónica/i).length
+    ).toBeGreaterThan(0);
+
     const foodModeBtn = screen.getByRole('button', { name: /¿Qué vas a comer\?/i });
     fireEvent.click(foodModeBtn);
 
@@ -103,12 +118,27 @@ describe('PairingPage (/maridaje) — Rediseño MUI Editorial', () => {
       screen.getByRole('listbox', { name: /Selector de plato/i })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('img', { name: /Asado de tira a las brasas/i })
+      screen.getByRole('img', { name: /^Asado$/i })
     ).toBeInTheDocument();
     expect(screen.queryByText(/Matrimonio/i)).toBeNull();
+    expect(screen.queryByText(/porteña/i)).toBeNull();
+    expect(screen.queryByText(/Categoría Gastronómica/i)).toBeNull();
+    expect(screen.queryByText(/Plato Específico/i)).toBeNull();
+    expect(screen.queryByText(/Catálogo real/i)).toBeNull();
+    expect(screen.queryByText(/Temperatura de servicio/i)).toBeNull();
+    expect(screen.queryByText(/Copa recomendada/i)).toBeNull();
+    expect(screen.queryByText(/Por qué funciona esta combinación/i)).toBeNull();
+    expect(screen.queryByText(/Voz del Sommelier/i)).toBeNull();
+    expect(screen.getByText(/Con qué vinos va bien/i)).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: /Vinos sugeridos para este plato/i })
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Malbec Tradicional/i })
+    ).toBeInTheDocument();
+    const foodBottleLinks = screen.getAllByRole('link');
+    expect(foodBottleLinks).toHaveLength(4);
+    expect(foodBottleLinks[0].getAttribute('href')).toMatch(/^\/vinos\//);
   });
 
   it('usa las fotos de copa para rosados y naranjos en el selector de cepas', () => {
@@ -152,7 +182,7 @@ describe('PairingPage (/maridaje) — Rediseño MUI Editorial', () => {
 
     expect(await screen.findByText('Finca Real Malbec')).toBeInTheDocument();
     expect(screen.queryByText('Otro Varietal Pinot Noir')).toBeNull();
-    expect(screen.getByText(/Catálogo real/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Catálogo real/i)).toBeNull();
     const link = screen.getByRole('link', { name: /Finca Real Malbec/i });
     expect(link).toHaveAttribute('href', '/vinos/77');
   });

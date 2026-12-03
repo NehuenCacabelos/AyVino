@@ -32,58 +32,32 @@ export function PairingAlertCard({
 
   return (
     <Stack
-      spacing={1.25}
+      spacing={1.15}
       sx={{
-        p: { xs: 1.75, sm: 2.25 },
+        p: { xs: 1.75, sm: 2.15 },
         borderRadius: 1.25,
-        bgcolor: 'rgba(20, 20, 23, 0.65)',
-        border: '1px solid rgba(255, 255, 255, 0.06)',
-        borderLeft: '3px solid rgba(159, 18, 57, 0.62)',
+        bgcolor: 'rgba(255, 255, 255, 0.015)',
+        border: '1px solid',
+        borderColor: 'divider',
+        borderLeft: '2px solid rgba(114, 47, 55, 0.52)',
       }}
     >
-      <Stack
-        direction="row"
-        useFlexGap
-        sx={{
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 1,
-        }}
-      >
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
-          <WarningAmberIcon sx={{ fontSize: 17, color: 'rgba(251, 191, 36, 0.78)', flexShrink: 0 }} />
-          <Typography
-            variant="h5"
-            sx={{
-              fontFamily: 'h1.fontFamily',
-              fontSize: '1.15rem',
-              fontWeight: 600,
-              color: '#f4f1f3',
-            }}
-          >
-            {clash.target}
-          </Typography>
-        </Stack>
-
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
+        <WarningAmberIcon sx={{ fontSize: 16, color: 'rgba(214, 180, 120, 0.72)', flexShrink: 0 }} />
         <Typography
-          variant="caption"
+          variant="h5"
           sx={{
-            fontSize: '0.78rem',
-            fontWeight: 500,
-            color: '#d8b4bc',
-            bgcolor: 'rgba(114, 47, 55, 0.24)',
-            border: '1px solid rgba(159, 18, 57, 0.28)',
-            borderRadius: 1,
-            px: 1,
-            py: 0.25,
+            fontFamily: 'h1.fontFamily',
+            fontSize: '1.125rem',
+            fontWeight: 600,
+            color: '#ece8eb',
           }}
         >
-          {clash.chemicalTitle}
+          {clash.target}
         </Typography>
       </Stack>
 
-      <Typography variant="body2" sx={{ fontSize: '0.9375rem', color: '#cfc8cc', lineHeight: 1.65 }}>
+      <Typography variant="body2" sx={{ fontSize: '0.9375rem', color: '#b8afb3', lineHeight: 1.65 }}>
         {formattedReason}
       </Typography>
 
@@ -93,14 +67,15 @@ export function PairingAlertCard({
           useFlexGap
           sx={{
             pt: 1,
-            borderTop: '1px solid rgba(255, 255, 255, 0.06)',
+            borderTop: '1px solid',
+            borderColor: 'divider',
             flexWrap: 'wrap',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 1,
           }}
         >
-          <Typography variant="caption" sx={{ color: '#a8a0a4', fontSize: '0.82rem' }}>
+          <Typography variant="caption" sx={{ color: '#9d9498', fontSize: '0.82rem' }}>
             Mejor probá con
           </Typography>
           {clash.suggestedWineId && onSelectWine ? (
@@ -110,20 +85,21 @@ export function PairingAlertCard({
               endIcon={<ArrowForwardIcon sx={{ fontSize: 15 }} />}
               onClick={handleWineClick}
               sx={{
-                color: 'rgba(251, 191, 36, 0.92)',
+                color: '#d8c29d',
                 fontSize: '0.85rem',
-                fontWeight: 600,
+                fontWeight: 500,
                 px: 1,
                 minHeight: 'auto',
                 '&:hover': {
-                  bgcolor: 'rgba(251, 191, 36, 0.08)',
+                  bgcolor: 'rgba(255, 255, 255, 0.04)',
+                  color: '#ede0c4',
                 },
               }}
             >
               {clash.suggestedWineLabel}
             </Button>
           ) : (
-            <Typography variant="body2" sx={{ color: 'rgba(251, 191, 36, 0.9)', fontWeight: 600 }}>
+            <Typography variant="body2" sx={{ color: '#d8c29d', fontWeight: 500 }}>
               {clash.suggestedWineLabel}
             </Typography>
           )}

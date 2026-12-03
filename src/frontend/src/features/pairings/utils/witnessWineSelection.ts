@@ -2,6 +2,7 @@ import {
   FOOD_FAMILIES,
   DISH_PAIRINGS,
   WINE_VARIETIES,
+  type PairingLink,
   type WitnessBottle,
 } from '../../../data/pairingsData';
 import { CURATED_WINES } from '../../wines/data/curatedWines';
@@ -326,4 +327,113 @@ export function selectPairingWines({
   );
 
   return [...primaryReal, ...orderedRemaining].slice(0, limit);
+}
+
+export interface SelectDishSuggestedWinesParams {
+  suggestedLinks: readonly PairingLink[];
+  dishWitnessBottles: readonly WitnessBottle[];
+  catalogPool?: readonly CatalogWineItemDto[];
+  selectionSeed: string;
+  limit?: number;
+}
+
+/**
+ * Selecciona hasta `limit` (4) vinos de exploración conectados a los estilos/cepas
+ * sugeridos para un plato o categoría gastronómica (afinidad y contraste).
+ * Prioriza vinos reales del catálogo por cada estilo sugerido y completa sin duplicados
+ * con botellas testigo del plato y del estilo correspondiente.
+ */
+export function selectDishSuggestedWines({
+  suggestedLinks,
+  dishWitnessBottles,
+  catalogPool = [],
+  selectionSeed,
+  limit = 4,
+}: SelectDishSuggestedWinesParams): DashboardWine[] {
+  const catalogWines = catalogPool.map((item) => catalogWineToDashboardWine(item));
+  const targetVarietalNames = suggestedLinks.map(
+    (link) => WINE_VARIETIES[link.id]?.name ?? link.label
+  );
+
+  const dishBottles = dishWitnessBottles.map((bottle) =>
+    witnessBottleToDashboardWine(
+      bottle,
+      inferVarietalFromBottleLabel(bottle.label) ?? targetVarietalNames[0]
+    )
+  );
+
+  const styleBottles = suggestedLinks.flatMap((link) => {
+    const variety = WINE_VARIETIES[link.id];
+    if (!variety) return [];
+    const matchedStyle =
+      variety.styles.find((s) => s.styleId === link.styleAnchor) ??
+      variety.styles[0];
+    return matchedStyle.witnessBottles.map((bottle) =>
+      witnessBottleToDashboardWine(bottle, variety.name)
+    );
+  });
+
+  const candidatePool = deduplicateWines([
+    ...catalogWines,
+    ...dishBottles,
+    ...styleBottles,
+    ...getAllLoadedPairingWines(),
+  ]);
+
+  const initialSelection = targetVarietalNames.reduce<DashboardWine[]>(
+    (acc, targetName) => {
+      if (acc.length >= limit) return acc;
+
+      const selectedNames = new Set(acc.map((w) => normalizeWineKey(w.name)));
+      const selectedIds = new Set(acc.map((w) => w.id).filter(Boolean));
+
+      const matches = candidatePool.filter(
+        (candidate) =>
+          matchesVarietal(candidate, targetName) &&
+          !(candidate.id && selectedIds.has(candidate.id)) &&
+          !selectedNames.has(normalizeWineKey(candidate.name))
+      );
+
+      if (matches.length === 0) return acc;
+
+      // Mantener vinos reales del catálogo o testigos directos del plato arriba, variando de forma determinista por plato
+      const primaryMatches = matches.filter(
+        (m) =>
+          Boolean(m.id) ||
+          dishBottles.some((d) => normalizeWineKey(d.name) === normalizeWineKey(m.name))
+      );
+      const poolToOrder = primaryMatches.length > 0 ? primaryMatches : matches;
+      const picked = deterministicOrder(
+        poolToOrder,
+        `${selectionSeed}::${targetName}`,
+        (w) => `${w.id ?? ''}:${w.name}`
+      )[0];
+
+      return picked ? [...acc, picked] : acc;
+    },
+    []
+  );
+
+  if (initialSelection.length >= limit) {
+    return initialSelection.slice(0, limit);
+  }
+
+  const chosenNames = new Set(
+    initialSelection.map((w) => normalizeWineKey(w.name))
+  );
+  const chosenIds = new Set(initialSelection.map((w) => w.id).filter(Boolean));
+
+  const extraMatches = deterministicOrder(
+    candidatePool.filter((candidate) => {
+      if (candidate.id && chosenIds.has(candidate.id)) return false;
+      if (chosenNames.has(normalizeWineKey(candidate.name))) return false;
+      return targetVarietalNames.some((targetName) =>
+        matchesVarietal(candidate, targetName)
+      );
+    }),
+    selectionSeed,
+    (w) => `${w.id ?? ''}:${w.name}`
+  );
+
+  return [...initialSelection, ...extraMatches].slice(0, limit);
 }

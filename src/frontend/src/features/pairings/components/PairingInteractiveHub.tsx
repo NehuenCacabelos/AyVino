@@ -60,12 +60,6 @@ export default function PairingInteractiveHub({
       <Stack spacing={3.5}>
         <Stack spacing={1.25} sx={{ maxWidth: 680 }}>
           <Typography
-            variant="overline"
-            sx={{ color: 'text.secondary', display: 'block', letterSpacing: '0.14em' }}
-          >
-            Cuaderno Enogastronómico AyVino
-          </Typography>
-          <Typography
             variant="h1"
             sx={{
               fontSize: { xs: '2rem', sm: '2.4rem', md: '2.75rem' },

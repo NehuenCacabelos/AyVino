@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   matchesVarietal,
+  selectDishSuggestedWines,
   selectPairingWines,
 } from '@/features/pairings/utils/witnessWineSelection';
 import type { CatalogWineItemDto } from '@/types/wine';
@@ -191,5 +192,31 @@ describe('witnessWineSelection', () => {
 
     expect(cabernetOnlyResult.length).toBeGreaterThan(0);
     expect(cabernetOnlyResult.every((wine) => matchesVarietal(wine, 'Cabernet Sauv.'))).toBe(true);
+  });
+
+  it('selecciona vinos sugeridos para un plato cubriendo estilos por afinidad y contraste sin duplicados', () => {
+    const result = selectDishSuggestedWines({
+      suggestedLinks: [
+        { id: 'malbec', label: 'Malbec Tradicional (Crianza)', styleAnchor: 'tradicional' },
+        { id: 'cabernet-sauvignon', label: 'Cabernet Sauvignon Reserva' },
+        { id: 'cabernet-franc', label: 'Cabernet Franc de Altura' },
+        { id: 'blends-de-guarda', label: 'Blend Gran Reserva' },
+      ],
+      dishWitnessBottles: [
+        { winery: 'Bodega Dante Robino', label: "The President's Malbec", region: 'Perdriel', vintage: '2020', catalogWineId: 132 },
+        { winery: 'Cadus Wines', label: 'Single Vineyard Finca Las Torcazas Malbec', region: 'Luján de Cuyo', vintage: '2021', catalogWineId: 101 },
+      ],
+      catalogPool: [],
+      selectionSeed: 'food:asado-tira',
+      limit: 4,
+    });
+
+    expect(result).toHaveLength(4);
+    expect(result.some((w) => matchesVarietal(w, 'Malbec'))).toBe(true);
+    expect(result.some((w) => matchesVarietal(w, 'Cabernet Sauv.'))).toBe(true);
+    expect(result.some((w) => matchesVarietal(w, 'Cabernet Franc'))).toBe(true);
+    expect(result.some((w) => matchesVarietal(w, 'Blends de Guarda'))).toBe(true);
+    const uniqueNames = new Set(result.map((w) => w.name.toLowerCase()));
+    expect(uniqueNames.size).toBe(4);
   });
 });
