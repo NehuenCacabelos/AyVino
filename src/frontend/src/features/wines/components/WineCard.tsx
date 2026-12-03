@@ -1,20 +1,46 @@
 import { useState } from 'react';
 import { Star, ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import type { CuratedWine } from '../../../types/wine';
 import WineBottleSilhouette from './WineBottleSilhouette';
 
-interface WineCardProps {
-  wine: CuratedWine;
-  onSelect?: (wine: CuratedWine) => void;
+export interface WineCardData {
+  id?: string | number;
+  name: string;
+  winery: string;
+  grape?: string;
+  vintage?: string;
+  region?: string;
+  rating?: number | null;
+  reviewCount?: number;
+  imageUrl?: string;
+  sourceType?: string;
+  isOfficial?: boolean;
+}
+
+export interface WineCardProps<T extends CuratedWine | WineCardData = CuratedWine | WineCardData> {
+  wine: T;
+  variant?: 'editorial' | 'pairing';
+  badgeText?: string;
+  to?: string;
+  onSelect?: (wine: T) => void;
+  className?: string;
 }
 
 /**
  * WineCard Component
- * Tarjeta de vino editorial para escaneo visual rápido en catálogo y landing.
+ * Tarjeta de vino editorial polimórfica para escaneo visual rápido en catálogo, landing y maridaje.
  * Escenario de proporción fija 4:5 con fondo blanco (#fff) para que el lienzo de Cloudinary
  * se funda sin bordes y la botella destaque con proporciones uniformes.
  */
-export default function WineCard({ wine, onSelect }: WineCardProps) {
+export default function WineCard<T extends CuratedWine | WineCardData = CuratedWine | WineCardData>({
+  wine,
+  variant = 'editorial',
+  badgeText,
+  to,
+  onSelect,
+  className = '',
+}: WineCardProps<T>) {
   const [hasError, setHasError] = useState(false);
 
   const {
@@ -30,13 +56,19 @@ export default function WineCard({ wine, onSelect }: WineCardProps) {
     isOfficial,
   } = wine;
 
-  const isWineryOfficial = sourceType === 'Official' || sourceType === 'winery' || isOfficial;
+  const isWineryOfficial =
+    sourceType === 'Official' || sourceType === 'winery' || isOfficial;
 
-  return (
-    <article
-      onClick={() => onSelect?.(wine)}
-      className="group relative bg-[#141417]/80 rounded-xl border border-white/[0.08] hover:bg-[#1c1c22] hover:border-white/[0.12] transition-all duration-200 flex flex-col sm:flex-row overflow-hidden cursor-pointer shadow-lg hover:shadow-xl items-stretch"
-    >
+  const resolvedBadgeText =
+    badgeText ||
+    (variant === 'pairing'
+      ? 'Etiqueta Testigo'
+      : isWineryOfficial
+        ? 'Ficha Oficial'
+        : 'Comunidad');
+
+  const cardContent = (
+    <>
       {/* Columna Izquierda: Escenario blanco para botella en proporción 4:5 */}
       <div className="w-full sm:w-44 p-3 shrink-0 flex items-center justify-center">
         <div
@@ -60,28 +92,30 @@ export default function WineCard({ wine, onSelect }: WineCardProps) {
         </div>
       </div>
 
-      {/* Columna Derecha: Información técnica esencial y escaneo rápido */}
-      <div className="flex-1 p-5 sm:p-6 flex flex-col justify-between">
+      {/* Columna Derecha: Información técnica y tipografía editorial */}
+      <div className="flex-1 p-5 flex flex-col justify-between min-w-0">
         <div>
-          {/* Cabecera: Varietal, Añada y Leyenda tipográfica pura sin píldoras */}
+          {/* Cabecera: Varietal, Añada y Badge */}
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-xs font-sans font-medium uppercase tracking-wider text-neutral-400">
-              {grape} · {vintage}
+            <span className="text-xs font-sans font-medium uppercase tracking-wider text-neutral-400 truncate">
+              {grape ? (vintage ? `${grape} · ${vintage}` : grape) : vintage || ''}
             </span>
 
             <span
               className={
-                isWineryOfficial
-                  ? 'text-xs font-sans font-medium uppercase tracking-[0.2em] text-amber-200/70'
-                  : 'text-xs font-sans font-medium uppercase tracking-[0.2em] text-neutral-400'
+                variant === 'pairing'
+                  ? 'text-[11px] font-mono font-medium uppercase tracking-[0.16em] text-[#fbbf24] shrink-0'
+                  : isWineryOfficial
+                    ? 'text-xs font-sans font-medium uppercase tracking-[0.2em] text-amber-200/70 shrink-0'
+                    : 'text-xs font-sans font-medium uppercase tracking-[0.2em] text-neutral-400 shrink-0'
               }
             >
-              {isWineryOfficial ? 'Ficha Oficial' : 'Comunidad'}
+              {resolvedBadgeText}
             </span>
           </div>
 
           {/* Nombre del vino con mayor escala y altura mínima para grid uniforme */}
-          <h4 className="font-serif text-2xl text-neutral-100 font-semibold tracking-tight leading-tight line-clamp-2 min-h-[3.5rem]">
+          <h4 className="font-serif text-2xl text-neutral-100 font-semibold tracking-tight leading-tight line-clamp-2 min-h-[3.5rem] group-hover:text-white transition-colors">
             {name}
           </h4>
 
@@ -91,31 +125,56 @@ export default function WineCard({ wine, onSelect }: WineCardProps) {
           </p>
         </div>
 
-        {/* Pie: Calificación y Enlace "VER FICHA →" */}
+        {/* Pie: Rating (si aplica) y Enlace / Acción "Ver ficha →" */}
         <div className="mt-5 pt-3 border-t border-white/5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-1.5">
-            <Star className="w-4 h-4 fill-amber-400 text-amber-400 shrink-0" />
-            <span className="text-sm font-medium text-neutral-200">
-              {rating !== null ? rating.toFixed(1) : 'S/C'}
+          {variant !== 'pairing' && rating !== undefined && rating !== null ? (
+            <div className="flex items-center gap-1.5">
+              <Star className="w-4 h-4 fill-amber-400 text-amber-400 shrink-0" />
+              <span className="text-sm font-medium text-neutral-200">
+                {rating.toFixed(1)}
+              </span>
+              {reviewCount !== undefined && (
+                <span className="text-xs font-medium text-neutral-400">
+                  ({reviewCount})
+                </span>
+              )}
+            </div>
+          ) : (
+            <span className="text-[11px] font-mono uppercase tracking-wider text-neutral-500">
+              Selección Sommelier
             </span>
-            <span className="text-xs font-medium text-neutral-400">
-              ({reviewCount})
-            </span>
-          </div>
+          )}
 
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelect?.(wine);
-            }}
-            className="inline-flex items-center gap-1.5 text-sm font-medium uppercase tracking-wider text-neutral-200 hover:text-white transition-colors py-1 px-2 -mr-2 cursor-pointer"
-          >
+          <div className="inline-flex items-center gap-1.5 text-sm font-medium uppercase tracking-wider text-neutral-200 group-hover:text-white transition-colors py-1 px-1">
             <span>Ver ficha</span>
-            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
-          </button>
+            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 text-amber-400" />
+          </div>
         </div>
       </div>
+    </>
+  );
+
+  const containerBaseClasses =
+    'group relative bg-[#141417]/80 rounded-xl border border-white/[0.08] hover:bg-[#1c1c22] hover:border-white/[0.12] transition-all duration-200 flex flex-col sm:flex-row overflow-hidden shadow-lg hover:shadow-xl items-stretch text-left block w-full';
+
+  if (to) {
+    return (
+      <Link
+        to={to}
+        onClick={() => onSelect?.(wine)}
+        className={`${containerBaseClasses} cursor-pointer ${className}`}
+      >
+        {cardContent}
+      </Link>
+    );
+  }
+
+  return (
+    <article
+      onClick={() => onSelect?.(wine)}
+      className={`${containerBaseClasses} ${onSelect ? 'cursor-pointer' : ''} ${className}`}
+    >
+      {cardContent}
     </article>
   );
 }

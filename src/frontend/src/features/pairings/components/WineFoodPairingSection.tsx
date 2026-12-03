@@ -1,5 +1,14 @@
-import { useState } from 'react';
-import { Flame, Scale, AlertTriangle } from 'lucide-react';
+import { useState, type SyntheticEvent } from 'react';
+import Accordion from '@mui/material/Accordion';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import AccordionSummary from '@mui/material/AccordionSummary';
+import Box from '@mui/material/Box';
+import Divider from '@mui/material/Divider';
+import Stack from '@mui/material/Stack';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Typography from '@mui/material/Typography';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import type {
   EnrichedFoodRecommendation,
   EnrichedChemicalClash,
@@ -13,25 +22,24 @@ interface WineFoodPairingSectionProps {
   contrasts: EnrichedFoodRecommendation[];
   clashes: EnrichedChemicalClash[];
   wineName: string;
+  affinityLegend?: string;
   onSelectWine: (id: string, anchor?: string, fromLabel?: string) => void;
   onSelectFood: (id: string, fromLabel?: string) => void;
 }
 
-type MobileTab = 'affinity' | 'contrast' | 'avoid';
+type MobileTab = 'affinity' | 'contrast';
 
 /**
  * WineFoodPairingSection Component
- * Cuaderno Enogastronómico — Grid Editorial de 3 columnas para Maridajes Gastronómicos:
- * - Columna A: Afinidad — Espejo Organoléptico (Tarjeta fotográfica + Secundarias)
- * - Columna B: Contraste — Corte & Balance (Tarjeta fotográfica + Secundarias)
- * - Columna C: Combinaciones a Evitar (Alertas Químicas Sommelier con enlaces alternativos)
- * - En Mobile/Tablet (< lg): Selector de pestañas interactivas tipo pill para navegación limpia.
+ * Sección editorial abierta de armonizaciones gastronómicas (Afinidad y Contraste)
+ * más Accordion minimalista de combinaciones desaconsejadas.
  */
 export function WineFoodPairingSection({
   affinities,
   contrasts,
   clashes,
   wineName,
+  affinityLegend,
   onSelectWine,
   onSelectFood,
 }: WineFoodPairingSectionProps) {
@@ -43,20 +51,25 @@ export function WineFoodPairingSection({
   const featuredContrast = contrasts.find((c) => c.isFeatured) ?? contrasts[0];
   const secondaryContrasts = contrasts.filter((c) => c.id !== featuredContrast?.id);
 
-  // Renderizador de Columna A (Afinidad)
+  const handleMobileTabChange = (_event: SyntheticEvent, value: MobileTab) => {
+    setActiveTab(value);
+  };
+
   const renderAffinityColumn = () => (
-    <div className="flex flex-col space-y-4 p-4 sm:p-5 rounded-2xl bg-[#141315] border border-white/[0.06] shadow-xl">
-      <div className="flex items-center justify-between pb-2 border-b border-white/[0.05]">
-        <div className="flex items-center gap-2 text-[#ffb2b8]">
-          <Flame className="w-4 h-4 text-emerald-400" />
-          <span className="font-mono text-xs tracking-widest uppercase font-bold text-white">
-            Afinidad — Espejo
-          </span>
-        </div>
-        <span className="px-2 py-0.5 rounded text-[10px] font-mono tracking-widest uppercase bg-emerald-950/80 text-emerald-300 border border-emerald-500/30">
-          Prioridad Máxima
-        </span>
-      </div>
+    <Stack spacing={2.5}>
+      <Stack spacing={0.5}>
+        <Typography
+          variant="h4"
+          sx={{ fontSize: '1.25rem', color: '#f4f1f3', fontWeight: 600 }}
+        >
+          Por afinidad
+        </Typography>
+        <Typography variant="body2" sx={{ color: '#a8a0a4', fontSize: '0.9rem', lineHeight: 1.55 }}>
+          {affinityLegend || 'Platos con sabores e intensidad parecidos a los del vino.'}
+        </Typography>
+      </Stack>
+
+      <Divider />
 
       {featuredAffinity && (
         <FeaturedPairingCard
@@ -68,7 +81,7 @@ export function WineFoodPairingSection({
       )}
 
       {secondaryAffinities.length > 0 && (
-        <div className="space-y-2.5 pt-1">
+        <Stack divider={<Divider />}>
           {secondaryAffinities.map((item) => (
             <SecondaryPairingCard
               key={item.id}
@@ -78,25 +91,26 @@ export function WineFoodPairingSection({
               variant="affinity"
             />
           ))}
-        </div>
+        </Stack>
       )}
-    </div>
+    </Stack>
   );
 
-  // Renderizador de Columna B (Contraste)
   const renderContrastColumn = () => (
-    <div className="flex flex-col space-y-4 p-4 sm:p-5 rounded-2xl bg-[#141315] border border-white/[0.06] shadow-xl">
-      <div className="flex items-center justify-between pb-2 border-b border-white/[0.05]">
-        <div className="flex items-center gap-2 text-[#fbbf24]">
-          <Scale className="w-4 h-4 text-amber-400" />
-          <span className="font-mono text-xs tracking-widest uppercase font-bold text-white">
-            Contraste — Corte
-          </span>
-        </div>
-        <span className="px-2 py-0.5 rounded text-[10px] font-mono tracking-widest uppercase bg-amber-950/80 text-amber-300 border border-amber-500/30">
-          Equilibrio
-        </span>
-      </div>
+    <Stack spacing={2.5}>
+      <Stack spacing={0.5}>
+        <Typography
+          variant="h4"
+          sx={{ fontSize: '1.25rem', color: '#f4f1f3', fontWeight: 600 }}
+        >
+          Por contraste
+        </Typography>
+        <Typography variant="body2" sx={{ color: '#a8a0a4', fontSize: '0.9rem', lineHeight: 1.55 }}>
+          Opciones frescas que equilibran comidas pesadas o grasosas.
+        </Typography>
+      </Stack>
+
+      <Divider />
 
       {featuredContrast && (
         <FeaturedPairingCard
@@ -108,7 +122,7 @@ export function WineFoodPairingSection({
       )}
 
       {secondaryContrasts.length > 0 && (
-        <div className="space-y-2.5 pt-1">
+        <Stack divider={<Divider />}>
           {secondaryContrasts.map((item) => (
             <SecondaryPairingCard
               key={item.id}
@@ -118,129 +132,127 @@ export function WineFoodPairingSection({
               variant="contrast"
             />
           ))}
-        </div>
+        </Stack>
       )}
-    </div>
-  );
-
-  // Renderizador de Columna C (Alertas Químicas)
-  const renderAvoidColumn = () => (
-    <div className="flex flex-col space-y-4 p-4 sm:p-5 rounded-2xl bg-[#141315] border border-white/[0.06] shadow-xl">
-      <div className="flex items-center justify-between pb-2 border-b border-white/[0.05]">
-        <div className="flex items-center gap-2 text-rose-400">
-          <AlertTriangle className="w-4 h-4 text-rose-500" />
-          <span className="font-mono text-xs tracking-widest uppercase font-bold text-rose-400">
-            Combinaciones a Evitar
-          </span>
-        </div>
-        <span className="px-2 py-0.5 rounded text-[10px] font-mono tracking-widest uppercase bg-rose-950/80 text-rose-300 border border-rose-500/30">
-          Alerta Química
-        </span>
-      </div>
-
-      <div className="space-y-3">
-        {clashes.map((clash) => (
-          <PairingAlertCard
-            key={clash.target}
-            clash={clash}
-            onSelectWine={onSelectWine}
-          />
-        ))}
-      </div>
-    </div>
+    </Stack>
   );
 
   return (
-    <section
-      aria-label="Armonizaciones Gastronómicas Sugeridas"
-      className="space-y-6 pt-2"
+    <Stack
+      component="section"
+      aria-label="Qué comer con este vino"
+      spacing={4}
     >
-      {/* Cabecera Editorial de la Sección */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 pb-2 border-b border-white/[0.06]">
-        <div>
-          <span className="font-mono text-[11px] uppercase tracking-widest text-[#fbbf24] font-bold block mb-1">
-            Carta Sommelier
-          </span>
-          <h3 className="font-serif text-3xl sm:text-4xl text-white font-semibold tracking-tight">
-            Armonizaciones Gastronómicas Sugeridas
-          </h3>
-        </div>
-        <p className="font-sans text-xs sm:text-sm text-zinc-400 max-w-md leading-relaxed">
-          Explorá la interacción entre las proteínas asadas a la leña, las texturas
-          crujientes y las alertas para evitar choques indeseados en boca.
-        </p>
-      </div>
-
-      {/* Tabs Selector para Mobile y Tablet (< lg) */}
-      <div className="lg:hidden">
-        <div
-          role="tablist"
-          aria-label="Categorías de Maridaje"
-          className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/10"
+      {/* Cabecera Editorial Abierta y Continua */}
+      <Stack spacing={0.75}>
+        <Typography
+          variant="h3"
+          sx={{ fontSize: { xs: '1.85rem', sm: '2.25rem' }, color: '#f4f1f3' }}
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'affinity'}
-            onClick={() => setActiveTab('affinity')}
-            className={`py-2 px-2 rounded-lg font-mono text-[11px] uppercase tracking-wider font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-              activeTab === 'affinity'
-                ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40 shadow-sm'
-                : 'text-zinc-400 hover:text-white'
-            }`}
-          >
-            <Flame className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Afinidad</span>
-          </button>
+          Qué comer con este vino
+        </Typography>
+        <Typography variant="body2" sx={{ fontSize: '0.95rem', color: '#b4acb0', maxWidth: 560, lineHeight: 1.6 }}>
+          Platos que acompañan muy bien a este vino, tanto por parecido como por contraste.
+        </Typography>
+      </Stack>
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'contrast'}
-            onClick={() => setActiveTab('contrast')}
-            className={`py-2 px-2 rounded-lg font-mono text-[11px] uppercase tracking-wider font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-              activeTab === 'contrast'
-                ? 'bg-amber-950 text-amber-300 border border-amber-500/40 shadow-sm'
-                : 'text-zinc-400 hover:text-white'
-            }`}
-          >
-            <Scale className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Contraste</span>
-          </button>
+      {/* Tabs Mobile/Tablet (< md) */}
+      <Box sx={{ display: { xs: 'block', md: 'none' } }}>
+        <Tabs
+          value={activeTab}
+          onChange={handleMobileTabChange}
+          variant="fullWidth"
+          aria-label="Categorías de Maridaje"
+          sx={{
+            mb: 3,
+            borderBottom: '1px solid',
+            borderColor: 'divider',
+            '& .MuiTabs-indicator': {
+              backgroundColor: 'rgba(180, 140, 54, 0.75)',
+            },
+          }}
+        >
+          <Tab
+            value="affinity"
+            label="Afinidad"
+            sx={{
+              fontSize: '0.85rem',
+              fontWeight: 500,
+            }}
+          />
+          <Tab
+            value="contrast"
+            label="Contraste"
+            sx={{
+              fontSize: '0.85rem',
+              fontWeight: 500,
+            }}
+          />
+        </Tabs>
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'avoid'}
-            onClick={() => setActiveTab('avoid')}
-            className={`py-2 px-2 rounded-lg font-mono text-[11px] uppercase tracking-wider font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-              activeTab === 'avoid'
-                ? 'bg-rose-950 text-rose-300 border border-rose-500/40 shadow-sm'
-                : 'text-zinc-400 hover:text-white'
-            }`}
-          >
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Evitar</span>
-          </button>
-        </div>
+        {activeTab === 'affinity' ? renderAffinityColumn() : renderContrastColumn()}
+      </Box>
 
-        {/* Vista Móvil: contenido de la pestaña activa */}
-        <div className="mt-4">
-          {activeTab === 'affinity' && renderAffinityColumn()}
-          {activeTab === 'contrast' && renderContrastColumn()}
-          {activeTab === 'avoid' && renderAvoidColumn()}
-        </div>
-      </div>
-
-      {/* Grid Desktop Completo de 3 Columnas (>= lg) */}
-      <div className="hidden lg:grid lg:grid-cols-3 gap-6 items-start">
+      {/* Grid Desktop 2 Columnas (>= md) */}
+      <Box
+        sx={{
+          display: { xs: 'none', md: 'grid' },
+          gridTemplateColumns: '1fr 1fr',
+          gap: 6,
+          alignItems: 'start',
+        }}
+      >
         {renderAffinityColumn()}
         {renderContrastColumn()}
-        {renderAvoidColumn()}
-      </div>
-    </section>
+      </Box>
+
+      {/* Combinaciones desaconsejadas: Accordion sobrio integrado con ayvinoTheme */}
+      {clashes.length > 0 && (
+        <Accordion
+          variant="outlined"
+          disableGutters
+          sx={{
+            bgcolor: 'rgba(20, 20, 23, 0.45)',
+            borderColor: 'divider',
+            borderRadius: '8px !important',
+            boxShadow: 'none',
+            '&:before': { display: 'none' },
+          }}
+        >
+          <AccordionSummary
+            expandIcon={<ExpandMoreIcon sx={{ color: '#a8a0a4' }} />}
+            sx={{
+              px: { xs: 2, sm: 2.5 },
+              py: 1.35,
+              '&:hover': { bgcolor: 'rgba(255, 255, 255, 0.025)' },
+            }}
+          >
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="subtitle1" sx={{ fontSize: '0.975rem', fontWeight: 600, color: '#ece8eb' }}>
+                Combinaciones desaconsejadas ({clashes.length})
+              </Typography>
+              <Typography variant="body2" sx={{ color: '#a8a0a4', fontSize: '0.875rem' }}>
+                Platos que suelen tapar los sabores del vino o resultar pesados
+              </Typography>
+            </Box>
+          </AccordionSummary>
+
+          <AccordionDetails sx={{ px: { xs: 2, sm: 2.5 }, pt: 0, pb: 2.25 }}>
+            <Divider sx={{ mb: 1.75, borderColor: 'divider' }} />
+            <Stack spacing={1.25}>
+              {clashes.map((clash) => (
+                <PairingAlertCard
+                  key={clash.target}
+                  clash={clash}
+                  onSelectWine={onSelectWine}
+                />
+              ))}
+            </Stack>
+          </AccordionDetails>
+        </Accordion>
+      )}
+    </Stack>
   );
 }
 
 export default WineFoodPairingSection;
-

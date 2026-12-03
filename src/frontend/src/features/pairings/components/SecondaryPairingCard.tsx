@@ -1,4 +1,7 @@
-import { ArrowRight } from 'lucide-react';
+import ButtonBase from '@mui/material/ButtonBase';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import type { EnrichedFoodRecommendation } from '../../../data/pairingsData';
 
 interface SecondaryPairingCardProps {
@@ -10,7 +13,7 @@ interface SecondaryPairingCardProps {
 
 /**
  * SecondaryPairingCard Component
- * Ficha secundaria de maridaje gastronómico con porcentaje de afinidad/balance y micro-interacción.
+ * Fila editorial limpia sin caja individual (pensada para apilarse con Divider).
  */
 export function SecondaryPairingCard({
   item,
@@ -18,44 +21,87 @@ export function SecondaryPairingCard({
   onSelectFood,
   variant = 'affinity',
 }: SecondaryPairingCardProps) {
-  const isAffinity = variant === 'affinity';
-  const badgeColor = isAffinity ? 'text-emerald-400' : 'text-amber-400';
-  const hoverBorder = isAffinity
-    ? 'hover:border-emerald-500/30'
-    : 'hover:border-amber-500/30';
+  const metricColor =
+    variant === 'affinity'
+      ? 'rgba(251, 191, 36, 0.85)'
+      : '#b4acb0';
 
   const handleClick = () => {
     onSelectFood(item.id, wineName);
   };
 
   return (
-    <button
-      type="button"
+    <ButtonBase
       onClick={handleClick}
-      className={`group w-full text-left p-4 rounded-xl bg-[#201f21] hover:bg-[#2a2a2c] border border-white/5 ${hoverBorder} transition-all duration-200 cursor-pointer space-y-1.5 focus:outline-none focus:ring-1 focus:ring-amber-400/40`}
+      sx={{
+        width: '100%',
+        py: 2,
+        px: 1,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'stretch',
+        textAlign: 'left',
+        borderRadius: 0.75,
+        transition: 'background-color 150ms ease',
+        '&:hover': {
+          bgcolor: 'rgba(255, 255, 255, 0.025)',
+        },
+      }}
     >
-      <div className="flex items-center justify-between gap-2">
-        <h5 className="font-sans text-sm sm:text-base text-zinc-100 font-medium group-hover:text-white transition-colors leading-snug">
-          {item.title}
-        </h5>
-        {item.matchPercentage && (
-          <span
-            className={`font-mono text-[11px] font-semibold shrink-0 ${badgeColor}`}
+      <Stack spacing={0.75} sx={{ width: '100%' }}>
+        <Stack
+          direction="row"
+          spacing={1.5}
+          sx={{ justifyContent: 'space-between', alignItems: 'baseline' }}
+        >
+          <Typography
+            variant="subtitle1"
+            sx={{ color: '#f1edf0', fontWeight: 600, fontSize: '1rem', lineHeight: 1.35 }}
           >
-            {item.matchPercentage}
-          </span>
-        )}
-      </div>
+            {item.title}
+          </Typography>
+          {item.matchPercentage && (
+            <Typography
+              variant="body2"
+              sx={{
+                fontSize: '0.84rem',
+                fontWeight: 600,
+                fontVariantNumeric: 'tabular-nums',
+                color: metricColor,
+                flexShrink: 0,
+              }}
+            >
+              {item.matchPercentage}
+            </Typography>
+          )}
+        </Stack>
 
-      <div className="flex items-end justify-between gap-2">
-        <p className="font-sans text-xs sm:text-sm text-zinc-400 leading-relaxed line-clamp-2">
-          {item.description}
-        </p>
-        <ArrowRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all duration-200 shrink-0 mb-0.5" />
-      </div>
-    </button>
+        <Stack
+          direction="row"
+          spacing={1.5}
+          sx={{ justifyContent: 'space-between', alignItems: 'flex-end' }}
+        >
+          <Typography
+            variant="body2"
+            sx={{
+              fontSize: '0.9rem',
+              color: '#b0a8ac',
+              lineHeight: 1.6,
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+            }}
+          >
+            {item.description}
+          </Typography>
+          <ArrowForwardIcon
+            sx={{ fontSize: 16, color: '#9d9498', flexShrink: 0, mb: 0.25 }}
+          />
+        </Stack>
+      </Stack>
+    </ButtonBase>
   );
 }
 
 export default SecondaryPairingCard;
-

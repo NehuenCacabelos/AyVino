@@ -32,3 +32,10 @@
    - Toda lectura sincrónica de `localStorage` o `sessionStorage` vinculada a un estado debe realizarse exclusivamente mediante inicialización perezosa (`useState(() => { ... })`) encapsulada en `try/catch`.
    - Todo proveedor de contexto (`Context.Provider`) debe suministrar un `value` memoizado mediante `useMemo` para evitar sobre-reconciliaciones en cascada.
 
+12. **Librería de UI Obligatoria (Material UI / MUI)**:
+   - **Prohibido generar componentes UI propios**: En todo desarrollo nuevo o refactorización de vistas frontend, queda terminantemente prohibido crear componentes visuales/primitivos propios (botones, modales/diálogos, inputs, selects, tabs, tarjetas, chips, tablas, paginadores, alertas, barras de progreso, acordeones, tooltips, etc.) o maquetar controles con HTML crudo y clases Tailwind nuevas.
+   - **Uso directo de `@mui/material`**: Toda la interfaz nueva o migrada debe componerse directamente con componentes de `@mui/material` (`Box`, `Stack`, `Grid`, `Container`, `Typography`, `Button`, `IconButton`, `TextField`, `Select`, `Tabs`, `Tab`, `Card`, `CardContent`, `CardMedia`, `Chip`, `Alert`, `Accordion`, `Dialog`, `LinearProgress`, `Table`, `Pagination`, etc.) e íconos de `@mui/icons-material` (o `lucide-react` solo donde ya exista).
+   - **Estilización centralizada vía Theme**: Los estilos de MUI deben apoyarse en `ayvinoTheme` (`src/frontend/src/theme/ayvinoTheme.ts`) y la prop `sx` usando tokens del tema, respetando la convivencia por capas CSS (`StyledEngineProvider enableCssLayer` con `@layer theme, base, mui, components, utilities`).
+   - **Excepción única**: Pueden mantenerse o componerse archivos de página/sección que encapsulen lógica de dominio (siempre renderizando únicamente primitivos de MUI) e ilustraciones SVG puramente enológicas de dominio sin equivalente en MUI (ej. siluetas de copas o botellas).
+
+

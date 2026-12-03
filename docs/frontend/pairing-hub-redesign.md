@@ -170,7 +170,7 @@ Para reemplazar con imágenes propias: modificar las URLs en `src/data/pairingsD
               ├── PairingHeroImage  ← foto inmersiva
               ├── TechBar ×3        ← acidez / cuerpo / taninos
               ├── EditorialBlock    ← tip + fundamento (modo food)
-              ├── WineEditorialDualCards ← tip sommelier + fundamento bioquímico (modo wine)
+              ├── WineUnifiedEditorialCard ← Tarjeta unificada integrada: Fundamento + Voz del Sommelier + Métricas cotidianas (modo wine)
               ├── WineFoodPairingSection ← Grid de 3 columnas (Afinidad, Contraste, Evitar) (modo wine)
               │     ├── FeaturedPairingCard (con EditorialDishImage)
               │     ├── SecondaryPairingCard ×N
@@ -178,6 +178,23 @@ Para reemplazar con imágenes propias: modificar las URLs en `src/data/pairingsD
               ├── SuggestionsSection ← afinidad, contraste y alertas en modo food
               └── WitnessBottleList
 ```
+
+---
+
+## Actualización Editorial: Tarjeta Unificada y Métricas Cotidianas (2026-11-15)
+
+1. **`WineUnifiedEditorialCard` (sustituye a `WineEditorialDualCards`)**:
+   - Se reemplazó la disposición de dos cajas separadas e inconexas por un único contenedor fluido de doble columna (`lg:grid-cols-12`):
+     - **Columna Izquierda (~65% / 8 cols)**: Pregunta de fundamento y explicación gastronómica clara, acompañada al pie de las 3 barras de métricas.
+     - **Columna Derecha (~35% / 4 cols)**: `VOZ DEL SOMMELIER`, con consejos de servicio directos y prácticos integrados (incorporando sugerencias cotidianas como qué hacer sin decantador), eliminando jerga pretenciosa como descriptores terciarios.
+2. **Humanización de las 3 Barras de Métricas (`pairingsData.ts`)**:
+   - Se tradujeron los términos bioquímicos a sensaciones gustativas cotidianas y comprensibles para el comensal:
+     - De *Afinidad grasa / Limpieza lipídica* → **Corte de grasa** / **Equilibrio de grasa**
+     - De *Balance tánico / Finura tánica / Polimerización tánica* → **Suave al paladar** / **Paso elegante** / **Suavidad y madurez**
+     - De *Afinidad pirazínica* → **Toque a pimiento asado**
+     - De *Emulsión glandular / Textura táctil* → **Cuerpo y carácter** / **Sensación en boca**
+     - De *Acidez málica viva / Tensión cítrica* → **Frescura cítrica** / **Frescura chispeante**
+
 
 ## Estado y URL
 
@@ -190,4 +207,33 @@ Toda la selección se serializa en SearchParams — sin estado local fuera del c
 | `food` | ID de familia o plato | Comida seleccionada |
 | `style` | `tradicional` \| `altura` etc. | Sub-terruño activo |
 | `from` | Nombre de origen | Contexto de navegación bidireccional |
+
+---
+
+## Migración Incremental a Material UI (MUI)
+
+### Paso 1: `PairingModeSelector.tsx`
+- Reemplazado el control nativo en Tailwind por `ToggleButtonGroup` (`exclusive`, `fullWidth`) y `ToggleButton` de `@mui/material` con íconos `WineBar` y `Restaurant` de `@mui/icons-material`.
+- En `PairingInteractiveHub.tsx`, el contenedor del selector se ajustó a `<Box sx={{ width: '100%' }}>` para alinear el selector al 100% del ancho del contenedor principal (`max-w-6xl`).
+- Estética sobria alineada a `ayvinoTheme`: superficie mate (`background.paper` `#141417`), borde fino (`divider`), cero sombras y tintes apagados en selección (borgoña tenue para `wine`, arena/ámbar tenue para `food`).
+
+### Paso 2: Rediseño Editorial Completo de `/maridaje` en MUI
+- **`PairingPage.tsx` y `PairingInteractiveHub.tsx`**: Layout continuo con `<Container maxWidth="lg">` y `<Stack>` separados por `<Divider />` finos, sin recuadros, sin halos radiales y encabezado directo sin rótulo *Cuaderno Enogastronómico AyVino*.
+- **`PairingWineSelector.tsx` y `PairingFoodSelector.tsx`**:
+  - `PairingWineSelector`: Filtros con `Tabs`/`Tab` y grilla limpia de varietales con `ButtonBase` e imagen `4:3`, usando las fotografías de copa `copa-vino-rosado.jpg` y `copa-vino-naranjo.jpg` para `Vinos Rosados` y `Vinos Naranjos`.
+  - `PairingFoodSelector`: Categorías con `Tabs`/`Tab`, chip *"Toda la categoría"* y grilla de platos con tarjetas `4:3` homologadas al formato de cepas, mostrando las fotografías locales de los 23 platos en `pairingsData.ts` (eliminado el plato `matrimonio` y los placeholders `.png` duplicados).
+- **`PairingDossierView.tsx`**:
+  - Bloque principal del varietal continuo con filete editorial lateral sutil (`borderLeft`) extendido a lo largo del encabezado, el selector de estilo (`ToggleButtonGroup`) y la tira centrada de características técnicas (*Temperatura de servicio, Acidez, Cuerpo / Densidad, Taninos*) sin `<Divider />` interno.
+  - Priorización en modo vino: tras el bloque continuo del varietal se muestran primero **Qué comer con este vino** y **Etiquetas de la Cava**, y debajo el cierre unificado de **Por qué funciona · Fundamento** y **Tips de sommelier** (estructura uniforme título + texto, sin subtítulo *"En la práctica:"* ni metadatos variables) en un único panel continuo dividido por `<Divider orientation="vertical" flexItem />` en desktop.
+  - **`WitnessBottleList`**: Muestra hasta 4 tarjetas `DashboardWineCard` (`hideQuickActions`) filtradas estrictamente por la cepa seleccionada (`matchesVarietal` y `resolveCatalogSearchTerm` en `witnessWineSelection.ts`), priorizando vinos reales del catálogo (`/api/wines/search`) sin mezclar otras cepas y sin rótulo *"· Catálogo real"*.
+- **`WineFoodPairingSection.tsx` y subcomponentes**:
+  - Encabezado continuo **Qué comer con este vino** (sin `<Divider />` debajo del título) y lenguaje cercano sin tecnicismos: columnas **Por afinidad** (con leyenda breve cotidiana adaptada a la cepa/estilo mediante `getAffinitySummary`) y **Por contraste** sin emojis ni íconos decorativos, con 1 sugerencia principal (`FeaturedPairingCard` sin metadatos redundantes de temperatura/copa/efecto/textura) y platos secundarios apilados como filas separadas por `<Divider />` (`SecondaryPairingCard`).
+  - **Combinaciones desaconsejadas**: `<Accordion variant="outlined">` sobrio alineado a `ayvinoTheme` sin ícono ni píldoras de etiqueta en las filas `PairingAlertCard`, manteniendo el ícono de alerta discreto en cada combinación dentro del acordeón y el botón de alternativa sugerida (*Mejor probá con*).
+- **Consistencia enogastronómica y Modo Comida (`pairingsData.ts`, `PairingDossierView.tsx`, `witnessWineSelection.ts`)**:
+  - Se unificó el plato **Asado** (`id: 'asado-tira'`, antes *Asado de tira a las brasas*) con descripciones propias diferenciadas entre **Malbec**, **Cabernet Sauvignon** y **Blends de Guarda**.
+  - Se actualizó **Pizza al molde de muzzarella** (eliminando el término *porteña* en el plato, su categoría y las referencias desde cepas).
+  - En **Pinot Noir**, se ordenaron las afinidades priorizando **Salmón rosado y trucha patagónica** y preparaciones con hongos por encima de cortes intensos, alineado con su leyenda y fundamento gastronómico.
+  - En **Modo Comida** (`mode === 'food'`), se simplificó la ficha superior conservando únicamente nombre del plato (sin rótulos eyebrow como *Categoría Gastronómica*), explicación gastronómica cotidiana (revisada en las 6 categorías y 23 platos sin tecnicismos) y la guía **Con qué vinos va bien** (eliminando foto hero superior, *Temperatura de servicio*, *Copa recomendada*, *Por qué funciona* y *Voz del Sommelier*). Debajo, **Vinos sugeridos para este plato** (sin badge *"· Catálogo real"*) muestra los estilos por afinidad y contraste como enlaces de texto integrados en línea (`@mui/material/Link`) junto con 4 cards `DashboardWineCard` (`hideQuickActions`) conectadas mediante `selectDishSuggestedWines`.
+
+
 

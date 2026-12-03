@@ -14,21 +14,40 @@ import bonardaGrapeImg from '../assets/pairings/Bonarda_Grape.jpg';
 import syrahGrapeImg from '../assets/pairings/Sirah_Grapes.jpg';
 import merlotGrapeImg from '../assets/pairings/Merlot.jpg';
 import sauvignonBlancGrapeImg from '../assets/pairings/Sauvignon_Blanc.jpg';
+import copaVinoRosadoImg from '../assets/pairings/copa-vino-rosado.jpg';
+import copaVinoNaranjoImg from '../assets/pairings/copa-vino-naranjo.jpg';
 
 // Fotografía editorial de platos gastronómicos (assets locales)
-import asadoTiraFoodImg from '../assets/pairings/foods/asado_tira.png';
-import milanesaFritaFoodImg from '../assets/pairings/foods/milanesa_frita.png';
-import empanadasFoodImg from '../assets/pairings/foods/empanadas.png';
-import pastasFoodImg from '../assets/pairings/foods/pastas.png';
-import truchaFoodImg from '../assets/pairings/foods/trucha.png';
-import locroFoodImg from '../assets/pairings/foods/locro.png';
+import asadoDeTiraFoodImg from '../assets/pairings/foods/asado-de-tira.jpg';
+import bifeDeChorizoFoodImg from '../assets/pairings/foods/bife-de-chorizo.jpg';
+import ojoDeBifeFoodImg from '../assets/pairings/foods/ojo-de-bife.jpg';
+import mollejasAchurasFoodImg from '../assets/pairings/foods/mollejas-y-achuras.jpg';
+import choripanFoodImg from '../assets/pairings/foods/choripan.jpg';
+import corderoPatagonicoFoodImg from '../assets/pairings/foods/cordero-patagonico.jpg';
+import bondiolaFoodImg from '../assets/pairings/foods/bondiola.jpg';
+import locroFoodImg from '../assets/pairings/foods/locro.jpg';
+import guisoLentejasFoodImg from '../assets/pairings/foods/guiso-lentejas.jpg';
+import pucheroFoodImg from '../assets/pairings/foods/puchero.jpg';
+import pastelDePapasFoodImg from '../assets/pairings/foods/pastel-de-papas.jpg';
+import fideosConTucoFoodImg from '../assets/pairings/foods/fideos-con-tuco.jpg';
+import pastaRellenaHongosFoodImg from '../assets/pairings/foods/pasta-rellena-hongos.jpg';
+import risotoDeHongosFoodImg from '../assets/pairings/foods/risoto-de-hongos.jpg';
+import truchaSalmonFoodImg from '../assets/pairings/foods/trucha-salmon.jpg';
+import pescadoDeRiosFoodImg from '../assets/pairings/foods/pescado-de-rios.jpg';
+import merluzaNegraFoodImg from '../assets/pairings/foods/merluza-negra.jpg';
+import sushiFoodImg from '../assets/pairings/foods/sushi.jpg';
+import arrozMariscosFoodImg from '../assets/pairings/foods/arroz-mariscos.jpg';
+import empanadasCuchilloFoodImg from '../assets/pairings/foods/empanadas-cortada-cuchillo.jpg';
+import milanesaFoodImg from '../assets/pairings/foods/milanesa.jpg';
+import pizzaFoodImg from '../assets/pairings/foods/pizza.jpg';
+import tablaQuesosFoodImg from '../assets/pairings/foods/tabla-quesos.jpg';
 
 export const LOCAL_FOOD_IMAGES = {
-  asadoTira: asadoTiraFoodImg,
-  milanesaFrita: milanesaFritaFoodImg,
-  empanadas: empanadasFoodImg,
-  pastas: pastasFoodImg,
-  trucha: truchaFoodImg,
+  asadoTira: asadoDeTiraFoodImg,
+  milanesaFrita: milanesaFoodImg,
+  empanadas: empanadasCuchilloFoodImg,
+  pastas: fideosConTucoFoodImg,
+  trucha: truchaSalmonFoodImg,
   locro: locroFoodImg,
 };
 
@@ -110,6 +129,7 @@ export interface WineStyleProfile {
   serviceMetadata?: ServiceTipMetadata;
   practicalTip?: string;
   rationaleQuestion?: string;
+  affinitySummary?: string;
   chemicalRationale: string;
   pairingMetrics?: PairingMetric[];
   affinities: PairingLink[];
@@ -183,13 +203,13 @@ export const FOOD_FAMILIES: FoodFamilyInfo[] = [
     id: 'fuegos',
     title: 'Fuegos & Brasas',
     name: 'Fuegos & Brasas',
-    tagline: 'Cortes vacunos a la parrilla, achuras crocantes y embutidos a la leña.',
-    foodImageUrl: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=1200&q=85&auto=format&fit=crop',
+    tagline: 'Cortes vacunos a la parrilla, achuras doradas y embutidos clásicos al calor de las brasas.',
+    foodImageUrl: asadoDeTiraFoodImg,
     servingTemperature: '16 °C a 18 °C',
     glassware: 'Copa Burdeos clásica de cáliz amplio',
     serviceTip: 'Servir los tintos a temperatura fresca de cava para fundir la grasa caliente sin saturar el paladar.',
     chemicalRationale:
-      'Las cocciones a la brasa combinan altas temperaturas, caramelización de Maillard y humo de leña con grasas animales y colágeno. Exigen tintos estructurados con taninos activos que precipiten las proteínas salivales o vinos de acidez vibrante (naranjos, espumosos) para achuras y embutidos.',
+      'Los cortes a la parrilla y su grasa sabrosa piden tintos con buen cuerpo y estructura (como Malbec, Cabernet Sauvignon o Syrah). Para mollejas, chinchulines y choripán van muy bien opciones frescas como naranjos o rosados.',
     affinities: [
       { id: 'malbec', label: 'Malbec Tradicional (Crianza)' },
       { id: 'cabernet-sauvignon', label: 'Cabernet Sauvignon' },
@@ -213,13 +233,13 @@ export const FOOD_FAMILIES: FoodFamilyInfo[] = [
     id: 'ollas-y-guisos',
     title: 'Ollas & Guisados',
     name: 'Ollas & Guisados',
-    tagline: 'Cocciones lentas criollas, fondos concentrados, legumbres y almidones.',
-    foodImageUrl: 'https://images.unsplash.com/photo-1547592180-85f173990554?w=1200&q=85&auto=format&fit=crop',
+    tagline: 'Comidas de olla cocidas sin apuro, con fondos sabrosos, legumbres, carnes y verduras.',
+    foodImageUrl: locroFoodImg,
     servingTemperature: '15 °C a 17 °C',
     glassware: 'Copa Burdeos o copa Tulipán amplia',
     serviceTip: 'Para guisos densos de maíz (locro), un blanco aromático frío contrasta el espesor; para lentejas, un blend de guarda.',
     chemicalRationale:
-      'Las preparaciones de olla concentran almidones gelatinizados, colágenos solubilizados y especias como pimentón y comino. Funcionan por afinidad con tintos evolucionados de guarda (taninos polimerizados) o por contraste con blancos de alta acidez como Torrontés.',
+      'Los guisos con cuerpo y especias se llevan muy bien con blends maduros o tintos amables como el Malbec. Para platos más espesos de maíz o con un toque picante como el locro, un blanco aromático fresco o un rosado ayudan a limpiar la boca.',
     affinities: [
       { id: 'blends-de-guarda', label: 'Blend Gran Reserva de Guarda' },
       { id: 'malbec', label: 'Malbec Tradicional (Crianza)' },
@@ -241,13 +261,13 @@ export const FOOD_FAMILIES: FoodFamilyInfo[] = [
     id: 'pastas',
     title: 'Pastas & Masas',
     name: 'Pastas & Masas',
-    tagline: 'Salsas de tomate perita, masas al huevo rellenas y reducciones con setas silvestres.',
-    foodImageUrl: 'https://images.unsplash.com/photo-1551183053-bf91798d9c60?w=1200&q=85&auto=format&fit=crop',
+    tagline: 'Pastas caseras con tuco, rellenos braseados, salsas cremosas y risottos con hongos.',
+    foodImageUrl: fideosConTucoFoodImg,
     servingTemperature: '14 °C a 16 °C',
     glassware: 'Copa Burdeos mediana o Borgoña',
     serviceTip: 'Alinear la acidez del vino con la del tomate o la untuosidad láctica de la crema.',
     chemicalRationale:
-      'El ácido cítrico y málico del tomate concentrado requiere tintos jugosos de acidez viva (Bonarda, Cabernet Franc) para evitar asperezas. Las pastas rellenas con hongos y cremas demandan notas terrosas de sotobosque (Pinot Noir) o Chardonnay con crianza en roble.',
+      'Las salsas de tomate piden tintos jugosos y frescos como Bonarda o Cabernet Franc para no sentirse pesadas. Las pastas con crema u hongos funcionan muy bien con tintos suaves como Pinot Noir o un Chardonnay con paso por madera.',
     affinities: [
       { id: 'bonarda', label: 'Bonarda Joven y Frutal' },
       { id: 'pinot-noir', label: 'Pinot Noir Complejo' },
@@ -270,13 +290,13 @@ export const FOOD_FAMILIES: FoodFamilyInfo[] = [
     id: 'rio-y-mar',
     title: 'Río, Mar & Costas',
     name: 'Río, Mar & Costas',
-    tagline: 'Salmónidos patagónicos, pesca de río a las brasas y cocina marina nikkei.',
-    foodImageUrl: 'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?w=1200&q=85&auto=format&fit=crop',
+    tagline: 'Trucha y salmón del sur, pescados de río a la parrilla, arroces marinos y cocina nikkei.',
+    foodImageUrl: truchaSalmonFoodImg,
     servingTemperature: '8 °C a 12 °C',
     glassware: 'Copa Borgoña amplia o Tulipán de blancos',
     serviceTip: 'Servir en frapera; evitar totalmente tintos de alta graduación con taninos secantes.',
     chemicalRationale:
-      'Las grasas omega-3 y el yodo marino provocan oxidación férrica con taninos condensados, generando un regusto metálico rancio. Requieren blancos de buena textura (Chardonnay con roble para salmónidos), rosados versátiles o tintos etéreos de clima frío (Pinot Noir).',
+      'Con pescados y mariscos conviene elegir blancos con frescura (Sauvignon Blanc o Chardonnay), rosados secos o un tinto muy suave como Pinot Noir. Los tintos con taninos duros suelen dejar un gusto metálico poco agradable.',
     affinities: [
       { id: 'chardonnay', label: 'Chardonnay (Inox o Crianza)' },
       { id: 'rosados', label: 'Rosé Gastronómico' },
@@ -300,13 +320,13 @@ export const FOOD_FAMILIES: FoodFamilyInfo[] = [
     id: 'clasicos-urbanos',
     title: 'Clásicos Urbanos',
     name: 'Clásicos Urbanos',
-    tagline: 'Empanadas de carne a cuchillo, milanesas fritas crocantes y pizza porteña al molde.',
-    foodImageUrl: 'https://images.unsplash.com/photo-1576662712957-9c79ae1280f8?w=1200&q=85&auto=format&fit=crop',
+    tagline: 'Empanadas de carne a cuchillo, milanesas fritas crocantes y pizza al molde.',
+    foodImageUrl: empanadasCuchilloFoodImg,
     servingTemperature: '13 °C a 15 °C',
     glassware: 'Copa Tulipán amplia o Burdeos fresca',
     serviceTip: 'Tintos fluidos y bebibles servidos ligeramente frescos (14 °C).',
     chemicalRationale:
-      'Preparaciones con fritura, masa horneada y queso derretido. La grasa superficial y la salinidad piden vinos jugosos con fruta primaria, buena acidez gastronómica y taninos amables que limpien sin saturar.',
+      'Son comidas cotidianas con frituras suaves, masa horneada o queso derretido. Funcionan mejor con tintos frutales, frescos y fáciles de tomar (Bonarda o Malbec joven), o con blancos cítricos que limpien el paladar.',
     affinities: [
       { id: 'malbec', label: 'Malbec Joven o Tradicional' },
       { id: 'bonarda', label: 'Bonarda Frutal' },
@@ -329,13 +349,13 @@ export const FOOD_FAMILIES: FoodFamilyInfo[] = [
     id: 'quesos-charcuteria',
     title: 'Quesos & Charcutería',
     name: 'Quesos & Charcutería',
-    tagline: 'Quesos maduros estacionados, embutidos curados y sobremesas prolongadas.',
-    foodImageUrl: 'https://images.unsplash.com/photo-1452195100486-9cc805987862?w=1200&q=85&auto=format&fit=crop',
+    tagline: 'Picadas de quesos estacionados, fiambres curados y mesas pensadas para la sobremesa.',
+    foodImageUrl: tablaQuesosFoodImg,
     servingTemperature: '16 °C a 18 °C',
     glassware: 'Copa Burdeos Gran Reserva',
     serviceTip: 'Decantar vinos con más de 10 años de estiba en botella.',
     chemicalRationale:
-      'Las proteínas concentradas y la salinidad de los quesos duros (tirosina) funden con los taninos pulidos de vinos añejados en roble, creando una sensación suntuosa en la sobremesa.',
+      'Los quesos duros y salados suavizan la fuerza de los tintos con crianza (Blends de Guarda o Cabernet Franc) y acompañan muy bien la textura firme de un buen vino naranjo.',
     affinities: [
       { id: 'blends-de-guarda', label: 'Blend Gran Reserva de Guarda' },
       { id: 'naranjos', label: 'Vinos Naranjos Macerados' },
@@ -383,34 +403,30 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         tannins: 'Dulces, pulposos y maduros',
         servingTemperature: '16 °C a 18 °C',
         glassware: 'Copa Burdeos clásica de cáliz amplio',
-        serviceTip: 'Decantar 30 minutos para oxigenar descriptores terciarios de roble y fruta madura.',
+        serviceTip: 'Decantar 30 minutos para despertar los aromas a madera y fruta madura.',
         serviceTipTitle: 'Oxigenación y Temperatura Óptima',
-        serviceMetadata: { label: 'APERTURA AROMÁTICA', value: '30 MIN' },
+        serviceMetadata: { label: 'APERTURA EN COPA', value: '30 MIN' },
         practicalTip: '¿Sin decantador? Descorchá la botella 45 minutos antes y serví media copa: al bajar el nivel por debajo del cuello, entra mucho más aire y el vino se abre solo.',
         rationaleQuestion: '¿Por qué el Malbec es el rey indiscutido de las brasas argentinas?',
         chemicalRationale:
           'El paso por barrica le da al Malbec taninos dóciles y suaves que abrazan la grasa y los jugos de la carne asada. En lugar de raspar la boca, limpia el paladar entre bocado y bocado, haciendo que cada corte a las brasas se sienta más sabroso y tierno.',
         pairingMetrics: [
-          { label: 'AFINIDAD GRASA', percentage: 96, variant: 'amber' },
-          { label: 'BALANCE TÁNICO', percentage: 92, variant: 'wine' },
-          { label: 'NOTAS DE CRIANZA', percentage: 85, variant: 'zinc' },
+          { label: 'CORTE DE GRASA', percentage: 96, variant: 'amber' },
+          { label: 'SUAVE AL PALADAR', percentage: 92, variant: 'wine' },
+          { label: 'TOQUE A MADERA', percentage: 85, variant: 'zinc' },
         ],
         affinities: [
-          { id: 'asado-tira', label: 'Asado de tira a las brasas' },
+          { id: 'asado-tira', label: 'Asado' },
           { id: 'bife-de-chorizo', label: 'Bife de chorizo' },
           { id: 'fideos-tuco-estofado', label: 'Fideos con tuco y estofado' },
         ],
         enrichedAffinities: [
           {
             id: 'asado-tira',
-            title: 'Asado de tira a las brasas',
+            title: 'Asado',
             badge: 'MARIDAJE PERFECTO',
             description:
-              'Costillar dorado a fuego lento sobre leña de quebracho colorado. La caramelización exterior (Reacción de Maillard) sella en paralelo con el tostado de roble francés del vino.',
-            stats: [
-              { label: 'Intensidad', value: 'Alta' },
-              { label: 'Grasa', value: '4/5' },
-            ],
+              'Tira de asado dorada a buen fuego sobre brasas firmes, con costra crocante por fuera y carne jugosa junto al hueso. Su grasa y sabor tostado acompañan muy bien la fruta madura y el roble del Malbec.',
             imageUrl: LOCAL_FOOD_IMAGES.asadoTira,
             isFeatured: true,
           },
@@ -418,14 +434,14 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
             id: 'bife-de-chorizo',
             title: 'Bife de chorizo con chimichurri suave',
             description:
-              'Textura jugosa al corte inglés que potencia la dulzura de los taninos sin opacar notas de ciruela fresca.',
+              'Corte tierno y jugoso a la parrilla que acompaña las notas a ciruela fresca y suaviza la boca sin pesadez.',
             matchPercentage: 'Afinidad 94%',
           },
           {
             id: 'fideos-tuco-estofado',
             title: 'Fideos caseros con tuco y estofado de ternera',
             description:
-              'Cocción lenta de 4 horas con hoja de laurel; la acidez del tomate maduro se ensambla con la estructura del Malbec.',
+              'Salsa casera de tomate maduro y carne braseada cocida a fuego suave que se integra con la estructura amable del Malbec.',
             matchPercentage: 'Afinidad 90%',
           },
         ],
@@ -439,11 +455,7 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
             title: 'Milanesa frita tradicional',
             badge: 'LIMPIEZA DE PALADAR',
             description:
-              'El apanado crujiente y frito crea una capa lipídica en lengua; la frescura y moderada acidez del Malbec actúa como bisturí limpiador en cada bocado.',
-            stats: [
-              { label: 'Efecto', value: 'Corte de Fritura' },
-              { label: 'Textura', value: 'Crocante' },
-            ],
+              'El empanado crocante y dorado aporta sabor y untuosidad; la frescura del Malbec limpia el paladar en cada bocado.',
             imageUrl: LOCAL_FOOD_IMAGES.milanesaFrita,
             isFeatured: true,
           },
@@ -470,25 +482,25 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         enrichedClashes: [
           {
             target: 'Sushi & Pescados Crudos',
-            chemicalTitle: 'Reacción férrica',
+            chemicalTitle: 'Sabor metálico',
             reason:
-              'Los taninos interactúan de manera destructiva con los aceites de pescado y el yodo marino, generando una explosión metálica amarga e insípida en el fondo del paladar.',
+              'Los tintos con cuerpo chocan con la grasa suave del pescado crudo y suelen dejar un gusto metálico y amargo en la boca.',
             suggestedWineId: 'pinot-noir',
             suggestedWineLabel: 'Pinot Noir o Torrontés',
           },
           {
             target: 'Ceviches cítricos y vinagretas punzantes',
-            chemicalTitle: 'Colapso de acidez',
+            chemicalTitle: 'Se apaga la fruta',
             reason:
-              'El ácido cítrico hiperconcentrado supera la estructura del tinto, apagando inmediatamente el bouquet frutal y dejando únicamente una sensación rasposa y seca.',
+              'Mucho limón o vinagre tapa las notas frutales del Malbec y hace que el vino se sienta seco y áspero al tomarlo.',
             suggestedWineId: 'sauvignon-blanc',
             suggestedWineLabel: 'Sauvignon Blanc de altura',
           },
           {
             target: 'Currys picantes y chiles habaneros',
-            chemicalTitle: 'Multiplicador de fuego',
+            chemicalTitle: 'Aumenta el picor',
             reason:
-              'La capsaicina amplifica la percepción alcohólica del Malbec (14.5%+), provocando una sensación de quemazón sofocante en vez de armonía.',
+              'El alcohol de un tinto intenso potencia el picante de la comida y vuelve la sensación en boca demasiado fuerte.',
             suggestedWineId: 'torrontes',
             suggestedWineLabel: 'Torrontés Dulce Natural',
           },
@@ -506,7 +518,7 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         tannins: 'Calcáreos, finos y con textura de tiza',
         servingTemperature: '15 °C a 17 °C',
         glassware: 'Copa Borgoña o Burdeos de boca afinada',
-        serviceTip: 'Servir fresco (15 °C) para enaltecer la tensión mineral y la frescura herbal.',
+        serviceTip: 'Servir fresco (15 °C) para resaltar su frescura viva y notas herbales.',
         serviceTipTitle: 'Tensión Calcárea y Servicio',
         serviceMetadata: { label: 'TEMPERATURA ÓPTIMA', value: '15 °C' },
         practicalTip: 'En días cálidos, dale 15 a 20 minutos en la puerta de la heladera antes de servir (unos 15 °C). Ese toque fresco despierta su textura mineral y suaviza el alcohol.',
@@ -514,16 +526,15 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         chemicalRationale:
           'El frío de las alturas le da a este Malbec una frescura vibrante y una textura mineral única (como una tiza fina). Esa frescura funciona como un cuchillo filoso: corta al instante la grasa de cortes intensos como el ojo de bife, dejando la boca limpia y lista para otro bocado.',
         pairingMetrics: [
-          { label: 'AFINIDAD GRASA', percentage: 90, variant: 'amber' },
-          { label: 'TENSIÓN MINERAL', percentage: 95, variant: 'zinc' },
-          { label: 'BALANCE TÁNICO', percentage: 88, variant: 'wine' },
+          { label: 'CORTE DE GRASA', percentage: 90, variant: 'amber' },
+          { label: 'FRESCURA VIBRANTE', percentage: 95, variant: 'zinc' },
+          { label: 'SUAVE AL PALADAR', percentage: 88, variant: 'wine' },
         ],
         affinities: [
           { id: 'ojo-de-bife', label: 'Ojo de bife a la leña' },
-          { id: 'matrimonio', label: 'Matrimonio (chorizo y morcilla)' },
         ],
         contrasts: [
-          { id: 'pizza-al-molde', label: 'Pizza al molde porteña' },
+          { id: 'pizza-al-molde', label: 'Pizza al molde de muzzarella' },
           { id: 'achuras', label: 'Mollejas y achuras crocantes' },
         ],
         clashes: [
@@ -555,22 +566,47 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         tannins: 'Firmes, densos y secantes',
         servingTemperature: '16 °C a 18 °C',
         glassware: 'Copa Burdeos clásica',
-        serviceTip: 'Decantar 40 minutos para integrar pirazinas y abrir capas balsámicas.',
+        serviceTip: 'Decantar 40 minutos para redondear su fuerza y abrir aromas de frutos negros.',
         serviceTipTitle: 'Decantación y Apertura de Capas',
         serviceMetadata: { label: 'APERTURA EN DECANTER', value: '40 MIN' },
         practicalTip: 'Si no tenés decanter, trasvasalo despacio a una jarra de vidrio limpia 30 minutos antes. El contacto con el aire doma sus taninos firmes y despierta aromas a frutos negros.',
         rationaleQuestion: '¿Por qué la estructura del Cabernet doma las carnes más intensas?',
         chemicalRationale:
-          'Tiene cuerpo robusto y taninos con carácter que necesitan platos contundentes. La grasa y la proteína de carnes como el asado de tira o el cordero suavizan su fuerza en boca, mientras que sus notas a pimiento asado y especias combinan a la perfección con el humo de las brasas.',
+          'Tiene cuerpo robusto y taninos con carácter que necesitan platos contundentes. La grasa y la proteína de carnes como el asado o el cordero suavizan su fuerza en boca, mientras que sus notas a pimiento asado y especias combinan muy bien con el sabor de la parrilla.',
         pairingMetrics: [
-          { label: 'ESTRUCTURA TÁNICA', percentage: 98, variant: 'wine' },
-          { label: 'AFINIDAD PROTEICA', percentage: 94, variant: 'amber' },
-          { label: 'COMPLEJIDAD HERBAL', percentage: 85, variant: 'zinc' },
+          { label: 'PRESENCIA Y CUERPO', percentage: 98, variant: 'wine' },
+          { label: 'IDEAL PARA CARNES', percentage: 94, variant: 'amber' },
+          { label: 'NOTAS AHUMADAS', percentage: 85, variant: 'zinc' },
         ],
         affinities: [
-          { id: 'asado-tira', label: 'Asado de tira a las brasas' },
+          { id: 'asado-tira', label: 'Asado' },
           { id: 'cordero-patagonico', label: 'Cordero patagónico' },
           { id: 'pastel-de-papas', label: 'Pastel de papas tradicional' },
+        ],
+        enrichedAffinities: [
+          {
+            id: 'asado-tira',
+            title: 'Asado',
+            badge: 'MARIDAJE PERFECTO',
+            description:
+              'Cortes con buena grasa y dorado firme a las brasas que suavizan los taninos intensos del Cabernet Sauvignon y realzan sus notas a frutos negros y pimienta.',
+            imageUrl: LOCAL_FOOD_IMAGES.asadoTira,
+            isFeatured: true,
+          },
+          {
+            id: 'cordero-patagonico',
+            title: 'Cordero patagónico al asador',
+            description:
+              'Carne sabrosa y aromática cocida al asador que encuentra equilibrio en la estructura firme del Cabernet.',
+            matchPercentage: 'Afinidad 93%',
+          },
+          {
+            id: 'pastel-de-papas',
+            title: 'Pastel de papas tradicional',
+            description:
+              'Picadillo de carne especiada y puré cremoso que amortiguan el carácter seco y especiado del vino.',
+            matchPercentage: 'Afinidad 89%',
+          },
         ],
         contrasts: [
           { id: 'empanadas-carne-cuchillo', label: 'Empanadas de carne a cuchillo' },
@@ -604,7 +640,7 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         tannins: 'Finos, granulosos y lineales',
         servingTemperature: '15 °C a 17 °C',
         glassware: 'Copa Burdeos estilizada',
-        serviceTip: 'Servir a 16 °C para preservar las sutiles notas de hierbas de montaña y grafito.',
+        serviceTip: 'Servir a 16 °C para conservar sus notas herbales y frescura natural.',
         serviceTipTitle: 'Preservación de Hierbas y Frescura',
         serviceMetadata: { label: 'TEMPERATURA DE SERVICIO', value: '16 °C' },
         practicalTip: 'Evitá beberlo a temperatura ambiente si hace calor. 15 minutos en la puerta de la heladera resaltan sus aromas herbales y pimienta sin perder cuerpo.',
@@ -612,9 +648,9 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         chemicalRationale:
           'Es más ágil y elegante que el Cabernet Sauvignon, con una frescura natural que despierta el apetito. Es el compañero perfecto para platos con salsa de tomate casera (como unas pastas con tuco) o verduras asadas, realzando los sabores sin taparlos.',
         pairingMetrics: [
-          { label: 'ACIDEZ GASTRONÓMICA', percentage: 94, variant: 'amber' },
-          { label: 'AFINIDAD PIRAZÍNICA', percentage: 91, variant: 'zinc' },
-          { label: 'FINURA TÁNICA', percentage: 87, variant: 'wine' },
+          { label: 'FRESCURA NATURAL', percentage: 94, variant: 'amber' },
+          { label: 'TOQUE A PIMIENTO ASADO', percentage: 91, variant: 'zinc' },
+          { label: 'PASO ELEGANTE', percentage: 87, variant: 'wine' },
         ],
         affinities: [
           { id: 'fideos-tuco-estofado', label: 'Fideos con tuco y estofado' },
@@ -622,7 +658,7 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         ],
         contrasts: [
           { id: 'tabla-quesos-duros', label: 'Tabla de quesos duros estacionados' },
-          { id: 'pizza-al-molde', label: 'Pizza al molde porteña' },
+          { id: 'pizza-al-molde', label: 'Pizza al molde de muzzarella' },
         ],
         clashes: [
           { target: 'Pescados con crema pesada', reason: 'las pirazinas y la acidez herbal colisionan con la grasa láctica' },
@@ -653,7 +689,7 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         tannins: 'Dóciles, redondos y pulposos',
         servingTemperature: '13 °C a 15 °C',
         glassware: 'Copa Borgoña o Tulipán amplia',
-        serviceTip: 'Darle 20 minutos de heladera antes de servir para realzar la crocancia de la fruta.',
+        serviceTip: 'Darle 20 minutos de heladera antes de servir para acentuar la frescura de la fruta.',
         serviceTipTitle: 'Golpe de Frío y Fruta Viva',
         serviceMetadata: { label: 'TIEMPO EN HELADERA', value: '20 MIN' },
         practicalTip: 'El gran secreto de la Bonarda es tomarla fresca. 20 a 25 minutos de heladera previa hacen que la fruta roja estalle en la boca y el trago sea súper ágil.',
@@ -661,13 +697,13 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         chemicalRationale:
           'Pura fruta roja jugosa y trago amable. Al no tener taninos que sequen la boca, acompaña sin vueltas comidas cotidianas como una pizza al molde, unas milanesas o fideos caseros, refrescando cada bocado con sencillez y alegría.',
         pairingMetrics: [
-          { label: 'FLUIDEZ Y TRAGO', percentage: 96, variant: 'amber' },
-          { label: 'ACIDEZ FRUTAL', percentage: 90, variant: 'zinc' },
-          { label: 'DOCILIDAD TÁNICA', percentage: 86, variant: 'wine' },
+          { label: 'TRAGO FÁCIL Y AMABLE', percentage: 96, variant: 'amber' },
+          { label: 'FRUTA FRESCA', percentage: 90, variant: 'zinc' },
+          { label: 'CERO ASPEREZA', percentage: 86, variant: 'wine' },
         ],
         affinities: [
           { id: 'fideos-tuco-estofado', label: 'Fideos con tuco y estofado' },
-          { id: 'pizza-al-molde', label: 'Pizza al molde porteña' },
+          { id: 'pizza-al-molde', label: 'Pizza al molde de muzzarella' },
         ],
         contrasts: [
           { id: 'milanesa-frita', label: 'Milanesa frita tradicional' },
@@ -701,29 +737,29 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         tannins: 'Delicados, sedosos y pulidos',
         servingTemperature: '13 °C a 15 °C',
         glassware: 'Copa Borgoña de cáliz ancho (para oxigenar ésteres delicados)',
-        serviceTip: 'Temperatura fresca constante; nunca beberlo tibio.',
-        serviceTipTitle: 'Oxigenación Delicada y Temperatura Constante',
+        serviceTip: 'Servir fresco a 14 °C; nunca dejarlo calentar para cuidar su sutileza.',
+        serviceTipTitle: 'Frescura Delicada y Temperatura Constante',
         serviceMetadata: { label: 'TEMPERATURA CONSTANTE', value: '14 °C' },
         practicalTip: 'Temperatura fresca constante (14 °C). Si está a temperatura ambiente, dale 30 minutos de heladera. Si se enfría de más, entibiá el cáliz de la copa con las palmas de las manos.',
-        rationaleQuestion: '¿Cómo logra un tinto sutil armonizar con pescados grasos y cordero patagónico?',
+        rationaleQuestion: '¿Por qué el Pinot Noir se luce con pescados grasos, hongos y carnes tiernas?',
         chemicalRationale:
-          'Es un tinto suave, fluido y lleno de elegancia. Su acidez refrescante equilibra las grasas saludables de pescados como el salmón o la trucha y acaricia la terneza de carnes como el cordero, sin tapar jamás la sutileza del plato.',
+          'Es un tinto suave, fluido y de frescura marcada. Esa ligereza y acidez equilibran pescados grasos como el salmón o la trucha, realzan platos con hongos y acompañan carnes tiernas sin tapar nunca su sabor.',
         pairingMetrics: [
-          { label: 'LIMPIEZA LIPÍDICA', percentage: 93, variant: 'amber' },
-          { label: 'SUTILEZA TÁNICA', percentage: 95, variant: 'wine' },
-          { label: 'REGUSTO DE BOSQUE', percentage: 89, variant: 'zinc' },
+          { label: 'EQUILIBRIO DE GRASA', percentage: 93, variant: 'amber' },
+          { label: 'TEXTURA SEDOSA', percentage: 95, variant: 'wine' },
+          { label: 'AROMAS DE BOSQUE', percentage: 89, variant: 'zinc' },
         ],
         affinities: [
-          { id: 'cordero-patagonico', label: 'Cordero patagónico' },
           { id: 'salmon-trucha-patagonica', label: 'Salmón rosado y trucha patagónica' },
-          { id: 'pastas-rellenas-cordero-hongos', label: 'Pastas rellenas con hongos' },
-          { id: 'risotto-hongos', label: 'Risotto de hongos y vegetales' },
+          { id: 'risotto-hongos', label: 'Risotto de hongos y setas silvestres' },
+          { id: 'pastas-rellenas-cordero-hongos', label: 'Pastas rellenas con hongos y cordero' },
+          { id: 'cordero-patagonico', label: 'Cordero patagónico' },
         ],
         contrasts: [
           { id: 'pescado-rio-parrilla', label: 'Pescado de río a la parrilla' },
         ],
         clashes: [
-          { target: 'Asado de tira con grasa quemada a la llama', reason: 'la rusticidad de la brasa aplasta los aromas primarios del Pinot' },
+          { target: 'Asado con mucha grasa y sabor intenso a humo', reason: 'tapa por completo la fruta sutil del Pinot Noir' },
           { target: 'Curry picante o chiles', reason: 'anula la fruta sutil y provoca ardor desmedido' },
         ],
         witnessBottles: [
@@ -752,21 +788,21 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         tannins: 'Envolventes y corpulentos',
         servingTemperature: '16 °C a 18 °C',
         glassware: 'Copa Burdeos amplia',
-        serviceTip: 'Servir a 17 °C para balancear la calidez del tenor alcohólico.',
-        serviceTipTitle: 'Atemperado y Concentración Especiada',
+        serviceTip: 'Servir a 17 °C para disfrutar su perfil especiado en armonía con la comida.',
+        serviceTipTitle: 'Atemperado y Notas Especiadas',
         serviceMetadata: { label: 'TEMPERATURA DE SERVICIO', value: '17 °C' },
         practicalTip: 'Descorchalo apenas prendas el fuego o prepares la tabla. Si la noche está calurosa, 10 minutos de heladera bastan para atemperarlo a 17 °C sin matar sus aromas a pimienta.',
         rationaleQuestion: '¿Por qué las notas especiadas del Syrah son ideales para achuras y embutidos?',
         chemicalRationale:
-          'Se destaca por sus aromas a pimienta negra recién molida y su cuerpo generoso. Ese perfil especiado y envolvente se complementa a la perfección con achuras crujientes, embutidos y carnes sazonadas, creando un choque de sabores sabroso y bien criollo.',
+          'Se destaca por sus aromas a pimienta negra recién molida y su cuerpo generoso. Ese perfil especiado y envolvente se complementa a la perfección con achuras crujientes, embutidos y carnes sazonadas, creando una combinación intensa y sabrosa.',
         pairingMetrics: [
-          { label: 'AFINIDAD ESPECIADA', percentage: 97, variant: 'zinc' },
-          { label: 'VOLUMEN Y CUERPO', percentage: 92, variant: 'wine' },
-          { label: 'COMPENSACIÓN GRASA', percentage: 89, variant: 'amber' },
+          { label: 'TOQUE A PIMIENTA', percentage: 97, variant: 'zinc' },
+          { label: 'CUERPO Y CALIDEZ', percentage: 92, variant: 'wine' },
+          { label: 'EQUILIBRIO DE GRASA', percentage: 89, variant: 'amber' },
         ],
         affinities: [
           { id: 'achuras', label: 'Mollejas y achuras crocantes' },
-          { id: 'matrimonio', label: 'Matrimonio (chorizo y morcilla)' },
+          { id: 'choripan', label: 'Choripán tradicional' },
         ],
         contrasts: [
           { id: 'bondiola-cerdo', label: 'Bondiola y cortes de cerdo' },
@@ -800,17 +836,17 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         tannins: 'Sedosos, dulces y aterciopelados',
         servingTemperature: '15 °C a 17 °C',
         glassware: 'Copa Burdeos clásica',
-        serviceTip: 'Excelente temperatura a 16 °C para resaltar sus notas de ciruela y trufa.',
-        serviceTipTitle: 'Expresión Balsámica y Fruta Madura',
+        serviceTip: 'Servir a 16 °C para realzar su textura redonda y notas de fruta madura.',
+        serviceTipTitle: 'Servicio y Textura Aterciopelada',
         serviceMetadata: { label: 'TEMPERATURA ÓPTIMA', value: '16 °C' },
         practicalTip: 'Con abrirlo 20 minutos antes de comer alcanza para que respire. Si el ambiente supera los 22 °C, un toque de 15 minutos en la heladera mantiene su textura aterciopelada.',
         rationaleQuestion: '¿Por qué la redondez esférica del Merlot complementa carnes de cerdo y hongos?',
         chemicalRationale:
           'Es un vino redondo y suave como el terciopelo. Esa textura amable envuelve la grasa de carnes como la bondiola de cerdo o platos con salsas cremosas y hongos, dejando un final en boca placentero y reconfortante.',
         pairingMetrics: [
-          { label: 'SEDOSIDAD TÁNICA', percentage: 95, variant: 'wine' },
-          { label: 'EMULSIÓN DE GRASA', percentage: 91, variant: 'amber' },
-          { label: 'AFINIDAD TERROSA', percentage: 88, variant: 'zinc' },
+          { label: 'TACTO ATERCIOPELADO', percentage: 95, variant: 'wine' },
+          { label: 'SUAVIZA CREMAS Y GRASAS', percentage: 91, variant: 'amber' },
+          { label: 'NOTAS A HONGOS Y TIERRA', percentage: 88, variant: 'zinc' },
         ],
         affinities: [
           { id: 'bondiola-cerdo', label: 'Bondiola y cortes de cerdo' },
@@ -849,7 +885,7 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         tannins: 'Polimerizados, nobles y de larga persistencia',
         servingTemperature: '16 °C a 18 °C',
         glassware: 'Copa Burdeos Gran Reserva',
-        serviceTip: 'Decantar 45 a 60 minutos previos; imprescindible servir a 17 °C.',
+        serviceTip: 'Decantar 45 a 60 minutos previos; imprescindible servir a 17 °C para desplegar toda su elegancia.',
         serviceTipTitle: 'Decantación Prolongada y Oxigenación',
         serviceMetadata: { label: 'TIEMPO EN DECANTER', value: '50 MIN' },
         practicalTip: 'Descorchalo 1 hora antes de la comida. Al servir la primera copa, hacelo con caída suave desde cierta altura para que el vino "respire" al chocar con las paredes del cristal.',
@@ -857,9 +893,9 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         chemicalRationale:
           'El tiempo de guarda afinó sus taninos y sumó aromas profundos a cuero, tabaco y cacao. Pide platos de olla cocinados a fuego lento, como un guiso de lentejas o un puchero de bodegón, donde los sabores concentrados se funden con la nobleza del vino.',
         pairingMetrics: [
-          { label: 'PERSISTENCIA Y VOLUMEN', percentage: 98, variant: 'wine' },
-          { label: 'POLIMERIZACIÓN TÁNICA', percentage: 96, variant: 'zinc' },
-          { label: 'BALANCE LIPÍDICO', percentage: 90, variant: 'amber' },
+          { label: 'FINAL LARGO Y PROFUNDO', percentage: 98, variant: 'wine' },
+          { label: 'SUAVIDAD Y MADUREZ', percentage: 96, variant: 'zinc' },
+          { label: 'IDEAL PARA GUISOS', percentage: 90, variant: 'amber' },
         ],
         affinities: [
           { id: 'guiso-de-lentejas', label: 'Guiso de lentejas de olla' },
@@ -867,7 +903,18 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
           { id: 'tabla-quesos-duros', label: 'Tabla de quesos duros estacionados' },
         ],
         contrasts: [
-          { id: 'asado-tira', label: 'Asado de tira a las brasas' },
+          { id: 'asado-tira', label: 'Asado' },
+        ],
+        enrichedContrasts: [
+          {
+            id: 'asado-tira',
+            title: 'Asado',
+            badge: 'EQUILIBRIO EN BOCA',
+            description:
+              'La carne jugosa y dorada a la parrilla refresca el paso de un corte maduro y permite lucir sus notas de guarda sin cansar el paladar.',
+            imageUrl: LOCAL_FOOD_IMAGES.asadoTira,
+            isFeatured: true,
+          },
         ],
         clashes: [
           { target: 'Pescados y mariscos de todo tipo', reason: 'choque catastrófico de taninos terciarios con yodo' },
@@ -897,17 +944,17 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         body: 'Ligero a medio, con entrada crujiente',
         servingTemperature: '8 °C a 10 °C',
         glassware: 'Copa Tulipán o degustación blanca',
-        serviceTip: 'Servir en frapera a 9 °C; no dejar que tome temperatura ambiente para evitar amargor terpénico.',
-        serviceTipTitle: 'Control Estricto de Temperatura',
+        serviceTip: 'Servir bien frío en frapera a 9 °C para mantener su chispa refrescante.',
+        serviceTipTitle: 'Temperatura Fresca y Frapera',
         serviceMetadata: { label: 'SERVICIO EN FRAPERA', value: '9 °C' },
         practicalTip: '¿Frapera express en 10 minutos? Sumergí la botella en un bowl con agua, cubitos de hielo y un puñado de sal gruesa. Enfría el doble de rápido que el freezer sin alterar los aromas.',
         rationaleQuestion: '¿Por qué el contraste entre perfume exuberante y boca seca vence al picante y la grasa?',
         chemicalRationale:
           'En nariz promete dulzura por sus aromas a flores y durazno, pero al beberlo es seco, fresco y chispeante. Esa frescura limpia al instante el aceite de empanadas fritas y apaga la sensación de picor de platos norteños como el locro.',
         pairingMetrics: [
-          { label: 'CONTRASTE DE PICOR', percentage: 95, variant: 'amber' },
-          { label: 'TENSIÓN CÍTRICA', percentage: 93, variant: 'zinc' },
-          { label: 'DESENGRASANTE', percentage: 91, variant: 'wine' },
+          { label: 'ALIVIA EL PICANTE', percentage: 95, variant: 'amber' },
+          { label: 'FRESCURA CHISPEANTE', percentage: 93, variant: 'zinc' },
+          { label: 'LIMPIEZA TOTAL', percentage: 91, variant: 'wine' },
         ],
         affinities: [
           { id: 'sushi-nikkei', label: 'Sushi y rolls nikkei' },
@@ -944,7 +991,7 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         body: 'Ligero y sumamente ágil',
         servingTemperature: '8 °C a 10 °C',
         glassware: 'Copa Sauvignon Blanc de boca estrecha',
-        serviceTip: '1 hora en heladera antes de servir.',
+        serviceTip: 'Una hora de heladera previa (8-9 °C) para que resalte su filo cítrico.',
         serviceTipTitle: 'Enfriado y Conservación Marina',
         serviceMetadata: { label: 'TIEMPO EN FRÍO', value: '60 MIN' },
         practicalTip: 'Mantenelo entre 8 °C y 9 °C. Si vas a tomarlo al aire libre, envolvé la botella en un repasador húmedo frío para que no se caliente en la mesa y mantenga su filo cítrico.',
@@ -952,9 +999,9 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         chemicalRationale:
           'Es eléctrico, cítrico y muy refrescante. Su acidez actúa exactamente como exprimir unas gotas de limón fresco sobre mariscos, rabas o pescados: disuelve cualquier sensación grasa y despierta el paladar al instante.',
         pairingMetrics: [
-          { label: 'ACIDEZ MÁLICA VIVA', percentage: 96, variant: 'amber' },
-          { label: 'CORTE DE ACEITE', percentage: 94, variant: 'wine' },
-          { label: 'MINERALIDAD', percentage: 90, variant: 'zinc' },
+          { label: 'FRESCURA CÍTRICA', percentage: 96, variant: 'amber' },
+          { label: 'CORTA EL ACEITE', percentage: 94, variant: 'wine' },
+          { label: 'SENSACIÓN FRESCA', percentage: 90, variant: 'zinc' },
         ],
         affinities: [
           { id: 'sushi-nikkei', label: 'Sushi y rolls nikkei' },
@@ -992,7 +1039,7 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         body: 'Medio y fluido',
         servingTemperature: '8 °C a 10 °C',
         glassware: 'Copa Tulipán para blancos jóvenes',
-        serviceTip: 'Mantener en frapera fresca.',
+        serviceTip: 'Servir directo de la heladera en frapera para conservar su vivacidad.',
         serviceTipTitle: 'Frescura Mineral y Servicio Ligero',
         serviceMetadata: { label: 'TEMPERATURA DE SERVICIO', value: '9 °C' },
         practicalTip: 'Directo de la heladera a la copa (unos 8-9 °C). Es conveniente servir de a medias copas para que no gane temperatura en la mesa y mantenga su textura crujiente.',
@@ -1000,9 +1047,9 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         chemicalRationale:
           'Pura fruta fresca como manzana verde y pera, sin paso por madera. Al ser tan ágil y limpio, acompaña platos frescos como sushi, mariscos y pescados a la plancha dejando que el sabor del mar sea el protagonista.',
         pairingMetrics: [
-          { label: 'FINURA Y LIGEREZA', percentage: 94, variant: 'zinc' },
-          { label: 'ACIDEZ LIMPIADORA', percentage: 91, variant: 'amber' },
-          { label: 'ARMONÍA YODO/SAL', percentage: 88, variant: 'wine' },
+          { label: 'TRAGO LIGERO Y LIMPIO', percentage: 94, variant: 'zinc' },
+          { label: 'LIMPIA EL PALADAR', percentage: 91, variant: 'amber' },
+          { label: 'COMPAÑERO DEL MAR', percentage: 88, variant: 'wine' },
         ],
         affinities: [
           { id: 'sushi-nikkei', label: 'Sushi y rolls nikkei' },
@@ -1026,17 +1073,17 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         body: 'Pleno, mantecoso y envolvente',
         servingTemperature: '10 °C a 12 °C',
         glassware: 'Copa Borgoña ancha para oxigenar ésteres terciarios',
-        serviceTip: 'No enfriar en exceso (nunca a menos de 10 °C) para no opacar las notas tostadas.',
-        serviceTipTitle: 'Temperatura Templada para Ésteres',
+        serviceTip: 'No servirlo helado (11-12 °C) para que se luzcan sus aromas a manteca y tostado.',
+        serviceTipTitle: 'Temperatura Templada para Crianza',
         serviceMetadata: { label: 'TEMPERATURA MÍNIMA', value: '11 °C' },
         practicalTip: 'No lo sirvas helado. Si estuvo en la heladera, retiralo 20 minutos antes de descorchar (11-12 °C): el frío excesivo "duerme" la manteca y los aromas nobles de la barrica.',
         rationaleQuestion: '¿Por qué la untuosidad y notas de roble del Chardonnay abrazan platos cremosos?',
         chemicalRationale:
           'Su crianza en barrica le regala una textura cremosa, casi mantecosa, con notas a pan tostado y avellana. Es ideal para pescados grasos, pastas con crema o pollo al horno, acompañando la untuosidad del plato con gran elegancia.',
         pairingMetrics: [
-          { label: 'AFINIDAD MANTECOSA', percentage: 96, variant: 'amber' },
-          { label: 'VOLUMEN EN BOCA', percentage: 93, variant: 'zinc' },
-          { label: 'BALANCE ÁCIDO-GRASO', percentage: 89, variant: 'wine' },
+          { label: 'TEXTURA MANTECOSA', percentage: 96, variant: 'amber' },
+          { label: 'CUERPO Y UNTUOSIDAD', percentage: 93, variant: 'zinc' },
+          { label: 'EQUILIBRIO ELEGANTE', percentage: 89, variant: 'wine' },
         ],
         affinities: [
           { id: 'salmon-trucha-patagonica', label: 'Salmón rosado y trucha patagónica' },
@@ -1065,7 +1112,7 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
     shortTag: 'FRESCO & FRUTAL',
     tagline: 'El gran puente gastronómico: la acidez vibrante de un blanco combinada con la suave estructura tánica de un tinto joven.',
     originNote: 'Valle de Uco y Patagonia.',
-    grapeImageUrl: pinotNoirGrapeImg,
+    grapeImageUrl: copaVinoRosadoImg,
     styles: [
       {
         styleId: 'gastronomico',
@@ -1075,7 +1122,7 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         tannins: 'Sutiles trazas fenólicas de maceración corta',
         servingTemperature: '9 °C a 12 °C',
         glassware: 'Copa Tulipán o copa Borgoña mediana',
-        serviceTip: 'Servir en frapera con agua y cubos de hielo.',
+        serviceTip: 'Servir en frapera fresca a 10 °C para acompañar comidas de principio a fin.',
         serviceTipTitle: 'Servicio en Frapera Continua',
         serviceMetadata: { label: 'TEMPERATURA DE CAVA', value: '10 °C' },
         practicalTip: 'Mantenelo en frapera con hielo durante toda la comida. Si no tenés frapera, serví una copa y guardá la botella en la puerta de la heladera entre rondas para cuidar su frescura.',
@@ -1083,9 +1130,9 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         chemicalRationale:
           'Combina la chispa fresca de un vino blanco con el sutil cuerpo de un tinto joven. Es el gran comodín de la mesa: corta la grasa de un choripán o achuras y, al mismo tiempo, respeta la delicadeza de una paella o unas piezas de sushi.',
         pairingMetrics: [
-          { label: 'VERSATILIDAD POLIVALENTE', percentage: 95, variant: 'amber' },
-          { label: 'ACIDEZ DESENGRASANTE', percentage: 92, variant: 'wine' },
-          { label: 'ARMONÍA FLORAL', percentage: 87, variant: 'zinc' },
+          { label: 'GRAN COMODÍN DE MESA', percentage: 95, variant: 'amber' },
+          { label: 'FRESCURA DESENGRASANTE', percentage: 92, variant: 'wine' },
+          { label: 'AROMAS FRESCOS', percentage: 87, variant: 'zinc' },
         ],
         affinities: [
           { id: 'paella-mariscos', label: 'Paella y arroces con mariscos' },
@@ -1116,7 +1163,7 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
     shortTag: 'MACERACIÓN & PIEL',
     tagline: 'Blancos vinificados como tintos; fermentados con pieles y orujos, aportando taninos tenues, acidez filosa y textura táctil.',
     originNote: 'Paraje Altamira, Cafayate y Lavalle.',
-    grapeImageUrl: torrontesGrapeImg,
+    grapeImageUrl: copaVinoNaranjoImg,
     styles: [
       {
         styleId: 'macerado',
@@ -1126,7 +1173,7 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         tannins: 'Textura granulosa fina de hollejo blanco',
         servingTemperature: '10 °C a 12 °C',
         glassware: 'Copa Tulipán amplia o Burdeos mediana',
-        serviceTip: 'Servir a temperatura de cava (11 °C) para que los taninos no se sientan rígidos.',
+        serviceTip: 'Servir a temperatura de cava (11 °C) para disfrutar su textura sin asperezas.',
         serviceTipTitle: 'Atemperado de Hollejos',
         serviceMetadata: { label: 'TEMPERATURA DE CAVA', value: '11 °C' },
         practicalTip: 'Temperatura intermedia (11 °C). No lo enfríes tanto como un blanco común porque los taninos de piel blanca se vuelven ásperos: 20 minutos de heladera previa son ideales.',
@@ -1134,9 +1181,9 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         chemicalRationale:
           'Un blanco fermentado con las pieles de la uva, como si fuera tinto. Eso le da un cuerpo y una textura únicas que desengrasan como nada las achuras crocantes (mollejas, chinchulines), refrescando la boca sin tapar el sabor del asado.',
         pairingMetrics: [
-          { label: 'EMULSIÓN GLANDULAR', percentage: 97, variant: 'amber' },
-          { label: 'AGRESIVIDAD TÁNICA TENUE', percentage: 91, variant: 'wine' },
-          { label: 'TEXTURA TÁCTIL', percentage: 89, variant: 'zinc' },
+          { label: 'CUERPO Y CARÁCTER', percentage: 97, variant: 'amber' },
+          { label: 'AGARRE JUSTO', percentage: 91, variant: 'wine' },
+          { label: 'SENSACIÓN EN BOCA', percentage: 89, variant: 'zinc' },
         ],
         affinities: [
           { id: 'achuras', label: 'Mollejas y achuras crocantes' },
@@ -1160,20 +1207,21 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
 };
 
 /**
- * 22 Platos Concretos Tradicionales
+ * 23 Platos Concretos Tradicionales
  */
 export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
   // --- FUEGOS ---
   'asado-tira': {
     id: 'asado-tira',
     familyId: 'fuegos',
-    name: 'Asado de tira a las brasas',
-    tagline: 'Corte emblemático con hueso, grasa perimetral y colágeno fundido a fuego lento de leña.',
+    name: 'Asado',
+    tagline: 'Tira de asado dorada a buen fuego sobre brasas firmes: costra crocante por fuera, carne jugosa y grasa sabrosa junto al hueso.',
+    foodImageUrl: asadoDeTiraFoodImg,
     servingTemperature: '16 °C a 18 °C',
     glassware: 'Copa Burdeos clásica de cáliz amplio',
-    serviceTip: 'Temperatura de cava fresca; decantar el tinto para no generar choque térmico con la carne caliente.',
+    serviceTip: 'Servir el tinto a temperatura fresca de bodega (16 °C) para equilibrar la carne caliente.',
     chemicalRationale:
-      'La grasa intramuscular densa y la costra crocante de Maillard exigen taninos activos y buena graduación alcohólica que emulsionen los lípidos calientes y limpien el paladar tras cada bocado.',
+      'El dorado crocante exterior y la grasa junto al hueso piden tintos con cuerpo y taninos presentes (Malbec tradicional o Cabernet Sauvignon) que limpien el paladar entre bocado y bocado.',
     affinities: [
       { id: 'malbec', label: 'Malbec Tradicional (Crianza)', styleAnchor: 'tradicional' },
       { id: 'cabernet-sauvignon', label: 'Cabernet Sauvignon Reserva' },
@@ -1196,12 +1244,13 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     id: 'bife-de-chorizo',
     familyId: 'fuegos',
     name: 'Bife de chorizo',
-    tagline: 'Corte tierno y jugoso de bife angosto con pestaña lateral de grasa dorada a la parrilla.',
+    tagline: 'Corte ancho y tierno de la parte trasera del lomo, con borde de grasa dorada y centro bien jugoso a la parrilla.',
+    foodImageUrl: bifeDeChorizoFoodImg,
     servingTemperature: '16 °C a 18 °C',
     glassware: 'Copa Burdeos clásica',
     serviceTip: 'Servir a punto jugoso para que los jugos de la carne interactúen con la fruta del vino.',
     chemicalRationale:
-      'La abundancia de mioglobina y proteínas solubles requiere un tinto con taninos envolventes pero no ásperos, que armonicen con el jugo cárnico sin opacar su terneza.',
+      'Su carne jugosa pide tintos envolventes pero amables, como un Malbec tradicional o un Cabernet Franc, que acompañan los jugos de la carne sin tapar su sabor natural.',
     affinities: [
       { id: 'malbec', label: 'Malbec Tradicional (Crianza)', styleAnchor: 'tradicional' },
       { id: 'cabernet-franc', label: 'Cabernet Franc de Terruño' },
@@ -1223,12 +1272,13 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     id: 'ojo-de-bife',
     familyId: 'fuegos',
     name: 'Ojo de bife a la leña',
-    tagline: 'Centro de bife ancho con notable veteado de grasa intramuscular que se funde en cocción.',
+    tagline: 'Corte tierno con vetas de grasa entreveradas que se funden en la parrilla dejándolo muy sabroso.',
+    foodImageUrl: ojoDeBifeFoodImg,
     servingTemperature: '16 °C a 18 °C',
     glassware: 'Copa Burdeos o Borgoña amplia',
     serviceTip: 'Decantar 30 minutos previos para abrir los aromas del vino.',
     chemicalRationale:
-      'La alta infiltración lipídica interna (marmoleado) requiere taninos finos y calcáreos con acidez viva que disuelvan la grasa sin saturar las papilas gustativas.',
+      'Esa grasa entreverada se equilibra muy bien con un Malbec de altura fresco o un Cabernet Sauvignon, que ayudan a limpiar la boca sin resultar pesados.',
     affinities: [
       { id: 'malbec', label: 'Malbec de Altura (Calcáreo)', styleAnchor: 'altura' },
       { id: 'cabernet-sauvignon', label: 'Cabernet Sauvignon' },
@@ -1249,12 +1299,13 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     id: 'achuras',
     familyId: 'fuegos',
     name: 'Mollejas y achuras crocantes',
-    tagline: 'Mollejas al limón, chinchulines dorados y riñones crocantes al fuego vivo.',
+    tagline: 'Mollejas doradas con limón, chinchulines bien crocantes y riñones a la parrilla.',
+    foodImageUrl: mollejasAchurasFoodImg,
     servingTemperature: '10 °C a 12 °C',
     glassware: 'Copa Tulipán amplia o Borgoña',
     serviceTip: 'Servir el vino frío para potenciar el efecto desengrasante entre bocados.',
     chemicalRationale:
-      'La grasa glandular crocante y el toque cítrico del limón destruyen los tintos maderosos tánicos. Exigen vinos con acidez punzante, textura tánica tenue o burbujas que emulsionen la grasa.',
+      'Al ser cortes bien crocantes, sabrosos y con unas gotas de limón, van mucho mejor con vinos frescos y con agarre suave (como un Naranjo, un Chardonnay con barrica o un Rosado seco) que con tintos muy maderosos.',
     affinities: [
       { id: 'naranjos', label: 'Vinos Naranjos Macerados' },
       { id: 'chardonnay', label: 'Chardonnay Crianza en Roble', styleAnchor: 'crianza' },
@@ -1276,12 +1327,13 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     id: 'choripan',
     familyId: 'fuegos',
     name: 'Choripán tradicional',
-    tagline: 'Embutido puro de cerdo y vaca asado a la mariposa con chimichurri en pan crujiente.',
+    tagline: 'Chorizo parrillero abierto a la mariposa sobre brasas, servido en pan crocante con chimichurri casero.',
+    foodImageUrl: choripanFoodImg,
     servingTemperature: '10 °C a 13 °C',
     glassware: 'Copa Tulipán o degustación',
     serviceTip: 'Bebidas frescas con chispa ácida o burbujas.',
     chemicalRationale:
-      'El embutido caliente posee alto tenor graso y salinidad, condimentado con hierbas y vinagre del chimichurri. La acidez tensa y las burbujas limpian el paladar de inmediato.',
+      'Entre la grasa sabrosa del chorizo y las hierbas con vinagre del chimichurri, lucen muchísimo los vinos bien frescos como un Rosado seco, una Bonarda joven refrescada o un Naranjo.',
     affinities: [
       { id: 'rosados', label: 'Rosé de Malbec (Espumoso o Seco)' },
       { id: 'bonarda', label: 'Bonarda Joven y Frutal' },
@@ -1298,42 +1350,17 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     ],
   },
 
-  matrimonio: {
-    id: 'matrimonio',
-    familyId: 'fuegos',
-    name: 'Matrimonio (chorizo y morcilla)',
-    tagline: 'Dúo parrillero de sabores intensos, notas especiadas, sangre cocida y pimentón.',
-    servingTemperature: '14 °C a 16 °C',
-    glassware: 'Copa Burdeos mediana',
-    serviceTip: 'Servir a temperatura fresca.',
-    chemicalRationale:
-      'La morcilla aporta notas metálicas nobles de hierro y especias dulces (canela, nuez moscada), mientras el chorizo suma grasa cárnica. Requiere tintos frescos de trago ágil pero con suficiente consistencia.',
-    affinities: [
-      { id: 'malbec', label: 'Malbec de Altura (Calcáreo)', styleAnchor: 'altura' },
-      { id: 'syrah', label: 'Syrah Especiado' },
-    ],
-    contrasts: [
-      { id: 'bonarda', label: 'Bonarda Frutal' },
-    ],
-    clashes: [
-      { target: 'Blancos neutros ligeros', reason: 'la intensidad del hierro de la morcilla los desaparece' },
-      { target: 'Espumantes dulces', reason: 'choque de sabores grotesco con la grasa' },
-    ],
-    witnessBottles: [
-      { winery: 'Zorzal Wines', label: 'Espontáneo Suelo Grava Gualtallary Malbec', region: 'Gualtallary', vintage: '2022', catalogWineId: 103 },
-    ],
-  },
-
   'cordero-patagonico': {
     id: 'cordero-patagonico',
     familyId: 'fuegos',
     name: 'Cordero patagónico al asador',
-    tagline: 'Carne magra, sabor intenso y aromático gracias a las pasturas de la estepa austral.',
+    tagline: 'Carne sabrosa cocida al asador cruzado, tierna por dentro y con aroma limpio a hierbas y brasa.',
+    foodImageUrl: corderoPatagonicoFoodImg,
     servingTemperature: '14 °C a 16 °C',
     glassware: 'Copa Borgoña de cáliz amplio',
     serviceTip: 'Maridaje por identidad regional (terruño patagónico).',
     chemicalRationale:
-      'La grasa del cordero tiene un punto de fusión más alto y aromas almizclados y terrosos que encuentran resonancia perfecta con los terpenos y notas de sotobosque del Pinot Noir o la firmeza de un Cabernet.',
+      'Su sabor intenso pero delicado combina muy bien con la elegancia de un Pinot Noir patagónico por afinidad regional, o con un Cabernet Sauvignon si el corte está bien dorado.',
     affinities: [
       { id: 'pinot-noir', label: 'Pinot Noir Patagónico' },
       { id: 'cabernet-sauvignon', label: 'Cabernet Sauvignon' },
@@ -1354,12 +1381,13 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     id: 'bondiola-cerdo',
     familyId: 'fuegos',
     name: 'Bondiola y cortes de cerdo a la brasa',
-    tagline: 'Carne suculenta con grasa dulce entreverada y caramelización exterior.',
+    tagline: 'Corte suculento de cerdo con grasa entreverada y exterior dorado a la parrilla o al horno lento.',
+    foodImageUrl: bondiolaFoodImg,
     servingTemperature: '15 °C a 17 °C',
     glassware: 'Copa Burdeos clásica',
     serviceTip: 'Un tinto sedoso acompaña la textura sin secar la carne.',
     chemicalRationale:
-      'La grasa porcina es más suave y menos densa que la vacuna. Un tinto de taninos sedosos y maduros (Merlot o Syrah) la redondea perfectamente sin la aspereza de taninos secantes.',
+      'Como la grasa del cerdo es más suave y dulce que la vacuna, va de maravilla con tintos redondos y poco secantes como un Merlot o un Syrah cálido.',
     affinities: [
       { id: 'merlot', label: 'Merlot Sedoso y Frutal' },
       { id: 'syrah', label: 'Syrah Cálido' },
@@ -1381,12 +1409,13 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     id: 'locro-criollo',
     familyId: 'ollas-y-guisos',
     name: 'Locro criollo tradicional',
-    tagline: 'Guiso patrio espeso de maíz blanco partido, porotos, patitas de cerdo, panceta y salsita picante (quiquirimichi).',
+    tagline: 'Clásico guiso espeso de maíz blanco, porotos, zapallo, cerdo, panceta y salsa picante (quiquirimichi) al servir.',
+    foodImageUrl: locroFoodImg,
     servingTemperature: '8 °C a 10 °C',
     glassware: 'Copa Tulipán para blancos aromáticos',
     serviceTip: 'Servir blanco o rosado bien frío para contrastar la temperatura y untuosidad del guiso.',
     chemicalRationale:
-      'El almidón gelatinizado del maíz y los colágenos del cerdo generan una untuosidad envolvente y caliente. Un blanco aromático y seco de alta acidez (Torrontés o Sauvignon Blanc) corta el almidón y neutraliza el ají picante.',
+      'Al ser un plato caliente, cremoso y con un toque picante, contrasta muy bien con blancos aromáticos bien fríos (Torrontés o Sauvignon Blanc) que refrescan y alivianan cada cucharada.',
     affinities: [
       { id: 'torrontes', label: 'Torrontés Seco de Altura' },
       { id: 'sauvignon-blanc', label: 'Sauvignon Blanc Mineral' },
@@ -1408,12 +1437,13 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     id: 'guiso-de-lentejas',
     familyId: 'ollas-y-guisos',
     name: 'Guiso de lentejas de olla',
-    tagline: 'Cocción profunda y untuosa con chorizo colorado, panceta ahumada y fondo de carne concentrado.',
+    tagline: 'Guiso sustancioso cocido a fuego lento con lentejas, chorizo colorado, panceta y carne tierna.',
+    foodImageUrl: guisoLentejasFoodImg,
     servingTemperature: '16 °C a 18 °C',
     glassware: 'Copa Burdeos Gran Reserva',
     serviceTip: 'Decantar el vino 30 minutos; el guiso caliente pide tintos con volumen y estructura.',
     chemicalRationale:
-      'Las lentejas aportan almidones y textura sápida terrosa, mientras el chorizo colorado aporta pimentón ahumado. Un blend maduro de guarda ofrece notas terciarias que espejan la densidad del fondo de cocción.',
+      'Sus sabores profundos y el toque ahumado del chorizo colorado encuentran gran armonía en un Blend de guarda evolucionado o un Syrah con notas especiadas.',
     affinities: [
       { id: 'blends-de-guarda', label: 'Blend Gran Reserva de Guarda' },
       { id: 'syrah', label: 'Syrah Especiado' },
@@ -1434,12 +1464,13 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     id: 'puchero-bodegon',
     familyId: 'ollas-y-guisos',
     name: 'Puchero de bodegón',
-    tagline: 'Osobuco con caracú, panceta, chorizo, choclo, garbanzos y verduras hervidas en su propio caldo denso.',
+    tagline: 'Clásico de bodegón con osobuco, caracú, panceta, garbanzos y verduras tiernas cocidas en caldo sabroso.',
+    foodImageUrl: pucheroFoodImg,
     servingTemperature: '15 °C a 17 °C',
     glassware: 'Copa Burdeos tradicional',
     serviceTip: 'Servir a temperatura de bodega fresca.',
     chemicalRationale:
-      'El caracú (médula ósea) y la cocción húmeda aportan gelatina y grasas untuosas pero sin la costra crocante de la parrilla. Pide un tinto de taninos envolventes y trago franco que acompañe sin raspar.',
+      'Es una cocción húmeda, suave y suculenta que agradece tintos redondos y francos, como un Malbec tradicional o un Blend maduro, sin asperezas que choquen con las verduras.',
     affinities: [
       { id: 'blends-de-guarda', label: 'Blend Gran Reserva' },
       { id: 'malbec', label: 'Malbec Tradicional (Crianza)', styleAnchor: 'tradicional' },
@@ -1460,12 +1491,13 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     id: 'pastel-de-papas',
     familyId: 'ollas-y-guisos',
     name: 'Pastel de papas tradicional',
-    tagline: 'Capas de puré de papas gratinado con manteca y nuez moscada sobre picadillo de carne especiada.',
+    tagline: 'Base jugosa de carne picada sazonada con cebolla y especias, cubierta con puré cremoso gratinado al horno.',
+    foodImageUrl: pastelDePapasFoodImg,
     servingTemperature: '15 °C a 17 °C',
     glassware: 'Copa Burdeos clásica',
     serviceTip: 'Un tinto jugoso y equilibrado.',
     chemicalRationale:
-      'La cremosidad del puré suaviza la carne picada sazonada. Un Cabernet Sauvignon con taninos integrados o un Malbec jugoso sostienen la estructura sin opacar la dulzura de la papa gratinada.',
+      'La suavidad y calidez del puré gratinado equilibran la fuerza de un Cabernet Sauvignon o un Malbec clásico, logrando un bocado muy armonioso.',
     affinities: [
       { id: 'cabernet-sauvignon', label: 'Cabernet Sauvignon Equilibrado' },
       { id: 'malbec', label: 'Malbec Tradicional', styleAnchor: 'tradicional' },
@@ -1487,12 +1519,13 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     id: 'fideos-tuco-estofado',
     familyId: 'pastas',
     name: 'Fideos con tuco y estofado',
-    tagline: 'Tallarines caseros al huevo con salsa de tomate perita cocida a fuego lento y trozos de carne estofada.',
+    tagline: 'Tallarines caseros con salsa de tomate cocida despacio y carne estofada que se deshace con el tenedor.',
+    foodImageUrl: fideosConTucoFoodImg,
     servingTemperature: '15 °C a 17 °C',
     glassware: 'Copa Burdeos mediana',
     serviceTip: 'Servir a 16 °C; la acidez del vino debe vibrar con la del tomate.',
     chemicalRationale:
-      'La salsa de tomate posee acidez málica y cítrica natural más glutamato umami. Los tintos con acidez viva y fruta crujiente (Bonarda, Cabernet Franc) acompañan la acidez del tomate sin dejar sensación amarga.',
+      'La frescura ácida del tomate pide tintos jugosos y amables como una Bonarda o un Cabernet Franc, o bien un Malbec clásico que acompañe la carne del estofado.',
     affinities: [
       { id: 'bonarda', label: 'Bonarda Joven y Frutal' },
       { id: 'cabernet-franc', label: 'Cabernet Franc de Terruño' },
@@ -1513,12 +1546,13 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     id: 'pastas-rellenas-cordero-hongos',
     familyId: 'pastas',
     name: 'Pastas rellenas con hongos y cordero',
-    tagline: 'Raviolones o sorrentinos rellenos de carne braseada con reducción de setas y fondo de crema.',
+    tagline: 'Sorrentinos o raviolones caseros de relleno sabroso, servidos con hongos salteados y un toque de crema.',
+    foodImageUrl: pastaRellenaHongosFoodImg,
     servingTemperature: '14 °C a 16 °C',
     glassware: 'Copa Borgoña ancha',
     serviceTip: 'Servir en copa ancha para apreciar la complejidad de hongos y sotobosque.',
     chemicalRationale:
-      'Los hongos contienen 1-octen-3-ol y alto contenido de umami, que combinan a nivel molecular con las notas terrosas del Pinot Noir o la untuosidad de un Chardonnay fermentado en barrica.',
+      'Los aromas de hongos y la salsa cremosa se lucen junto a la suavidad de un Pinot Noir o la textura envolvente de un Chardonnay con paso por roble.',
     affinities: [
       { id: 'pinot-noir', label: 'Pinot Noir Complejo' },
       { id: 'chardonnay', label: 'Chardonnay Crianza en Roble', styleAnchor: 'crianza' },
@@ -1539,12 +1573,13 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     id: 'risotto-hongos',
     familyId: 'pastas',
     name: 'Risotto de hongos y setas silvestres',
-    tagline: 'Arroz carnaroli mantecado con queso parmesano, hongos secos hidratados y caldo vegetal aromático.',
+    tagline: 'Arroz cremoso cocido con caldo casero, manteca, queso parmesano y hongos aromáticos.',
+    foodImageUrl: risotoDeHongosFoodImg,
     servingTemperature: '14 °C a 16 °C',
     glassware: 'Copa Borgoña',
     serviceTip: 'Servir a temperatura fresca.',
     chemicalRationale:
-      'La cremosidad del almidón de arroz emulsionado con manteca y la terrosidad fúngica demandan un vino suave, de acidez gastronómica y sin aristas tánicas.',
+      'Su textura suave y mantecosa pide vinos delicados y sin asperezas: un Pinot Noir elegante, un Merlot sedoso o un Chardonnay con barrica.',
     affinities: [
       { id: 'pinot-noir', label: 'Pinot Noir Elegante' },
       { id: 'merlot', label: 'Merlot Sedoso' },
@@ -1566,12 +1601,13 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     id: 'salmon-trucha-patagonica',
     familyId: 'rio-y-mar',
     name: 'Salmón rosado y trucha patagónica',
-    tagline: 'Pescados de aguas frías con tenor graso noble, cocidos a la plancha o sellados al horno.',
+    tagline: 'Pescados del sur de carne tierna y sabrosa, cocidos a la plancha o sellados con piel crocante.',
+    foodImageUrl: truchaSalmonFoodImg,
     servingTemperature: '10 °C a 13 °C',
     glassware: 'Copa Borgoña amplia',
     serviceTip: 'El puente perfecto entre un blanco con volumen o un tinto etéreo.',
     chemicalRationale:
-      'Poseen alto tenor de grasas insaturadas omega-3. Un Chardonnay con roble aporta notas lácticas y mantecosas que espejan el bocado, mientras un Pinot Noir ligero aporta acidez y taninos ultra-suaves sin provocar sabor metálico.',
+      'Su carne suave y grasosa se lleva ideal con un Chardonnay con paso por roble o un Pinot Noir ligero de clima frío, evitando tintos pesados que tapen su sabor.',
     affinities: [
       { id: 'chardonnay', label: 'Chardonnay Crianza en Roble', styleAnchor: 'crianza' },
       { id: 'pinot-noir', label: 'Pinot Noir Patagónico' },
@@ -1592,12 +1628,13 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     id: 'pescado-rio-parrilla',
     familyId: 'rio-y-mar',
     name: 'Pescado de río a la parrilla (Surubí / Pacú)',
-    tagline: 'Pescados autóctonos del Litoral asados a la leña con piel crocante y carne suave.',
+    tagline: 'Pescados de río del Litoral asados a la parrilla con piel dorada, limón y hierbas frescas.',
+    foodImageUrl: pescadoDeRiosFoodImg,
     servingTemperature: '12 °C a 14 °C',
     glassware: 'Copa Borgoña o Tulipán amplia',
     serviceTip: 'Servir un tinto sutil refrescado o blanco de buen volumen.',
     chemicalRationale:
-      'El Pacú y el Surubí tienen carne grasa pero no yodada marina. Las notas ahumadas de la leña permiten maridar con tintos sutiles de tanino aterciopelado (Pinot Noir) o Chardonnay fresco.',
+      'El toque suave de parrilla en pescados de carne firme permite elegir un Pinot Noir apenas fresco, un Chardonnay joven sin madera o un Rosado seco.',
     affinities: [
       { id: 'pinot-noir', label: 'Pinot Noir Ligero' },
     ],
@@ -1618,12 +1655,13 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     id: 'merluza-negra',
     familyId: 'rio-y-mar',
     name: 'Merluza negra patagónica',
-    tagline: 'Pescado de aguas profundas del Atlántico Sur, textura sedosa incomparable y alto tenor lipídico noble.',
+    tagline: 'Pescado austral de textura muy tierna y mantecosa que se deshace en láminas suaves.',
+    foodImageUrl: merluzaNegraFoodImg,
     servingTemperature: '12 °C a 15 °C',
     glassware: 'Copa Borgoña amplia',
     serviceTip: 'Maridaje de alta gastronomía.',
     chemicalRationale:
-      'La densidad grasa mantecosa de la merluza negra resiste tintos de clima frío con taninos dóciles (Merlot patagónico) o blancos de montaña de extraordinaria estructura.',
+      'Su gran untuosidad natural acompaña tanto a un Chardonnay con crianza como a tintos muy suaves de clima frío (Merlot patagónico o Pinot Noir).',
     affinities: [
       { id: 'merlot', label: 'Merlot de Clima Frío' },
       { id: 'chardonnay', label: 'Chardonnay Crianza en Roble', styleAnchor: 'crianza' },
@@ -1644,12 +1682,13 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     id: 'sushi-nikkei',
     familyId: 'rio-y-mar',
     name: 'Sushi y cocina nikkei',
-    tagline: 'Niguiris, rolls con pesca fresca, palta, toques cítricos, soja y salsa acebichada.',
+    tagline: 'Piezas con pescado fresco, arroz avinagrado, palta, soja y toques cítricos o suavemente picantes.',
+    foodImageUrl: sushiFoodImg,
     servingTemperature: '8 °C a 10 °C',
     glassware: 'Copa Tulipán o copa Borgoña mediana',
     serviceTip: 'Vino bien frío que actúe de comodín en cada bocado.',
     chemicalRationale:
-      'La combinación de pescado crudo, vinagre de arroz (shari), picante del wasabi y salinidad de la soja descarta cualquier tinto tánico. Exige acidez fresca, trago ágil y versatilidad.',
+      'El vinagre del arroz, la soja y el pescado crudo piden frescura pura: Rosados secos, Torrontés seco de altura o Sauvignon Blanc bien fríos.',
     affinities: [
       { id: 'rosados', label: 'Rosé de Malbec Orgánico' },
       { id: 'torrontes', label: 'Torrontés Seco de Altura' },
@@ -1659,7 +1698,7 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
       { id: 'chardonnay', label: 'Chardonnay Inox (Sin madera)', styleAnchor: 'inox' },
     ],
     clashes: [
-      { target: 'Tintos tintos tánicos (Cabernet, Malbec reserva)', reason: 'la reacción de taninos con el pescado crudo y la soja genera regusto metálico rancio' },
+      { target: 'Tintos tánicos (Cabernet, Malbec reserva)', reason: 'la combinación de taninos con el pescado crudo y la soja genera gusto metálico y amargo' },
       { target: 'Vinos con crianza pesada en roble', reason: 'tapan el shari y el pescado blanco' },
     ],
     witnessBottles: [
@@ -1671,12 +1710,13 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     id: 'paella-mariscos',
     familyId: 'rio-y-mar',
     name: 'Paella y arroces con mariscos',
-    tagline: 'Arroz al azafrán con langostinos, calamares, mejillones y pimientos pochados.',
+    tagline: 'Arroz condimentado con azafrán, langostinos, calamares y mejillones cocidos en su jugo.',
+    foodImageUrl: arrozMariscosFoodImg,
     servingTemperature: '9 °C a 12 °C',
     glassware: 'Copa Tulipán amplia',
     serviceTip: 'Servir en frapera a temperatura constante.',
     chemicalRationale:
-      'El azafrán aporta notas especiadas terrosas y los mariscos aportan yodo y salinidad. Un rosado con estructura o un blanco mineral acompañan la textura del arroz sin generar choques férricos.',
+      'Las especias del azafrán y los sabores del mar combinan muy bien con un Rosado con cuerpo, un Sauvignon Blanc o un Chardonnay joven bien frío.',
     affinities: [
       { id: 'rosados', label: 'Rosé de Pinot Noir Estructurado' },
       { id: 'sauvignon-blanc', label: 'Sauvignon Blanc Cítrico' },
@@ -1698,12 +1738,13 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     id: 'empanadas-carne-cuchillo',
     familyId: 'clasicos-urbanos',
     name: 'Empanadas de carne a cuchillo',
-    tagline: 'Relleno jugoso de carne cortada a cuchillo, cebolla de verdeo, huevo duro, comino y ají molido.',
+    tagline: 'Empanadas jugosas con carne cortada a cuchillo, cebolla de verdeo, huevo duro, comino y pimentón, al horno o fritas.',
+    foodImageUrl: empanadasCuchilloFoodImg,
     servingTemperature: '15 °C a 17 °C',
     glassware: 'Copa Burdeos clásica',
     serviceTip: 'Servir recién salidas del horno de barro o fritas.',
     chemicalRationale:
-      'El jugo de cocción caliente y el comino demandan un tinto con taninos estructurados que absorban la grasa cárnica, o bien un Torrontés seco por contraste regional que corte el relleno jugoso.',
+      'El relleno jugoso y condimentado va genial con un Malbec tradicional o un Cabernet Sauvignon, y también contrasta muy bien con un Torrontés seco bien frío.',
     affinities: [
       { id: 'cabernet-sauvignon', label: 'Cabernet Sauvignon Estructurado' },
       { id: 'malbec', label: 'Malbec Tradicional', styleAnchor: 'tradicional' },
@@ -1724,12 +1765,13 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     id: 'milanesa-frita',
     familyId: 'clasicos-urbanos',
     name: 'Milanesa frita tradicional',
-    tagline: 'Corte vacuno fino rebozado en pan rallado crujiente frito en aceite limpio, con gotas de limón.',
+    tagline: 'Bife fino empanado y frito hasta quedar dorado y crocante, servido con gajos de limón.',
+    foodImageUrl: milanesaFoodImg,
     servingTemperature: '13 °C a 15 °C',
     glassware: 'Copa Tulipán amplia o Burdeos fresca',
     serviceTip: 'Un tinto jugoso y fresco sin madera pesada.',
     chemicalRationale:
-      'El rebozado frito crujiente aporta grasa superficial en boca. Un Malbec joven de trago fluido o un blanco filoso cortan el aceite caliente sin saturar las papilas gustativas.',
+      'Lo crocante de la fritura y el limón piden tintos frutales y fáciles de tomar (Malbec joven o Bonarda), o blancos frescos como Sauvignon Blanc para limpiar el paladar.',
     affinities: [
       { id: 'malbec', label: 'Malbec Tradicional (Joven)', styleAnchor: 'tradicional' },
       { id: 'bonarda', label: 'Bonarda Frutal' },
@@ -1750,13 +1792,14 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
   'pizza-al-molde': {
     id: 'pizza-al-molde',
     familyId: 'clasicos-urbanos',
-    name: 'Pizza porteña al molde de muzzarella',
-    tagline: 'Masa alta y esponjosa al molde con abundante queso muzzarella dorado, salsa de tomate y orégano.',
+    name: 'Pizza al molde de muzzarella',
+    tagline: 'Masa alta y esponjosa al molde con salsa de tomate casera, abundante muzzarella derretida y orégano.',
+    foodImageUrl: pizzaFoodImg,
     servingTemperature: '12 °C a 14 °C',
     glassware: 'Copa Tulipán amplia o vaso de bodegón',
     serviceTip: 'Servir el tinto ligeramente refrescado (20 min de heladera).',
     chemicalRationale:
-      'La muzzarella derretida aporta abundante grasa láctea caliente y salinidad, mientras el tomate aporta acidez. Tintos amables con fruta viva y acidez activa (Bonarda, Malbec orgánico) o vino blanco con soda limpian el paladar sin amargar.',
+      'El queso fundido y la acidez del tomate van perfecto con tintos amables y poco astringentes como una Bonarda fresca o un Malbec ligero apenas refrescado.',
     affinities: [
       { id: 'bonarda', label: 'Bonarda Joven y Frutal' },
       { id: 'malbec', label: 'Malbec de Altura (Calcáreo)', styleAnchor: 'altura' },
@@ -1778,12 +1821,13 @@ export const DISH_PAIRINGS: Record<string, DishPairingEntry> = {
     id: 'tabla-quesos-duros',
     familyId: 'quesos-charcuteria',
     name: 'Tabla de quesos maduros y duros (Sobremesa)',
-    tagline: 'Parmesano, Sardo estacionado, Provolone curado y Gouda añejo cortados en lascas.',
+    tagline: 'Lascas de quesos duros estacionados como Parmesano, Sardo o Provolone curado, pensados para picar sin apuro.',
+    foodImageUrl: tablaQuesosFoodImg,
     servingTemperature: '16 °C a 18 °C',
     glassware: 'Copa Burdeos Gran Reserva',
     serviceTip: 'El maridaje de sobremesa por excelencia.',
     chemicalRationale:
-      'Los quesos de pasta dura han perdido agua y concentrado proteínas, grasas y cristales de tirosina. Los taninos polimerizados de vinos evolucionados de guarda funden la grasa y equilibran la alta salinidad del queso.',
+      'La salinidad y firmeza de los quesos maduros suavizan los tintos con años de guarda (Blends Gran Reserva) y resaltan junto al carácter firme de un buen Naranjo.',
     affinities: [
       { id: 'blends-de-guarda', label: 'Blend Gran Reserva de Guarda' },
       { id: 'naranjos', label: 'Vinos Naranjos Macerados' },
@@ -1855,14 +1899,8 @@ export function getEnrichedAffinities(style: WineStyleProfile): EnrichedFoodReco
       description:
         dish?.tagline ??
         dish?.chemicalRationale ??
-        'Armonización organoléptica de alta fidelidad basada en perfiles cromáticos y de textura.',
+        'Un plato que acompaña el ritmo y los sabores de este vino sin taparlo.',
       badge: isFeatured ? 'MARIDAJE PERFECTO' : undefined,
-      stats: isFeatured
-        ? [
-            { label: 'Temperatura', value: dish?.servingTemperature ?? '16 °C' },
-            { label: 'Copa', value: dish?.glassware?.split(' ')[0] ?? 'Burdeos' },
-          ]
-        : undefined,
       imageUrl: dish?.foodImageUrl ?? fallbackImage,
       matchPercentage: isFeatured ? undefined : `Afinidad ${95 - idx * 3}%`,
       styleAnchor: link.styleAnchor,
@@ -1895,14 +1933,8 @@ export function getEnrichedContrasts(style: WineStyleProfile): EnrichedFoodRecom
       description:
         dish?.tagline ??
         dish?.chemicalRationale ??
-        'Corte de paladar y tensión ácida para restablecer la frescura gustativa.',
+        'Un plato que refresca la boca y equilibra el sabor del vino.',
       badge: isFeatured ? 'LIMPIEZA DE PALADAR' : undefined,
-      stats: isFeatured
-        ? [
-            { label: 'Efecto', value: 'Corte y Balance' },
-            { label: 'Textura', value: 'Equilibrio' },
-          ]
-        : undefined,
       imageUrl: dish?.foodImageUrl ?? fallbackImage,
       matchPercentage: isFeatured ? undefined : `Balance ${93 - idx * 2}%`,
       styleAnchor: link.styleAnchor,
@@ -1911,8 +1943,40 @@ export function getEnrichedContrasts(style: WineStyleProfile): EnrichedFoodRecom
   });
 }
 
+const AFFINITY_SUMMARY_BY_STYLE: Record<string, string> = {
+  'malbec:tradicional': 'Va excelente con carnes asadas, comidas con salsa y platos bien jugosos.',
+  'malbec:altura': 'Ideal para cortes a la brasa con algo de grasa, pizzas al horno y achuras.',
+  'cabernet-sauvignon:reserva': 'Acompaña muy bien carnes firmes, cordero y guisos con sabor intenso.',
+  'cabernet-franc:terroir': 'Se luce con bifes jugosos, pastas con tuco, picadas y quesos duros.',
+  'bonarda:fresco': 'Muy versátil para el día a día: pastas, pizzas caseras y milanesas.',
+  'pinot-noir:patagonico': 'Ideal para pescados grasos como salmón o trucha, platos con hongos y carnes tiernas.',
+  'syrah:especiado': 'Gran aliado de carnes condimentadas, choripán y cortes de cerdo a la brasa.',
+  'merlot:sedoso': 'Acompaña con suavidad risottos, cerdo braseado y pastas rellenas.',
+  'blends-de-guarda:gran-reserva': 'Pensado para ollas lentas, guisos completos y quesos bien estacionados.',
+  'torrontes:calchaqui': 'Fresco y aromático: va muy bien con comida de mar, sushi y platos especiados.',
+  'sauvignon-blanc:mineral': 'Ideal para pescados, mariscos, ceviches y comidas frescas con limón.',
+  'chardonnay:inox': 'Ligero y limpio para sushi, pescados blancos a la plancha y arroces de mar.',
+  'chardonnay:crianza': 'Por su textura cremosa, brilla con salmón, hongos y pastas con crema.',
+  'rosados:gastronomico': 'Comodín de mesa: acompaña arroces, sushi y clásicos informales a la parrilla.',
+  'naranjos:macerado': 'Con carácter firme para cortar la grasa de achuras doradas y quesos intensos.',
+};
+
 /**
- * Resuelve alertas químicas enriquecidas con fallback automático
+ * Devuelve una leyenda breve y cotidiana de maridaje por afinidad adaptada a la cepa y estilo
+ */
+export function getAffinitySummary(wineId: string, style: WineStyleProfile): string {
+  if (style.affinitySummary) {
+    return style.affinitySummary;
+  }
+
+  return (
+    AFFINITY_SUMMARY_BY_STYLE[`${wineId}:${style.styleId}`] ??
+    'Platos con sabores e intensidad parecidos a los de esta cepa.'
+  );
+}
+
+/**
+ * Resuelve alertas de combinación enriquecidas con lenguaje cotidiano
  */
 export function getEnrichedClashes(style: WineStyleProfile): EnrichedChemicalClash[] {
   if (style.enrichedClashes && style.enrichedClashes.length > 0) {
@@ -1920,7 +1984,7 @@ export function getEnrichedClashes(style: WineStyleProfile): EnrichedChemicalCla
   }
 
   return style.clashes.map((clash) => {
-    let chemicalTitle = 'Alerta Química';
+    let chemicalTitle = 'Choque de sabores';
     let suggestedWineId = 'torrontes';
     let suggestedWineLabel = 'Torrontés o Pinot Noir';
 
@@ -1933,7 +1997,7 @@ export function getEnrichedClashes(style: WineStyleProfile): EnrichedChemicalCla
       lowerReason.includes('férric') ||
       lowerReason.includes('óxido')
     ) {
-      chemicalTitle = 'Reacción férrica';
+      chemicalTitle = 'Sabor metálico';
       suggestedWineId = 'pinot-noir';
       suggestedWineLabel = 'Pinot Noir de clima frío';
     } else if (
@@ -1941,7 +2005,7 @@ export function getEnrichedClashes(style: WineStyleProfile): EnrichedChemicalCla
       lowerTarget.includes('ceviche') ||
       lowerReason.includes('ácid')
     ) {
-      chemicalTitle = 'Colapso de acidez';
+      chemicalTitle = 'Se apaga la fruta';
       suggestedWineId = 'sauvignon-blanc';
       suggestedWineLabel = 'Sauvignon Blanc de altura';
     } else if (
@@ -1949,11 +2013,11 @@ export function getEnrichedClashes(style: WineStyleProfile): EnrichedChemicalCla
       lowerReason.includes('capsaicina') ||
       lowerReason.includes('ardor')
     ) {
-      chemicalTitle = 'Multiplicador de fuego';
+      chemicalTitle = 'Aumenta el picor';
       suggestedWineId = 'torrontes';
       suggestedWineLabel = 'Torrontés o Blanco Dulce';
     } else if (lowerTarget.includes('dulce') || lowerReason.includes('azúcar')) {
-      chemicalTitle = 'Choque de azúcares';
+      chemicalTitle = 'Demasiado dulzor';
       suggestedWineId = 'chardonnay';
       suggestedWineLabel = 'Espumante Brut Nature';
     }
