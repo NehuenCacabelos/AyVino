@@ -1,29 +1,40 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import axios from 'axios';
-import {
-  Wine,
-  CheckCircle2,
-  AlertCircle,
-  RefreshCw,
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react';
+import Alert from '@mui/material/Alert';
+import Avatar from '@mui/material/Avatar';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Collapse from '@mui/material/Collapse';
+import Container from '@mui/material/Container';
+import Divider from '@mui/material/Divider';
+import Pagination from '@mui/material/Pagination';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
+import CheckCircleOutlineRoundedIcon from '@mui/icons-material/CheckCircleOutlineRounded';
+import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
+import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
+import WineBarOutlinedIcon from '@mui/icons-material/WineBarOutlined';
 import {
   QuickActions,
-  Metrics,
   FilterChips,
-  SectionHeading,
   WineryBlock,
+  DashboardWineCard,
   UncorkDialog,
   WineCardSkeleton,
   useQuickAddToCellar,
   useFavorites,
 } from '../features/dashboard';
 import { searchCatalogWines } from '../features/dashboard/api/catalogApi';
+import {
+  isPatagoniaRegion,
+  normalizeFilterLabel,
+} from '../features/dashboard/utils/filterState';
 import QuickAddBottleModal from '../features/cava/components/QuickAddBottleModal';
+import { useAuth } from '../features/auth';
 import { useDebounce } from '../hooks/useDebounce';
-import type { HeroFilterState } from '../features/dashboard/components/QuickActions';
 import {
   catalogWineToDashboardWine,
   type DashboardWine,
@@ -31,8 +42,8 @@ import {
 } from '../types/wine';
 import type { AppOutletContext } from '../components/layout/AppLayout';
 import { apiClient } from '../services/apiClient';
-import { getMyUserWinesApi } from '../features/users';
 import { formatRating, normalizeRating } from '../lib/formatRating';
+import { imageUrl } from '../lib/image';
 
 interface WineryGroup {
   key: string;
@@ -54,34 +65,34 @@ function getWineryInitials(name: string): string {
   return clean.slice(0, 2).toUpperCase();
 }
 
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour >= 6 && hour < 13) return 'Buenos días';
+  if (hour >= 13 && hour < 20) return 'Buenas tardes';
+  return 'Buenas noches';
+}
+
 /**
  * DashboardPage Component (/dashboard)
- * Vista principal enfocada en Exploración de Bodegas y Catálogo de etiquetas:
- * - Hero centrado con saludo, buscador reactivo en tiempo real con debounce y Segmented Filter Control.
- * - Barra de métricas "Cava Strip" horizontal como cierre de la primera pantalla.
- * - Catálogo unificado conectado a PostgreSQL vía API REST (.NET Minimal API / Dapper).
- * - Grilla unificada de cards con skeletons tenues durante la carga y Empty State editorial.
+ * - Hero equilibrado en reposo con saludo, titular, subtítulo y bloque unificado sticky (MUI TextField + FilterChips)
+ *   para que la primera bodega y sus cards entren cómodamente en el viewport inicial.
+ * - Al escribir o activar un filtro rápido (isFiltering), MUI <Collapse in={!isFiltering}> oculta suavemente el saludo
+ *   y el titular sin ejecutar scrollIntoView, dejando fijos arriba tanto el buscador como los chips en una sola unidad.
  */
 export default function DashboardPage() {
-  const { stockCount, setStockCount, refreshStock } = useOutletContext<AppOutletContext>();
-  const [activeFilter, setActiveFilter] = useState('Todos');
+  const { user } = useAuth();
+  const { setStockCount, refreshStock } = useOutletContext<AppOutletContext>();
+
   const [searchQuery, setSearchQuery] = useState('');
-  const [heroFilters, setHeroFilters] = useState<HeroFilterState>({
-    query: '',
-    varietal: 'Todos',
-    region: 'Todas',
-    winery: 'Todas',
-  });
+  const [activeChip, setActiveChip] = useState('Todos');
   const [catalogWines, setCatalogWines] = useState<DashboardWine[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [isStickyElevated, setIsStickyElevated] = useState(false);
 
-  const [heroScrollProgress, setHeroScrollProgress] = useState(0);
   const [notification, setNotification] = useState<string | null>(null);
   const [uncorkingWine, setUncorkingWine] = useState<DashboardWine | null>(null);
   const notificationTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const isAutoScrollingRef = useRef(false);
-  const lastScrollYRef = useRef(0);
 
   const showNotification = useCallback((msg: string) => {
     clearTimeout(notificationTimerRef.current);
@@ -97,7 +108,6 @@ export default function DashboardPage() {
     activeWine: activeCellarWine,
     initialName: createInitialName,
     openQuickAdd: handleAddToCellar,
-    openQuickAddNew: handleCreateWine,
     closeQuickAdd: handleCloseQuickAdd,
   } = useQuickAddToCellar();
 
@@ -109,9 +119,12 @@ export default function DashboardPage() {
     onError: showNotification,
   });
 
-  // Debounce de 350ms del término de búsqueda efectivo
-  const effectiveQuery = searchQuery.trim() || heroFilters.query.trim();
+  // Derivados puros de búsqueda y estado de colapso
+  const effectiveQuery = searchQuery.trim();
   const debouncedQuery = useDebounce(effectiveQuery, 350);
+  const isSearching = effectiveQuery.length > 0;
+  const isFiltering = isSearching || activeChip !== 'Todos';
+  const displayName = user?.username ? user.username.split(' ')[0] : 'Nehuen';
 
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -122,25 +135,16 @@ export default function DashboardPage() {
 
     async function loadCatalog() {
       try {
-        const wineryParam =
-          heroFilters.wineryId === undefined && heroFilters.winery !== 'Todas'
-            ? heroFilters.winery
-            : undefined;
-        let wineTypeParam: string | undefined = undefined;
-
-        if (heroFilters.varietal === 'Blancos' || activeFilter === 'Blancos') {
-          wineTypeParam = 'White';
-        } else if (activeFilter === 'Espumantes') {
-          wineTypeParam = 'Sparkling';
-        }
+        const wineTypeParam =
+          activeChip === 'Blancos'
+            ? 'White'
+            : activeChip === 'Espumantes'
+              ? 'Sparkling'
+              : undefined;
 
         const items = await searchCatalogWines(
           {
             search: debouncedQuery || undefined,
-            winery: wineryParam,
-            wineryId: heroFilters.wineryId,
-            grapeId: heroFilters.grapeId,
-            stateId: heroFilters.stateId,
             wineType: wineTypeParam,
             pageSize: 48,
           },
@@ -171,50 +175,21 @@ export default function DashboardPage() {
       isMounted = false;
       controller.abort();
     };
-  }, [
-    debouncedQuery,
-    heroFilters.wineryId,
-    heroFilters.winery,
-    heroFilters.grapeId,
-    heroFilters.stateId,
-    heroFilters.varietal,
-    activeFilter,
-    reloadKey,
-  ]);
+  }, [debouncedQuery, activeChip, reloadKey]);
 
-  const handleRetry = useCallback(() => {
+  const handleRetry = () => {
     setIsLoading(true);
     setFetchError(null);
     setReloadKey((prev) => prev + 1);
-  }, []);
+  };
 
+  // Elevación sutil de la barra sticky al hacer scroll (sin auto-scroll ni blur del Hero)
   useEffect(() => {
     const handleScroll = () => {
-      const scrollY = window.scrollY;
-      const heroEl = document.getElementById('hero-section');
-      if (!heroEl) return;
-
-      const heroHeight = heroEl.offsetHeight;
-      const progress = Math.min(1, Math.max(0, scrollY / (heroHeight * 0.7)));
-      setHeroScrollProgress(progress);
-
-      const isScrollingDown = scrollY > lastScrollYRef.current;
-      lastScrollYRef.current = scrollY;
-
-      if (
-        isScrollingDown &&
-        scrollY >= heroHeight * 0.38 &&
-        scrollY < heroHeight * 0.9 &&
-        !isAutoScrollingRef.current
-      ) {
-        isAutoScrollingRef.current = true;
-        window.scrollTo({ top: heroHeight, behavior: 'smooth' });
-        setTimeout(() => {
-          isAutoScrollingRef.current = false;
-        }, 850);
-      }
+      setIsStickyElevated(window.scrollY > 140);
     };
 
+    handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', handleScroll);
@@ -232,13 +207,14 @@ export default function DashboardPage() {
     }
   }, []);
 
-
-
   const handleUncorkSaved = async (data: UncorkSubmission) => {
     try {
       const vintageId = Number(data.wine.id ? data.wine.id.replace('api-item-', '') : NaN);
       const normalizedRating = data.rating !== null ? normalizeRating(data.rating) : null;
-      const comment = (normalizedRating !== null && data.tastingNotes?.trim()) ? data.tastingNotes.trim() : (data.occasion?.trim() || undefined);
+      const comment =
+        normalizedRating !== null && data.tastingNotes?.trim()
+          ? data.tastingNotes.trim()
+          : data.occasion?.trim() || undefined;
       const uncorkBody = {
         rating: normalizedRating,
         comment: normalizedRating !== null ? comment : undefined,
@@ -257,19 +233,22 @@ export default function DashboardPage() {
         const matchingItem = Array.isArray(itemsRes.data)
           ? itemsRes.data.find(
               (it: { name?: string; wineId?: number; wineVintageId?: number }) =>
-                it.name === data.wine.name || it.wineId === Number(data.wine.id)
+                it.name === data.wine.name || it.wineId === Number(data.wine.id),
             )
           : null;
         if (!matchingItem) {
           throw new Error('No quedan botellas de esta cosecha en tu cava.');
         }
-        await apiClient.post(`/cellars/${activeCellarId}/items/${matchingItem.wineVintageId}/uncork`, uncorkBody);
+        await apiClient.post(
+          `/cellars/${activeCellarId}/items/${matchingItem.wineVintageId}/uncork`,
+          uncorkBody,
+        );
       }
 
       showNotification(
         normalizedRating !== null
           ? `¡Descorche registrado! ${data.wine.name} calificado con ${formatRating(normalizedRating)} ★.`
-          : `¡Descorche registrado! ${data.wine.name}.`
+          : `¡Descorche registrado! ${data.wine.name}.`,
       );
       if (refreshStock) {
         await refreshStock();
@@ -287,162 +266,58 @@ export default function DashboardPage() {
     }
   };
 
-  const [metricsStats, setMetricsStats] = useState<{
-    readyToDrink: number;
-    dominantVarietal: string;
-    dominantVarietalSubtitle: string;
-    avgRating: string | null;
-    ratingSubtitle: string;
-  }>({
-    readyToDrink: 0,
-    dominantVarietal: '—',
-    dominantVarietalSubtitle: 'Sin cepas registradas',
-    avgRating: null,
-    ratingSubtitle: 'Sin calificaciones aún',
-  });
-
-  useEffect(() => {
-    let isMounted = true;
-    async function loadUserMetrics() {
-      try {
-        const [userRes, cellarsRes, triedWines] = await Promise.all([
-          apiClient.get('/users/me').catch(() => ({ data: null })),
-          apiClient.get('/cellars/me').catch(() => ({ data: [] })),
-          getMyUserWinesApi({ tried: true, pageSize: 100 }).catch(() => []),
-        ]);
-
-        if (!isMounted) return;
-
-        // 1. Calificación promedio real del usuario (U13B / U13E)
-        let avgRating: string | null = null;
-        let ratingSubtitle = 'Sin calificaciones aún';
-        if (userRes?.data && userRes.data.averageRating !== null && userRes.data.averageRating !== undefined) {
-          const numericVal = Number(userRes.data.averageRating);
-          if (!isNaN(numericVal) && numericVal > 0) {
-            avgRating = formatRating(numericVal);
-            ratingSubtitle = 'Promedio de tus catas';
-          }
-        } else if (Array.isArray(triedWines) && triedWines.length > 0) {
-          const rated = triedWines.filter((w) => typeof w.userRating === 'number' && w.userRating > 0);
-          if (rated.length > 0) {
-            const sum = rated.reduce((acc, curr) => acc + (curr.userRating ?? 0), 0);
-            avgRating = formatRating(sum / rated.length);
-            ratingSubtitle = `${rated.length} ${rated.length === 1 ? 'vino calificado' : 'vinos calificados'}`;
-          }
-        }
-
-        // 2. Datos de la cava real (listas para descorchar y varietal dominante)
-        let readyToDrink = 0;
-        let dominantVarietal = '—';
-        let dominantVarietalSubtitle = 'Sin cepas registradas';
-
-        const userCellars = cellarsRes.data;
-        if (Array.isArray(userCellars) && userCellars.length > 0) {
-          const itemsRes = await apiClient.get(`/cellars/${userCellars[0].id}/items`).catch(() => ({ data: [] }));
-          if (isMounted && Array.isArray(itemsRes.data) && itemsRes.data.length > 0) {
-            const items = itemsRes.data;
-            const currentYear = new Date().getFullYear();
-            readyToDrink = items.filter((item: { year?: number }) => item.year && item.year <= currentYear - 3).length;
-
-            const grapeCounts: Record<string, number> = {};
-            items.forEach((item: { grapeName?: string; wineType?: string; quantity?: number }) => {
-              const grape = item.grapeName || item.wineType || 'Otro';
-              grapeCounts[grape] = (grapeCounts[grape] || 0) + (item.quantity || 1);
-            });
-
-            const sortedGrapes = Object.entries(grapeCounts).sort((a, b) => b[1] - a[1]);
-            if (sortedGrapes.length > 0) {
-              const [topGrape, count] = sortedGrapes[0];
-              const totalItemsBottles = items.reduce((acc: number, curr: { quantity?: number }) => acc + (curr.quantity || 1), 0);
-              const pct = totalItemsBottles > 0 ? Math.round((count / totalItemsBottles) * 100) : 100;
-              dominantVarietal = `${topGrape} (${pct}%)`;
-              const uniqueCount = sortedGrapes.length;
-              dominantVarietalSubtitle = `${uniqueCount} ${uniqueCount === 1 ? 'cepa registrada' : 'cepas registradas'}`;
-            }
-          }
-        }
-
-        if (isMounted) {
-          setMetricsStats({
-            readyToDrink,
-            dominantVarietal,
-            dominantVarietalSubtitle,
-            avgRating,
-            ratingSubtitle,
-          });
-        }
-      } catch {
-        // En caso de error, mantener valores limpios
-      }
-    }
-
-    void loadUserMetrics();
-    return () => {
-      isMounted = false;
-    };
-  }, [stockCount, reloadKey]);
-
-
-  // Filtrado reactivo derivado en cliente exclusivamente para chips rápidos
+  // Filtrado reactivo derivado por chips rápidos combinable con búsqueda de texto
   const filteredWines = useMemo(() => {
-    return catalogWines.filter((wine) => {
-      // Chips de filtros rápidos inferiores (se conservan intactos)
-      if (activeFilter !== 'Todos') {
-        if (activeFilter === 'Blancos') {
-          const isWhite =
-            wine.varietal.toLowerCase().includes('blanco') ||
-            wine.varietal.toLowerCase().includes('chardonnay') ||
-            wine.varietal.toLowerCase().includes('torrontés') ||
-            wine.varietal.toLowerCase().includes('torrontes') ||
+    return catalogWines
+      .filter((wine) => {
+        if (activeChip === 'Todos') return true;
+
+        const varietalNorm = normalizeFilterLabel(wine.varietal);
+        const regionNorm = normalizeFilterLabel(wine.region);
+
+        if (activeChip === 'Blancos') {
+          return (
+            varietalNorm.includes('blanco') ||
+            varietalNorm.includes('chardonnay') ||
+            varietalNorm.includes('torrontes') ||
             wine.bottle === 'white' ||
-            wine.bottle === 'white-flute';
-          if (!isWhite) return false;
-        } else if (activeFilter === 'Espumantes') {
-          if (
-            !wine.varietal.toLowerCase().includes('espumante') &&
-            !wine.varietal.toLowerCase().includes('champagne') &&
-            wine.bottle !== 'sparkling'
-          ) {
-            return false;
-          }
-        } else if (activeFilter === 'Malbec') {
-          if (!wine.varietal.toLowerCase().includes('malbec')) return false;
-        } else if (activeFilter === 'Cabernet Sauvignon') {
-          if (!wine.varietal.toLowerCase().includes('cabernet')) return false;
-        } else if (activeFilter === 'Mendoza') {
-          if (!wine.region.toLowerCase().includes('mendoza')) return false;
-        } else if (activeFilter === 'Salta') {
-          if (!wine.region.toLowerCase().includes('salta')) return false;
-        } else if (activeFilter === 'Patagonia') {
-          const isPatagonia =
-            wine.region.toLowerCase().includes('río negro') ||
-            wine.region.toLowerCase().includes('rio negro') ||
-            wine.region.toLowerCase().includes('patagonia') ||
-            wine.region.toLowerCase().includes('neuquén') ||
-            wine.region.toLowerCase().includes('neuquen');
-          if (!isPatagonia) return false;
+            wine.bottle === 'white-flute'
+          );
         }
-      }
+        if (activeChip === 'Espumantes') {
+          return (
+            varietalNorm.includes('espumante') ||
+            varietalNorm.includes('champagne') ||
+            wine.bottle === 'sparkling'
+          );
+        }
+        if (activeChip === 'Malbec') {
+          return varietalNorm.includes('malbec');
+        }
+        if (activeChip === 'Cabernet Sauvignon') {
+          return varietalNorm.includes('cabernet');
+        }
+        if (activeChip === 'Mendoza') {
+          return regionNorm.includes('mendoza');
+        }
+        if (activeChip === 'Salta') {
+          return regionNorm.includes('salta');
+        }
+        if (activeChip === 'Patagonia') {
+          return isPatagoniaRegion(wine.region);
+        }
 
-      return true;
-    });
-  }, [catalogWines, activeFilter]);
+        return true;
+      })
+      .map((wine) => ({
+        ...wine,
+        isFavorite: favoriteWineIds.has(Number(wine.id)),
+      }));
+  }, [catalogWines, activeChip, favoriteWineIds]);
 
-  // Agrupamiento dinámico por bodega a partir de los datos reales de la base de datos
+  // Agrupamiento inmutable por bodega (para estado normal y detección de coincidencias de bodega)
   const wineryGroups = useMemo<WineryGroup[]>(() => {
-    const map = new Map<
-      string,
-      {
-        key: string;
-        wineryId?: number;
-        logoImageId?: string;
-        name: string;
-        region: string;
-        wines: DashboardWine[];
-      }
-    >();
-
-    filteredWines.forEach((wine) => {
+    const grouped = filteredWines.reduce<Map<string, WineryGroup>>((acc, wine) => {
       const wineryName = wine.winery?.trim() || 'Bodega Colección';
       const region = wine.region?.trim() || 'Mendoza, Argentina';
       const groupKey =
@@ -450,262 +325,624 @@ export default function DashboardPage() {
           ? `winery-id-${wine.wineryId}`
           : `winery-text-${wineryName.toLowerCase()}`;
 
-      const existing = map.get(groupKey);
+      const existing = acc.get(groupKey);
       if (existing) {
-        existing.wines.push(wine);
-        if (!existing.logoImageId && wine.wineryLogoImageId) {
-          existing.logoImageId = wine.wineryLogoImageId;
-        }
+        acc.set(groupKey, {
+          ...existing,
+          logoImageId: existing.logoImageId || wine.wineryLogoImageId,
+          wines: [...existing.wines, wine],
+        });
       } else {
-        map.set(groupKey, {
+        acc.set(groupKey, {
           key: groupKey,
           wineryId: wine.wineryId,
           logoImageId: wine.wineryLogoImageId,
           name: wineryName,
           region,
+          initials: getWineryInitials(wineryName),
           wines: [wine],
         });
       }
-    });
 
-    return Array.from(map.values()).map((data) => ({
-      key: data.key,
-      wineryId: data.wineryId,
-      logoImageId: data.logoImageId,
-      name: data.name,
-      region: data.region,
-      initials: getWineryInitials(data.name),
-      wines: data.wines.map((w) => ({
-        ...w,
-        isFavorite: favoriteWineIds.has(Number(w.id)),
-      })),
-    }));
-  }, [filteredWines, favoriteWineIds]);
+      return acc;
+    }, new Map());
 
-  // Paginación de bodegas: máximo 4 bodegas visibles simultáneamente
+    return Array.from(grouped.values());
+  }, [filteredWines]);
+
+  // Bodegas coincidentes al buscar por texto cuyo término coincide con el nombre de una bodega
+  const matchedWineries = useMemo<WineryGroup[]>(() => {
+    if (!isSearching) return [];
+    const queryNorm = normalizeFilterLabel(effectiveQuery);
+    if (queryNorm.length < 2) return [];
+
+    return wineryGroups.filter((group) =>
+      normalizeFilterLabel(group.name).includes(queryNorm),
+    );
+  }, [isSearching, effectiveQuery, wineryGroups]);
+
+  // Paginación de bodegas (reposo) y de vinos sueltos (búsqueda / filtro activo)
   const WINERIES_PER_PAGE = 4;
-  const [wineryPage, setWineryPage] = useState(1);
+  const WINES_PER_SEARCH_PAGE = 24;
+  const [catalogPage, setCatalogPage] = useState(1);
   const [prevDebouncedQuery, setPrevDebouncedQuery] = useState(debouncedQuery);
 
-  // Ajuste de página durante renderizado cuando cambia la búsqueda con debounce (patrón oficial de React)
   if (prevDebouncedQuery !== debouncedQuery) {
     setPrevDebouncedQuery(debouncedQuery);
-    setWineryPage(1);
+    setCatalogPage(1);
   }
 
-  const totalWineryPages = Math.max(1, Math.ceil(wineryGroups.length / WINERIES_PER_PAGE));
-  const safeWineryPage = Math.min(wineryPage, totalWineryPages);
+  const totalPages = isFiltering
+    ? Math.max(1, Math.ceil(filteredWines.length / WINES_PER_SEARCH_PAGE))
+    : Math.max(1, Math.ceil(wineryGroups.length / WINERIES_PER_PAGE));
+  const safePage = Math.min(catalogPage, totalPages);
 
   const paginatedWineryGroups = useMemo(() => {
-    const start = (safeWineryPage - 1) * WINERIES_PER_PAGE;
+    const start = (safePage - 1) * WINERIES_PER_PAGE;
     return wineryGroups.slice(start, start + WINERIES_PER_PAGE);
-  }, [wineryGroups, safeWineryPage]);
+  }, [wineryGroups, safePage]);
 
-  const handleWineryPageChange = (newPage: number) => {
-    setWineryPage(newPage);
+  const paginatedSearchWines = useMemo(() => {
+    const start = (safePage - 1) * WINES_PER_SEARCH_PAGE;
+    return filteredWines.slice(start, start + WINES_PER_SEARCH_PAGE);
+  }, [filteredWines, safePage]);
+
+  const handlePageChange = (newPage: number) => {
+    setCatalogPage(newPage);
     const catalogEl = document.getElementById('catalogo');
     if (catalogEl) {
       catalogEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
-  const handleResetFilters = () => {
-    setActiveFilter('Todos');
+  const handleSearchChange = useCallback((nextQuery: string) => {
+    setSearchQuery(nextQuery);
+    setCatalogPage(1);
+  }, []);
+
+  const handleChipSelect = useCallback((chip: string) => {
+    setActiveChip((prev) => (prev === chip && chip !== 'Todos' ? 'Todos' : chip));
+    setCatalogPage(1);
+  }, []);
+
+  const handleResetFilters = useCallback(() => {
     setSearchQuery('');
-    setHeroFilters({
-      query: '',
-      varietal: 'Todos',
-      region: 'Todas',
-      winery: 'Todas',
-      grapeId: undefined,
-      stateId: undefined,
-      wineryId: undefined,
-    });
-    setWineryPage(1);
-  };
+    setActiveChip('Todos');
+    setCatalogPage(1);
+  }, []);
 
   return (
-    <div className="relative min-h-screen bg-[#0d0d0f] text-neutral-200 font-sans selection:bg-[#722F37] selection:text-white flex flex-col justify-between">
-      {/* Toast de Notificación Flotante */}
-      {notification && (
-        <aside
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-xl border border-white/[0.12] bg-[#1c1c22] text-neutral-100 px-5 py-3.5 shadow-2xl animate-in slide-in-from-bottom-5 duration-200"
-        >
-          <CheckCircle2 className="h-5 w-5 text-amber-400 shrink-0" />
-          <p className="text-xs font-medium font-sans">{notification}</p>
-        </aside>
-      )}
-
-      {/* Hero Section Unificado con Cava Strip Horizontal cerrando el viewport */}
-      <section
-        id="hero-section"
-        aria-labelledby="welcome-title"
-        className="relative z-20 text-neutral-200 h-[100dvh] min-h-[560px] flex flex-col justify-between pt-16 sm:pt-18 pb-2 sm:pb-3 transition-colors duration-150 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(120,20,40,0.15),rgba(255,255,255,0))]"
-        style={{
-          backgroundColor: `rgba(13, 13, 15, ${Math.max(0, 1 - heroScrollProgress * 0.95)})`,
+    <Box
+      sx={{
+        position: 'relative',
+        minHeight: '100vh',
+        bgcolor: '#0d0d0f',
+        color: '#e5e1e4',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+      }}
+    >
+      {/* Fondo ambiental continuo (dot pattern + resplandor borgoña suave sin cortes horizontales) */}
+      <Box
+        aria-hidden="true"
+        sx={{
+          pointerEvents: 'none',
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: isFiltering ? 210 : 400,
+          zIndex: 0,
+          overflow: 'hidden',
+          transition: 'height 280ms ease, opacity 240ms ease',
+          backgroundImage:
+            'radial-gradient(ellipse 75% 70% at 50% 0%, rgba(120, 20, 40, 0.16), transparent 72%)',
         }}
       >
-        {/* Textura de lienzo técnica (Dot Pattern sutil con máscara elíptica estilo Landing) */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 [background-image:radial-gradient(#fff_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(ellipse_65%_55%_at_50%_45%,#000_60%,transparent_100%)]"
-          style={{ opacity: Math.max(0, 0.2 * (1 - heroScrollProgress)) }}
+        <Box
+          sx={{
+            position: 'absolute',
+            inset: 0,
+            opacity: isFiltering ? 0.04 : 0.14,
+            transition: 'opacity 240ms ease',
+            backgroundImage: 'radial-gradient(#fff 1px, transparent 1px)',
+            backgroundSize: '24px 24px',
+            maskImage: 'radial-gradient(ellipse 68% 72% at 50% 30%, #000 35%, transparent 100%)',
+          }}
         />
+      </Box>
 
-        {/* Resplandor radial suave enológico centrado detrás del título */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden"
-          style={{ opacity: Math.max(0, 1 - heroScrollProgress) }}
-        >
-          <div className="h-[520px] w-[850px] rounded-full bg-gradient-to-b from-rose-950/25 via-rose-900/10 to-transparent blur-[130px] -translate-y-8" />
-          <div className="absolute h-[320px] w-[500px] rounded-full bg-amber-900/10 blur-[100px] translate-y-12" />
-        </div>
-
-        {/* Contenedor reactivo con difuminado (fade & blur) del Hero al scrollear */}
-        <div
-          className="relative z-30 flex flex-col justify-between flex-1 w-full h-full transition-transform duration-75"
-          style={{
-            opacity: Math.max(0, 1 - heroScrollProgress * 1.3),
-            filter: `blur(${heroScrollProgress * 8}px)`,
-            transform: `translateY(-${heroScrollProgress * 28}px)`,
-            pointerEvents: heroScrollProgress > 0.6 ? 'none' : 'auto',
+      {/* Toast de Notificación Flotante */}
+      {notification && (
+        <Box
+          component="aside"
+          role="status"
+          aria-live="polite"
+          sx={{
+            position: 'fixed',
+            bottom: 24,
+            right: 24,
+            zIndex: 1300,
+            maxWidth: 420,
           }}
         >
-          {/* Contenido Central: Saludo, Titular, Subtítulo, Buscador y Filtros */}
-          <div className="my-auto w-full py-1 sm:py-2 px-4 sm:px-6 lg:px-8">
-            <QuickActions
-              onSearch={(query) => {
-                setSearchQuery(query);
-                setWineryPage(1);
-              }}
-              onFilterChange={(filters) => {
-                setHeroFilters(filters);
-                setSearchQuery(filters.query);
-                setWineryPage(1);
-              }}
-              onCreateWine={handleCreateWine}
-              onRegisterBottle={() =>
-                showNotification('Función de registro rápido abierta. Seleccioná una etiqueta del catálogo.')
-              }
-              onSelectSpotlightWine={(wineName) => {
-                setSearchQuery(wineName);
-                setWineryPage(1);
-                showNotification(`Filtrando catálogo por "${wineName}".`);
-                const catalogEl = document.getElementById('catalogo');
-                catalogEl?.scrollIntoView({ behavior: 'smooth' });
-              }}
-              onUncorkSpotlight={(wine) => setUncorkingWine(wine)}
-            />
-          </div>
+          <Alert
+            icon={<CheckCircleOutlineRoundedIcon sx={{ color: '#fbbf24' }} />}
+            severity="info"
+            sx={{
+              bgcolor: '#1c1c22',
+              color: '#f5f5f4',
+              border: '1px solid rgba(255, 255, 255, 0.12)',
+              borderRadius: 3,
+              boxShadow: '0 20px 40px -12px rgba(0, 0, 0, 0.75)',
+              '& .MuiAlert-message': { fontSize: '0.78rem', fontWeight: 500 },
+            }}
+          >
+            {notification}
+          </Alert>
+        </Box>
+      )}
 
-          {/* Barra de Métricas "Cava Strip" Horizontal: Al pie del Hero cerrando la pantalla */}
-          <div className="w-full mt-auto px-4 sm:px-6 lg:px-8 pb-1 sm:pb-2">
-            <Metrics
-              customStats={{
-                bottles: stockCount,
-                readyToDrink: metricsStats.readyToDrink,
-                dominantVarietal: metricsStats.dominantVarietal,
-                dominantVarietalSubtitle: metricsStats.dominantVarietalSubtitle,
-                topRated: metricsStats.avgRating ? `${metricsStats.avgRating} ★` : null,
-                topRatedSubtitle: metricsStats.ratingSubtitle,
+      {/* 1. Hero equilibrado con <Collapse in={!isFiltering}> sobre saludo, titular y subtítulo */}
+      <Box
+        component="section"
+        id="hero-section"
+        aria-labelledby="welcome-title"
+        sx={{
+          position: 'relative',
+          zIndex: 10,
+          pt: '72px',
+        }}
+      >
+        <Collapse
+          in={!isFiltering}
+          timeout={260}
+          data-testid="hero-intro-collapse"
+          data-collapsed={isFiltering ? 'true' : 'false'}
+        >
+          <Container
+            maxWidth="md"
+            sx={{
+              textAlign: 'center',
+              pt: { xs: 3, sm: 4.5, md: '5.5vh' },
+              pb: { xs: 2, sm: 2.5 },
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+            }}
+          >
+            <Typography
+              variant="overline"
+              sx={{
+                color: '#a8a29e',
+                fontSize: { xs: '0.68rem', sm: '0.74rem' },
+                letterSpacing: '0.22em',
+                mb: 0.75,
               }}
-            />
-          </div>
-        </div>
-      </section>
+            >
+              {getGreeting().toUpperCase()}, {displayName.toUpperCase()}
+            </Typography>
 
-      {/* Contenido Principal: Catálogo Unificado */}
-      <div className="relative z-10 w-full">
-        <main className="relative z-20 mx-auto flex w-full max-w-7xl flex-col gap-12 sm:gap-16 px-4 sm:px-6 lg:px-8 pb-24 pt-24 sm:pt-32">
-          {/* Sección de Catálogo Oficial por Bodegas */}
-          <section id="catalogo" aria-labelledby="catalog-title" className="scroll-mt-28 flex flex-col gap-12 sm:gap-16">
-            {/* Contenedor superior de encabezado de catálogo */}
-            <div className="relative flex flex-col items-center gap-6 text-center py-8 sm:py-12 px-4 rounded-3xl overflow-hidden">
-              <SectionHeading
-                id="catalog-title"
-                align="center"
-                eyebrow="CATÁLOGO EXCLUSIVO & TERROIR"
-                title="Explorá por Bodegas"
-                description="Etiquetas oficiales y colecciones organizadas por productor y región vitivinícola."
-              />
-
-              {/* Chips de Filtros Rápidos */}
-              <FilterChips
-                activeChip={activeFilter}
-                onSelectChip={(chip) => {
-                  setActiveFilter(chip);
-                  setWineryPage(1);
+            <Typography
+              id="welcome-title"
+              variant="h1"
+              sx={{
+                fontSize: { xs: '2rem', sm: '2.7rem', lg: '3.1rem' },
+                lineHeight: 1.12,
+                color: '#f5f5f4',
+                mb: 1,
+              }}
+            >
+              ¿Qué vamos a{' '}
+              <Box
+                component="span"
+                sx={{
+                  backgroundImage: 'linear-gradient(90deg, #f5f5f4 0%, #fecdd3 52%, #fde68a 100%)',
+                  backgroundClip: 'text',
+                  WebkitBackgroundClip: 'text',
+                  color: 'transparent',
                 }}
-              />
-            </div>
+              >
+                descorchar
+              </Box>{' '}
+              hoy?
+            </Typography>
+
+            <Divider
+              aria-hidden="true"
+              sx={{ width: 52, borderColor: 'rgba(163, 163, 163, 0.3)', my: 0.75 }}
+            />
+
+            <Typography
+              variant="body2"
+              sx={{
+                color: '#a8a29e',
+                maxWidth: 520,
+                fontSize: { xs: '0.84rem', sm: '0.92rem' },
+                lineHeight: 1.55,
+              }}
+            >
+              Tu cava, tu historial de cata y las mejores bodegas argentinas, reunidas en un solo lugar.
+            </Typography>
+          </Container>
+        </Collapse>
+      </Box>
+
+      {/* 2. Bloque Unificado STICKY: TextField de búsqueda + FilterChips (coordinado con DashboardNavbar de 72px) */}
+      <Box
+        component="section"
+        aria-label="Buscador y filtros del catálogo"
+        data-testid="sticky-search-bar"
+        sx={{
+          position: 'sticky',
+          top: '72px',
+          zIndex: 35,
+          width: '100%',
+          py: { xs: 1.5, sm: 2 },
+          px: { xs: 2, sm: 3 },
+          bgcolor:
+            isStickyElevated || isFiltering
+              ? 'rgba(13, 13, 15, 0.92)'
+              : 'transparent',
+          backdropFilter: isStickyElevated || isFiltering ? 'blur(16px)' : 'none',
+          borderBottom: '1px solid',
+          borderColor:
+            isStickyElevated || isFiltering
+              ? 'rgba(255, 255, 255, 0.08)'
+              : 'transparent',
+          boxShadow:
+            isStickyElevated || isFiltering
+              ? '0 14px 32px -18px rgba(0, 0, 0, 0.85)'
+              : 'none',
+          transition:
+            'background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease',
+        }}
+      >
+        <Box sx={{ maxWidth: 1280, mx: 'auto' }}>
+          <QuickActions value={searchQuery} onSearch={handleSearchChange} />
+          <Box sx={{ mt: 2 }}>
+            <FilterChips activeChip={activeChip} onSelectChip={handleChipSelect} />
+          </Box>
+        </Box>
+      </Box>
+
+      {/* Aire sutil inferior del Hero en reposo (colapsa suavemente al buscar o filtrar) */}
+      <Collapse in={!isFiltering} timeout={260}>
+        <Box aria-hidden="true" sx={{ height: { xs: 8, sm: 16, md: '2.5vh' } }} />
+      </Collapse>
+
+      {/* 3. Contenido Principal: Catálogo alineado al ancho del Navbar (1280px) */}
+      <Box sx={{ position: 'relative', zIndex: 10, width: '100%', flex: 1 }}>
+        <Box
+          component="main"
+          sx={{
+            position: 'relative',
+            zIndex: 20,
+            width: '100%',
+            maxWidth: 1280,
+            mx: 'auto',
+            px: { xs: 2, sm: 3 },
+            pt: isFiltering ? { xs: 2, sm: 2.5 } : { xs: 1.5, sm: 2 },
+            pb: { xs: 10, sm: 14 },
+          }}
+        >
+          <Box
+            component="section"
+            id="catalogo"
+            aria-label={isFiltering ? 'Resultados de búsqueda' : 'Catálogo por bodegas'}
+            sx={{
+              scrollMarginTop: '180px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: { xs: 3, sm: 4 },
+            }}
+          >
 
             {/* Error State con botón de reintentar */}
             {fetchError && !isLoading && (
-              <div className="rounded-2xl border border-rose-500/20 bg-[#141417]/80 backdrop-blur-md p-10 text-center flex flex-col items-center justify-center gap-3 shadow-xl shadow-black/40">
-                <AlertCircle className="h-8 w-8 text-rose-400" />
-                <h4 className="font-serif text-lg font-semibold text-neutral-100">
-                  Ocurrió un error al cargar las etiquetas
-                </h4>
-                <p className="text-xs text-neutral-400 max-w-sm font-sans">{fetchError}</p>
-                <button
-                  type="button"
-                  onClick={handleRetry}
-                  className="mt-2 inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-[#1c1c22] hover:bg-white/[0.08] px-5 py-2 text-xs font-semibold uppercase tracking-wider text-neutral-300 hover:text-white cursor-pointer transition-all"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  <span>Reintentar</span>
-                </button>
-              </div>
+              <Paper
+                elevation={0}
+                sx={{
+                  borderRadius: 4,
+                  border: '1px solid rgba(244, 63, 94, 0.22)',
+                  bgcolor: 'rgba(20, 20, 23, 0.85)',
+                  backdropFilter: 'blur(12px)',
+                  p: { xs: 4, sm: 5 },
+                  textAlign: 'center',
+                }}
+              >
+                <Stack spacing={1.5} sx={{ alignItems: 'center' }}>
+                  <ErrorOutlineRoundedIcon sx={{ fontSize: 34, color: '#fb7185' }} />
+                  <Typography variant="h4" sx={{ fontSize: '1.15rem', color: '#f5f5f4' }}>
+                    Ocurrió un error al cargar las etiquetas
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: '#a3a3a3', maxWidth: 380 }}>
+                    {fetchError}
+                  </Typography>
+                  <Button
+                    type="button"
+                    variant="outlined"
+                    startIcon={<RefreshRoundedIcon sx={{ fontSize: 16 }} />}
+                    onClick={handleRetry}
+                    sx={{
+                      mt: 1,
+                      borderRadius: 2.5,
+                      borderColor: 'rgba(255, 255, 255, 0.12)',
+                      bgcolor: '#1c1c22',
+                      color: '#e5e5e5',
+                      fontSize: '0.75rem',
+                      letterSpacing: '0.06em',
+                      textTransform: 'uppercase',
+                      '&:hover': {
+                        bgcolor: 'rgba(255, 255, 255, 0.08)',
+                        borderColor: 'rgba(255, 255, 255, 0.22)',
+                      },
+                    }}
+                  >
+                    Reintentar
+                  </Button>
+                </Stack>
+              </Paper>
             )}
 
-            {/* Loading State: Grillas por Bodega con Skeletons */}
+            {/* Loading State */}
             {isLoading && (
-              <div className="flex flex-col gap-14" aria-label="Cargando catálogo por bodegas...">
-                {[1, 2].map((idx) => (
-                  <div key={`skeleton-group-${idx}`} className="flex flex-col gap-6">
-                    <div className="flex items-center gap-4 border-b border-white/[0.08] pb-5">
-                      <div className="h-12 w-12 rounded-xl bg-white/[0.05] animate-pulse" />
-                      <div className="space-y-2">
-                        <div className="h-3 w-28 bg-white/[0.05] rounded animate-pulse" />
-                        <div className="h-6 w-48 bg-white/[0.08] rounded animate-pulse" />
-                      </div>
-                    </div>
-                    <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                      {Array.from({ length: 4 }, (_, i) => (
-                        <WineCardSkeleton key={i} />
-                      ))}
-                    </ul>
-                  </div>
+              <Box
+                component="ul"
+                aria-label="Cargando catálogo de vinos..."
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: {
+                    xs: '1fr',
+                    sm: 'repeat(2, 1fr)',
+                    lg: 'repeat(4, 1fr)',
+                  },
+                  gap: 2.5,
+                  m: 0,
+                  p: 0,
+                  listStyle: 'none',
+                }}
+              >
+                {['sk-1', 'sk-2', 'sk-3', 'sk-4', 'sk-5', 'sk-6', 'sk-7', 'sk-8'].map((slotKey) => (
+                  <WineCardSkeleton key={slotKey} />
                 ))}
-              </div>
+              </Box>
             )}
 
             {/* Empty State: Búsqueda sin resultados */}
-            {!isLoading && !fetchError && wineryGroups.length === 0 && (
-              <div className="rounded-2xl border border-white/[0.08] bg-[#141417]/80 backdrop-blur-md p-12 text-center flex flex-col items-center justify-center gap-3 shadow-xl shadow-black/40">
-                <Wine className="h-8 w-8 text-neutral-400" />
-                <h4 className="font-serif text-xl font-semibold text-neutral-100">
-                  No se encontraron etiquetas
-                </h4>
-                <p className="text-xs sm:text-sm text-neutral-400 max-w-sm">
-                  Probá ajustando los filtros o el término de búsqueda para ver más bodegas.
-                </p>
-                <button
-                  type="button"
-                  onClick={handleResetFilters}
-                  className="mt-2 rounded-xl border border-white/[0.08] bg-[#1c1c22] hover:bg-white/[0.08] hover:border-white/20 px-5 py-2 text-xs font-semibold uppercase tracking-wider text-neutral-300 hover:text-white cursor-pointer transition-all"
-                >
-                  Restablecer filtros
-                </button>
-              </div>
+            {!isLoading && !fetchError && filteredWines.length === 0 && (
+              <Paper
+                elevation={0}
+                sx={{
+                  borderRadius: 4,
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  bgcolor: 'rgba(20, 20, 23, 0.85)',
+                  backdropFilter: 'blur(12px)',
+                  p: { xs: 4, sm: 6 },
+                  textAlign: 'center',
+                }}
+              >
+                <Stack spacing={1.5} sx={{ alignItems: 'center' }}>
+                  <WineBarOutlinedIcon sx={{ fontSize: 34, color: '#a3a3a3' }} />
+                  <Typography variant="h4" sx={{ fontSize: '1.25rem', color: '#f5f5f4' }}>
+                    No se encontraron etiquetas
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: '#a3a3a3', maxWidth: 380 }}>
+                    Probá ajustando el filtro o el término de búsqueda para ver más resultados.
+                  </Typography>
+                  <Button
+                    type="button"
+                    variant="outlined"
+                    onClick={handleResetFilters}
+                    sx={{
+                      mt: 1,
+                      borderRadius: 2.5,
+                      borderColor: 'rgba(255, 255, 255, 0.12)',
+                      bgcolor: '#1c1c22',
+                      color: '#e5e5e5',
+                      fontSize: '0.75rem',
+                      letterSpacing: '0.06em',
+                      textTransform: 'uppercase',
+                      '&:hover': {
+                        bgcolor: 'rgba(255, 255, 255, 0.08)',
+                        borderColor: 'rgba(255, 255, 255, 0.22)',
+                      },
+                    }}
+                  >
+                    Restablecer filtros
+                  </Button>
+                </Stack>
+              </Paper>
             )}
 
-            {/* Grillas Dinámicas por Bodega (Máximo 4 por vista) con Datos Reales de la BD */}
-            {!isLoading && !fetchError && paginatedWineryGroups.length > 0 && (
-              <div className="flex flex-col gap-14">
+            {/* MODO BÚSQUEDA / FILTRO ACTIVO: Grilla directa de vinos sueltos (+ acceso rápido a bodega coincidente) */}
+            {!isLoading && !fetchError && isFiltering && filteredWines.length > 0 && (
+              <Stack spacing={3}>
+                <Stack
+                  direction="row"
+                  sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}
+                >
+                  <Typography
+                    variant="caption"
+                    aria-live="polite"
+                    sx={{
+                      fontFamily: 'monospace',
+                      color: '#a8a29e',
+                      letterSpacing: '0.06em',
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {filteredWines.length}{' '}
+                    {filteredWines.length === 1 ? 'vino encontrado' : 'vinos encontrados'}
+                    {effectiveQuery ? ` para «${effectiveQuery}»` : ''}
+                    {activeChip !== 'Todos' ? ` · ${activeChip}` : ''}
+                  </Typography>
+                </Stack>
+
+                {/* Coincidencia directa de bodega al buscar por nombre */}
+                {matchedWineries.length > 0 && (
+                  <Stack
+                    direction="row"
+                    useFlexGap
+                    spacing={1.5}
+                    data-testid="matched-wineries-strip"
+                    sx={{ flexWrap: 'wrap' }}
+                  >
+                    {matchedWineries.map((winery) => {
+                      const logoSrc = winery.logoImageId ? imageUrl(winery.logoImageId, 'logo') : null;
+                      return (
+                        <Paper
+                          key={`matched-${winery.key}`}
+                          elevation={0}
+                          sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 1.5,
+                            px: 2,
+                            py: 1.25,
+                            borderRadius: 3,
+                            bgcolor: 'rgba(20, 20, 24, 0.9)',
+                            border: '1px solid rgba(255, 255, 255, 0.09)',
+                          }}
+                        >
+                          <Avatar
+                            src={logoSrc || undefined}
+                            alt={winery.name}
+                            variant="rounded"
+                            sx={{
+                              width: 36,
+                              height: 36,
+                              bgcolor: '#292524',
+                              color: '#f5f5f4',
+                              fontSize: '0.8rem',
+                              fontWeight: 600,
+                              border: '1px solid rgba(255,255,255,0.1)',
+                            }}
+                          >
+                            {winery.initials}
+                          </Avatar>
+
+                          <Box sx={{ minWidth: 0 }}>
+                            <Typography variant="subtitle2" noWrap sx={{ color: '#f5f5f4', fontWeight: 600 }}>
+                              {winery.name}
+                            </Typography>
+                            <Typography variant="caption" noWrap sx={{ color: '#a8a29e', display: 'block' }}>
+                              {winery.region} · {winery.wines.length}{' '}
+                              {winery.wines.length === 1 ? 'etiqueta' : 'etiquetas'}
+                            </Typography>
+                          </Box>
+
+                          {winery.wineryId !== undefined && (
+                            <Button
+                              component={Link}
+                              to={`/bodegas/${winery.wineryId}`}
+                              size="small"
+                              endIcon={<ArrowForwardRoundedIcon sx={{ fontSize: 14 }} />}
+                              sx={{
+                                ml: 1,
+                                borderRadius: 2,
+                                fontSize: '0.72rem',
+                                color: '#fecdd3',
+                                bgcolor: 'rgba(114, 47, 55, 0.28)',
+                                border: '1px solid rgba(190, 18, 60, 0.35)',
+                                '&:hover': {
+                                  bgcolor: 'rgba(114, 47, 55, 0.45)',
+                                  color: '#fff',
+                                },
+                              }}
+                            >
+                              Ver bodega
+                            </Button>
+                          )}
+                        </Paper>
+                      );
+                    })}
+                  </Stack>
+                )}
+
+                {/* Grilla directa de vinos sueltos (cards sin modificar) */}
+                <Box
+                  component="ul"
+                  data-testid="search-results-grid"
+                  sx={{
+                    display: 'grid',
+                    gridTemplateColumns: {
+                      xs: '1fr',
+                      sm: 'repeat(2, 1fr)',
+                      lg: 'repeat(4, 1fr)',
+                    },
+                    gap: 2.5,
+                    m: 0,
+                    p: 0,
+                    listStyle: 'none',
+                  }}
+                >
+                  {paginatedSearchWines.map((wine) => (
+                    <DashboardWineCard
+                      key={`search-wine-${wine.id}`}
+                      wine={wine}
+                      onAddToCellar={handleAddToCellar}
+                      onToggleFavorite={handleToggleFavorite}
+                    />
+                  ))}
+                </Box>
+
+                {totalPages > 1 && (
+                  <Stack
+                    component="nav"
+                    aria-label="Paginación de resultados"
+                    direction={{ xs: 'column', sm: 'row' }}
+                    spacing={2}
+                    sx={{
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      pt: 3,
+                      borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                    }}
+                  >
+                    <Typography variant="caption" sx={{ color: '#a3a3a3' }}>
+                      Mostrando{' '}
+                      <Box component="span" sx={{ fontFamily: 'monospace', color: '#e5e5e5' }}>
+                        {(safePage - 1) * WINES_PER_SEARCH_PAGE + 1}
+                      </Box>
+                      –
+                      <Box component="span" sx={{ fontFamily: 'monospace', color: '#e5e5e5' }}>
+                        {Math.min(safePage * WINES_PER_SEARCH_PAGE, filteredWines.length)}
+                      </Box>{' '}
+                      de{' '}
+                      <Box component="span" sx={{ fontFamily: 'monospace', color: '#e5e5e5' }}>
+                        {filteredWines.length}
+                      </Box>{' '}
+                      vinos
+                    </Typography>
+
+                    <Pagination
+                      count={totalPages}
+                      page={safePage}
+                      onChange={(_event, page) => handlePageChange(page)}
+                      shape="rounded"
+                      color="primary"
+                      sx={{
+                        '& .MuiPaginationItem-root': {
+                          color: '#a3a3a3',
+                          borderColor: 'rgba(255,255,255,0.08)',
+                        },
+                        '& .MuiPaginationItem-root.Mui-selected': {
+                          bgcolor: '#722f37',
+                          color: '#fff',
+                          '&:hover': { bgcolor: '#881337' },
+                        },
+                      }}
+                    />
+                  </Stack>
+                )}
+              </Stack>
+            )}
+
+            {/* MODO REPOSO: Exploración agrupada por Bodegas (cards sin modificar) */}
+            {!isLoading && !fetchError && !isFiltering && paginatedWineryGroups.length > 0 && (
+              <Stack spacing={7}>
                 {paginatedWineryGroups.map((group) => (
                   <WineryBlock
                     key={group.key}
@@ -721,72 +958,73 @@ export default function DashboardPage() {
                   />
                 ))}
 
-                {/* Controles de paginación para desplazar / mostrar otras 4 bodegas */}
-                {totalWineryPages > 1 && (
-                  <nav
+                {totalPages > 1 && (
+                  <Stack
+                    component="nav"
                     aria-label="Paginación de bodegas"
-                    className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-8 border-t border-white/[0.08]"
+                    direction={{ xs: 'column', sm: 'row' }}
+                    spacing={2}
+                    sx={{
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      pt: 4,
+                      borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                    }}
                   >
-                    <div className="text-xs text-neutral-400 font-sans">
+                    <Typography variant="caption" sx={{ color: '#a3a3a3' }}>
                       Mostrando bodegas{' '}
-                      <span className="font-mono text-neutral-200">
-                        {(safeWineryPage - 1) * WINERIES_PER_PAGE + 1}
-                      </span>
+                      <Box component="span" sx={{ fontFamily: 'monospace', color: '#e5e5e5' }}>
+                        {(safePage - 1) * WINERIES_PER_PAGE + 1}
+                      </Box>
                       –
-                      <span className="font-mono text-neutral-200">
-                        {Math.min(safeWineryPage * WINERIES_PER_PAGE, wineryGroups.length)}
-                      </span>{' '}
-                      de <span className="font-mono text-neutral-200">{wineryGroups.length}</span>
-                    </div>
+                      <Box component="span" sx={{ fontFamily: 'monospace', color: '#e5e5e5' }}>
+                        {Math.min(safePage * WINERIES_PER_PAGE, wineryGroups.length)}
+                      </Box>{' '}
+                      de{' '}
+                      <Box component="span" sx={{ fontFamily: 'monospace', color: '#e5e5e5' }}>
+                        {wineryGroups.length}
+                      </Box>
+                    </Typography>
 
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={safeWineryPage <= 1}
-                        onClick={() => handleWineryPageChange(safeWineryPage - 1)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-white/[0.08] bg-[#141417] hover:bg-white/[0.06] text-xs font-semibold uppercase tracking-wider text-neutral-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer shadow-sm"
-                      >
-                        <ChevronLeft className="h-4 w-4" />
-                        <span>Anteriores</span>
-                      </button>
-
-                      <div className="flex items-center gap-1 px-1">
-                        {Array.from({ length: totalWineryPages }, (_, i) => i + 1).map((pageNum) => (
-                          <button
-                            key={`winery-page-${pageNum}`}
-                            type="button"
-                            onClick={() => handleWineryPageChange(pageNum)}
-                            className={`h-8 min-w-[32px] px-2 rounded-lg text-xs font-mono font-medium transition-all cursor-pointer ${
-                              pageNum === safeWineryPage
-                                ? 'bg-[#722F37] text-white border border-rose-500/30 shadow-md'
-                                : 'text-neutral-400 hover:text-neutral-100 hover:bg-white/[0.05]'
-                            }`}
-                          >
-                            {pageNum}
-                          </button>
-                        ))}
-                      </div>
-
-                      <button
-                        type="button"
-                        disabled={safeWineryPage >= totalWineryPages}
-                        onClick={() => handleWineryPageChange(safeWineryPage + 1)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-white/[0.08] bg-[#141417] hover:bg-white/[0.06] text-xs font-semibold uppercase tracking-wider text-neutral-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer shadow-sm"
-                      >
-                        <span>Siguientes</span>
-                        <ChevronRight className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </nav>
+                    <Pagination
+                      count={totalPages}
+                      page={safePage}
+                      onChange={(_event, page) => handlePageChange(page)}
+                      shape="rounded"
+                      color="primary"
+                      sx={{
+                        '& .MuiPaginationItem-root': {
+                          color: '#a3a3a3',
+                          borderColor: 'rgba(255,255,255,0.08)',
+                        },
+                        '& .MuiPaginationItem-root.Mui-selected': {
+                          bgcolor: '#722f37',
+                          color: '#fff',
+                          '&:hover': { bgcolor: '#881337' },
+                        },
+                      }}
+                    />
+                  </Stack>
                 )}
-              </div>
+              </Stack>
             )}
-          </section>
-        </main>
+          </Box>
+        </Box>
 
         {/* Fundido suave de salida hacia el Footer */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#0d0d0f] via-[#0d0d0f]/80 to-transparent z-10" />
-      </div>
+        <Box
+          aria-hidden="true"
+          sx={{
+            pointerEvents: 'none',
+            position: 'absolute',
+            insetInline: 0,
+            bottom: 0,
+            height: 96,
+            background: 'linear-gradient(to top, #0d0d0f, rgba(13, 13, 15, 0.8), transparent)',
+            zIndex: 10,
+          }}
+        />
+      </Box>
 
       {/* Modal Profesional de Descorche y Ficha Técnica */}
       <UncorkDialog
@@ -811,6 +1049,6 @@ export default function DashboardPage() {
           setReloadKey((prev) => prev + 1);
         }}
       />
-    </div>
+    </Box>
   );
 }

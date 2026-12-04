@@ -2,6 +2,7 @@ using System.Collections;
 using System.Data;
 using System.Data.Common;
 using System.Diagnostics.CodeAnalysis;
+using AyVino.Api.Features.Wines.Enums;
 using AyVino.Api.Features.Wines.Repositories;
 using Dapper;
 
@@ -31,7 +32,7 @@ public class WineSearchParametersTests
         var recordedCommands = new List<RecordingDbCommand>();
         using var connection = new RecordingDbConnection(recordedCommands);
         const string sql = """
-            SELECT @SearchKey, @SearchKeyPrefix, @SearchKeyPattern, @Threshold,
+            SELECT @SearchKey, @SearchKeyPrefix, @SearchKeyPattern, @SearchYear, @SearchWineType, @Threshold,
                    @Name, @NamePattern, @Winery, @WineryPattern,
                    @WineType, @Year, @GrapeId, @StateId, @WineryId, @SourceType,
                    @CurrentUserId, @IsAdmin, @HasSearchTerm, @HasOtherSearchTerms
@@ -43,6 +44,8 @@ public class WineSearchParametersTests
         AssertParameterDbType(command, "SearchKey", DbType.String);
         AssertParameterDbType(command, "SearchKeyPrefix", DbType.String);
         AssertParameterDbType(command, "SearchKeyPattern", DbType.String);
+        AssertParameterDbType(command, "SearchYear", DbType.Int32);
+        AssertParameterDbType(command, "SearchWineType", DbType.Int32);
         AssertParameterDbType(command, "Threshold", DbType.Double);
         AssertParameterDbType(command, "Name", DbType.String);
         AssertParameterDbType(command, "NamePattern", DbType.String);
@@ -58,6 +61,69 @@ public class WineSearchParametersTests
         AssertParameterDbType(command, "IsAdmin", DbType.Boolean);
         AssertParameterDbType(command, "HasSearchTerm", DbType.Boolean);
         AssertParameterDbType(command, "HasOtherSearchTerms", DbType.Boolean);
+    }
+
+    [Fact]
+    public void ParseFreeTextSearch_WithYearOnly_ExtractsSearchYearWithoutSearchKey()
+    {
+        var (searchKey, searchYear, searchWineType, isTooShort) = WineRepository.ParseFreeTextSearch("2020");
+
+        Assert.False(isTooShort);
+        Assert.Null(searchKey);
+        Assert.Equal(2020, searchYear);
+        Assert.Null(searchWineType);
+    }
+
+    [Fact]
+    public void ParseFreeTextSearch_WithTextAndYear_ExtractsBothSearchKeyAndSearchYear()
+    {
+        var (searchKey, searchYear, searchWineType, isTooShort) = WineRepository.ParseFreeTextSearch("Malbec 2021");
+
+        Assert.False(isTooShort);
+        Assert.Equal("malbec", searchKey);
+        Assert.Equal(2021, searchYear);
+        Assert.Null(searchWineType);
+    }
+
+    [Theory]
+    [InlineData("Torrontés", "torrontes", null)]
+    [InlineData("Luján de Cuyo", "lujandecuyo", null)]
+    [InlineData("Espumante", "espumante", (int)WineType.Sparkling)]
+    [InlineData("Blanco", "blanco", (int)WineType.White)]
+    [InlineData("Rosado", "rosado", (int)WineType.Rose)]
+    [InlineData("Tinto", "tinto", (int)WineType.Red)]
+    [InlineData("Naranjo", "naranjo", (int)WineType.Orange)]
+    public void ParseFreeTextSearch_NormalizesAccentsAndDetectsWineTypes(
+        string input,
+        string expectedKey,
+        int? expectedWineType)
+    {
+        var (searchKey, searchYear, searchWineType, isTooShort) = WineRepository.ParseFreeTextSearch(input);
+
+        Assert.False(isTooShort);
+        Assert.Equal(expectedKey, searchKey);
+        Assert.Null(searchYear);
+        Assert.Equal(expectedWineType, searchWineType);
+    }
+
+    [Fact]
+    public void BuildCatalogSearchParameters_WithSingleCharacter_ReturnsNull()
+    {
+        var parameters = WineRepository.BuildCatalogSearchParameters(
+            search: "a",
+            name: null,
+            winery: null,
+            year: null,
+            wineType: null,
+            currentUserId: null,
+            isAdmin: false,
+            grapeId: null,
+            stateId: null,
+            wineryId: null,
+            origin: null,
+            out _);
+
+        Assert.Null(parameters);
     }
 
     private static void AssertParameterDbType(RecordingDbCommand command, string name, DbType expectedDbType)

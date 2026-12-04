@@ -285,10 +285,12 @@ Unifica las superficies, fondos y elevación visual en toda la aplicación, elim
 - **Nivel 2 (Modales, Selectores y Elementos Activos)**: `bg-[#1c1c22]` (`--color-surface-2`) con borde `border border-white/[0.12]` (o acento vino en selección).
 
 ### 10.2 Adaptación en Vistas Clave
-- **Catálogo / Dashboard (`DashboardPage.tsx`)**:
-  - Retiro definitivo de la imagen escenográfica de corchos fijos (`corchos-vinos.webp`).
-  - Fondo global `#0d0d0f` con el gradiente radial sutil en el hero de filtros.
-  - Tarjetas de botellas (`WineryBlock.tsx`) homologadas con Nivel 1 (`bg-[#141417]/80`, `border-white/[0.08]`) y hover a Nivel 2 (`hover:bg-[#1c1c22]`).
+- **Catálogo / Dashboard (`DashboardPage.tsx`, `QuickActions.tsx`, `FilterChips.tsx`, `DashboardNavbar.tsx`)**:
+  - Retiro definitivo de la imagen escenográfica de corchos fijos (`corchos-vinos.webp`), del `blur` en scroll, del auto-scroll forzado, de la tira `Metrics` y de los selectores/popovers redundantes del Hero.
+  - **Hero Equilibrado + `<Collapse>` de MUI**: Alineado al mismo ancho del Navbar (`1280px`) con fondo ambiental continuo. En estado reposo muestra saludo, *"¿Qué vamos a descorchar hoy?"*, subtítulo y el bloque unificado sticky (buscador + `FilterChips`), eliminando por completo el encabezado redundante *"Explorá por Bodegas"* para que la primera bodega (`WineryBlock`) y sus cards entren cómodas en el viewport inicial. Al escribir o activar un filtro rápido (`isFiltering`), `<Collapse in={!isFiltering}>` de `@mui/material` oculta suavemente el saludo y el titular sin ejecutar `scrollIntoView`.
+  - **Bloque Unificado Sticky (`QuickActions.tsx` + `FilterChips.tsx`)**: Anclado en `position: sticky; top: 72px` debajo de `DashboardNavbar` (fijo sin autohide en `/dashboard` con `h-[72px]`). Agrupa en una sola unidad el `TextField` minimalista de `@mui/material` (`InputAdornment` con `SearchIcon`, `IconButton` con `CloseIcon`, `autoComplete="off"`, sin selectores ni popover, conectado a la búsqueda multiparámetro por vino, bodega, cepa, región, tipo y año en `GET /api/wines/search?search=...`) y justo debajo (`mt: 2`) la fila única de `FilterChips` (`<Chip>` de `@mui/material`) para combinar búsqueda + filtro rápido en todo momento. En búsqueda o filtro activo los vinos coincidentes se muestran en grilla directa de 4 columnas (sumando acceso rápido a la bodega solo cuando el texto coincide con el nombre de una bodega); en reposo se conserva la exploración agrupada por bodega (`WineryBlock`).
+  - Fondo global `#0d0d0f` con el gradiente radial sutil en el hero.
+  - Tarjetas de botellas (`WineryBlock.tsx` y `DashboardWineCard.tsx`) intactas con Nivel 1 (`bg-[#141417]/80`, `border-white/[0.08]`) y hover a Nivel 2 (`hover:bg-[#1c1c22]`).
 - **Maridajes (`PairingPage.tsx` y `PairingInteractiveHub.tsx`)**:
   - Supresión del fondo SVG repetitivo a pantalla completa.
   - Eliminación de la `Navbar` y `footer` duplicados en `PairingPage`, delegando la persistencia a `AppLayout`.

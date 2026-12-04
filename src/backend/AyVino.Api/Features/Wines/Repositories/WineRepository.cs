@@ -646,6 +646,33 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
             OR w.winery_text_key LIKE @SearchKeyPattern
             OR similarity(w.name_key, @SearchKey) > @Threshold
             OR similarity(COALESCE(wy.name_key, w.winery_text_key, ''), @SearchKey) > @Threshold
+            OR EXISTS (
+                SELECT 1
+                FROM wine_vintages wv_sg
+                INNER JOIN wine_grapes wg_sg ON wg_sg.wine_vintage_id = wv_sg.id
+                INNER JOIN grapes g_sg ON g_sg.id = wg_sg.grape_id
+                WHERE wv_sg.wine_id = w.id
+                  AND (@IsAdmin = TRUE
+                       OR (@CurrentUserId IS NOT NULL AND (wy.user_id = @CurrentUserId OR wv_sg.uploaded_by_user_id = @CurrentUserId))
+                       OR wv_sg.approval_status != 3)
+                  AND replace(translate(lower(g_sg.name), 'áéíóúüñ', 'aeiouun'), ' ', '') LIKE @SearchKeyPattern
+            )
+            OR replace(translate(lower(COALESCE(c.name, '')), 'áéíóúüñ', 'aeiouun'), ' ', '') LIKE @SearchKeyPattern
+            OR replace(translate(lower(COALESCE(s.name, '')), 'áéíóúüñ', 'aeiouun'), ' ', '') LIKE @SearchKeyPattern
+            OR replace(translate(lower(COALESCE(wy_c.name, '')), 'áéíóúüñ', 'aeiouun'), ' ', '') LIKE @SearchKeyPattern
+            OR replace(translate(lower(COALESCE(wy_s.name, '')), 'áéíóúüñ', 'aeiouun'), ' ', '') LIKE @SearchKeyPattern
+            OR (@SearchKey = 'patagonia'
+                AND replace(translate(lower(COALESCE(s.name, wy_s.name, '')), 'áéíóúüñ', 'aeiouun'), ' ', '')
+                    IN ('rionegro', 'neuquen', 'chubut', 'lapampa', 'santacruz', 'tierradelfuego'))
+            OR (@SearchWineType IS NOT NULL AND w.wine_type = @SearchWineType)
+        ))
+        AND (@SearchYear IS NULL OR EXISTS (
+            SELECT 1 FROM wine_vintages wv_sy
+            WHERE wv_sy.wine_id = w.id
+              AND wv_sy.year = @SearchYear
+              AND (@IsAdmin = TRUE
+                   OR (@CurrentUserId IS NOT NULL AND (wy.user_id = @CurrentUserId OR wv_sy.uploaded_by_user_id = @CurrentUserId))
+                   OR wv_sy.approval_status != 3)
         ))
         AND (@Name IS NULL
             OR w.name ILIKE @NamePattern
@@ -677,6 +704,61 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
             ))
         """;
 
+    internal static (string? SearchKey, int? SearchYear, int? SearchWineType, bool IsTooShort) ParseFreeTextSearch(string? search)
+    {
+        if (string.IsNullOrWhiteSpace(search))
+        {
+            return (null, null, null, false);
+        }
+
+        var normalized = WineLabelNormalizer.Normalize(search);
+        if (string.IsNullOrEmpty(normalized))
+        {
+            return (null, null, null, true);
+        }
+
+        var tokens = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        int? searchYear = null;
+        var textTokens = new List<string>(tokens.Length);
+
+        foreach (var token in tokens)
+        {
+            if (searchYear is null
+                && token.Length == 4
+                && int.TryParse(token, out var parsedYear)
+                && parsedYear is >= 1900 and <= 2100)
+            {
+                searchYear = parsedYear;
+            }
+            else
+            {
+                textTokens.Add(token);
+            }
+        }
+
+        var remainingKey = textTokens.Count > 0 ? string.Concat(textTokens) : null;
+
+        if (searchYear is null && (remainingKey is null || remainingKey.Length < 2))
+        {
+            return (null, null, null, true);
+        }
+
+        var effectiveKey = remainingKey is not null && remainingKey.Length >= 2 ? remainingKey : null;
+        var searchWineType = ParseSearchWineType(effectiveKey);
+
+        return (effectiveKey, searchYear, searchWineType, false);
+    }
+
+    private static int? ParseSearchWineType(string? searchKey) => searchKey switch
+    {
+        "tinto" or "tintos" or "red" => (int)WineType.Red,
+        "blanco" or "blancos" or "white" => (int)WineType.White,
+        "rosado" or "rosados" or "rose" => (int)WineType.Rose,
+        "espumante" or "espumantes" or "espumoso" or "espumosos" or "sparkling" or "champagne" => (int)WineType.Sparkling,
+        "naranjo" or "naranjos" or "orange" => (int)WineType.Orange,
+        _ => null,
+    };
+
     internal static DynamicParameters? BuildCatalogSearchParameters(
         string? search,
         string? name,
@@ -691,26 +773,24 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         SourceType? origin,
         out bool hasOtherSearchTerms)
     {
-        string? searchKey = null;
-        if (!string.IsNullOrWhiteSpace(search))
+        var (searchKey, searchYear, searchWineType, isTooShort) = ParseFreeTextSearch(search);
+        if (isTooShort)
         {
-            searchKey = WineLabelNormalizer.ToSearchKey(search);
-            if (searchKey.Length < 2)
-            {
-                hasOtherSearchTerms = false;
-                return null;
-            }
+            hasOtherSearchTerms = false;
+            return null;
         }
 
         var cleanName = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
         var cleanWinery = string.IsNullOrWhiteSpace(winery) ? null : winery.Trim();
         hasOtherSearchTerms = cleanName is not null || cleanWinery is not null;
-        var hasSearchTerm = searchKey is not null || hasOtherSearchTerms;
+        var hasSearchTerm = searchKey is not null || searchYear.HasValue || hasOtherSearchTerms;
 
         var parameters = new DynamicParameters();
         parameters.Add("SearchKey", searchKey, DbType.String);
         parameters.Add("SearchKeyPrefix", searchKey is null ? null : $"{searchKey}%", DbType.String);
         parameters.Add("SearchKeyPattern", searchKey is null ? null : $"%{searchKey}%", DbType.String);
+        parameters.Add("SearchYear", searchYear, DbType.Int32);
+        parameters.Add("SearchWineType", searchWineType, DbType.Int32);
         parameters.Add("Threshold", SearchSimilarityThreshold, DbType.Double);
         parameters.Add("Name", cleanName, DbType.String);
         parameters.Add("NamePattern", cleanName is null ? null : $"%{cleanName}%", DbType.String);

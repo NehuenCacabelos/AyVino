@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, Outlet } from 'react-router-dom';
 import DashboardPage from '@/pages/DashboardPage';
 import Metrics from '@/features/dashboard/components/Metrics';
@@ -111,23 +111,9 @@ describe('Bloque U13E - Dashboard Calificación Real y Descorche Unificado', () 
     });
   });
 
-  describe('E.2 DashboardPage integración de Calificación desde /users/me', () => {
-    it('consume el averageRating del backend (/users/me) y lo refleja en la barra de métricas', async () => {
-      mockClient.get.mockImplementation((url: string) => {
-        if (url === '/users/me') {
-          return Promise.resolve({
-            data: {
-              id: 10,
-              username: 'Mariano',
-              averageRating: 4.3,
-            },
-          });
-        }
-        if (url === '/cellars/me') {
-          return Promise.resolve({ data: [] });
-        }
-        return Promise.resolve({ data: [] });
-      });
+  describe('E.2 DashboardPage sin tira de Metrics en el Hero', () => {
+    it('renderiza el Dashboard limpio con buscador MUI y sin la tira de Metrics', async () => {
+      mockClient.get.mockResolvedValue({ data: [] });
 
       render(
         <MemoryRouter>
@@ -137,46 +123,8 @@ describe('Bloque U13E - Dashboard Calificación Real y Descorche Unificado', () 
         </MemoryRouter>
       );
 
-      await waitFor(() => {
-        expect(mockClient.get).toHaveBeenCalledWith('/users/me');
-      });
-
-      expect(await screen.findByText('Calificación')).toBeInTheDocument();
-      expect(screen.getByText('4,3 ★')).toBeInTheDocument();
-      expect(screen.getByText('Promedio de tus catas')).toBeInTheDocument();
-    });
-
-    it('muestra "—" en Calificación si el usuario nuevo no tiene promedio en el backend', async () => {
-      mockClient.get.mockImplementation((url: string) => {
-        if (url === '/users/me') {
-          return Promise.resolve({
-            data: {
-              id: 10,
-              username: 'Mariano',
-              averageRating: null,
-            },
-          });
-        }
-        if (url === '/cellars/me') {
-          return Promise.resolve({ data: [] });
-        }
-        return Promise.resolve({ data: [] });
-      });
-
-      render(
-        <MemoryRouter>
-          <AppOutletHarness>
-            <DashboardPage />
-          </AppOutletHarness>
-        </MemoryRouter>
-      );
-
-      await waitFor(() => {
-        expect(mockClient.get).toHaveBeenCalledWith('/users/me');
-      });
-
-      expect(await screen.findByText('Calificación')).toBeInTheDocument();
-      expect(screen.getByText('Sin calificaciones aún')).toBeInTheDocument();
+      expect(await screen.findByPlaceholderText('Buscar por vino, bodega, cepa, región o año...')).toBeInTheDocument();
+      expect(screen.queryByText('Total en Cava')).not.toBeInTheDocument();
     });
   });
 

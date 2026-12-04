@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   Wine,
   Menu,
@@ -35,6 +35,8 @@ export default function DashboardNavbar({
 }: DashboardNavbarProps) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const isDashboardRoute = location.pathname === '/dashboard';
 
   const [isVisible, setIsVisible] = useState(true);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -46,9 +48,8 @@ export default function DashboardNavbar({
   const profileRef = useRef<HTMLDivElement>(null);
 
   // Detección optimizada de dirección de scroll:
-  // - En el Hero permanece visible.
-  // - Solo desaparece al scrollear hacia abajo una vez finalizado el Hero.
-  // - Reaparece inmediatamente al scrollear hacia arriba.
+  // - En /dashboard permanece fijo (sin autohide) para convivir limpiamente con la barra sticky de búsqueda.
+  // - En el resto de vistas, permanece visible en el Hero, se oculta al bajar y reaparece al subir.
   useEffect(() => {
     let ticking = false;
 
@@ -66,11 +67,11 @@ export default function DashboardNavbar({
           // Al estar arriba de todo (scrollY <= 20px) es completamente transparente
           setIsScrolled(currentScrollY > 20);
 
-          // Dentro del Hero siempre se mantiene visible
-          if (currentScrollY <= heroThreshold) {
+          // En /dashboard el navbar queda siempre fijo para evitar saltos verticales con el buscador sticky
+          if (isDashboardRoute || currentScrollY <= heroThreshold) {
             setIsVisible(true);
           } else {
-            // Fuera del Hero: ocultar al bajar, mostrar al subir
+            // Fuera del Hero en otras rutas: ocultar al bajar, mostrar al subir
             if (delta > 8) {
               setIsVisible(false);
               setProfileOpen(false);
@@ -94,7 +95,7 @@ export default function DashboardNavbar({
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('resize', handleScroll);
     };
-  }, []);
+  }, [isDashboardRoute]);
 
   // Cerrar desplegable al hacer clic fuera o presionar Escape
   useEffect(() => {
@@ -146,7 +147,7 @@ export default function DashboardNavbar({
             : 'bg-transparent border-b border-transparent shadow-none'
         )}
       >
-        <div className="h-18 max-w-7xl mx-auto px-6 flex items-center justify-between">
+        <div className="h-[72px] max-w-7xl mx-auto px-6 flex items-center justify-between">
           {/* Columna 1 (Logo): branding oficial AyVino. idéntico al Landing */}
           <div className="flex items-center shrink-0">
             <Link
