@@ -12,8 +12,10 @@ import Pagination from '@mui/material/Pagination';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
 import CheckCircleOutlineRoundedIcon from '@mui/icons-material/CheckCircleOutlineRounded';
+import CircularProgress from '@mui/material/CircularProgress';
 import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
 import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
 import WineBarOutlinedIcon from '@mui/icons-material/WineBarOutlined';
@@ -27,7 +29,11 @@ import {
   useQuickAddToCellar,
   useFavorites,
 } from '../features/dashboard';
-import { searchCatalogWines } from '../features/dashboard/api/catalogApi';
+import {
+  getCatalogFeed,
+  searchCatalogWines,
+  type CatalogFeedBlockDto,
+} from '../features/dashboard/api/catalogApi';
 import {
   isPatagoniaRegion,
   normalizeFilterLabel,
@@ -45,6 +51,10 @@ import { apiClient } from '../services/apiClient';
 import { formatRating, normalizeRating } from '../lib/formatRating';
 import { imageUrl } from '../lib/image';
 
+function generateFeedSeed(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 interface WineryGroup {
   key: string;
   wineryId?: number;
@@ -52,6 +62,8 @@ interface WineryGroup {
   name: string;
   region: string;
   initials: string;
+  isCommunity?: boolean;
+  totalWines?: number;
   wines: DashboardWine[];
 }
 
@@ -85,6 +97,12 @@ export default function DashboardPage() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [activeChip, setActiveChip] = useState('Todos');
+  const [minRating, setMinRating] = useState<number | null>(null);
+  const [feedSeed] = useState<string>(() => generateFeedSeed());
+  const [feedPage, setFeedPage] = useState(1);
+  const [feedBlocks, setFeedBlocks] = useState<CatalogFeedBlockDto[]>([]);
+  const [feedHasMore, setFeedHasMore] = useState(false);
+  const [isFeedLoadingMore, setIsFeedLoadingMore] = useState(false);
   const [catalogWines, setCatalogWines] = useState<DashboardWine[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -108,6 +126,7 @@ export default function DashboardPage() {
     activeWine: activeCellarWine,
     initialName: createInitialName,
     openQuickAdd: handleAddToCellar,
+    openQuickAddNew: handleCreateWine,
     closeQuickAdd: handleCloseQuickAdd,
   } = useQuickAddToCellar();
 
@@ -123,17 +142,78 @@ export default function DashboardPage() {
   const effectiveQuery = searchQuery.trim();
   const debouncedQuery = useDebounce(effectiveQuery, 350);
   const isSearching = effectiveQuery.length > 0;
-  const isFiltering = isSearching || activeChip !== 'Todos';
+  const isFiltering = isSearching || activeChip !== 'Todos' || minRating !== null;
   const displayName = user?.username ? user.username.split(' ')[0] : 'Nehuen';
 
   const [reloadKey, setReloadKey] = useState(0);
 
-  // Carga reactiva de catálogo conectada al backend con cancelación de solicitudes obsoletas
+  // Carga progresiva del feed en reposo (bodegas aleatorias por seed + Comunidad fija en página 1)
   useEffect(() => {
+    if (isFiltering) return;
+
     let isMounted = true;
     const controller = new AbortController();
 
-    async function loadCatalog() {
+    if (feedPage === 1) {
+      setIsLoading(true);
+    } else {
+      setIsFeedLoadingMore(true);
+    }
+
+    async function loadFeed() {
+      try {
+        const feed = await getCatalogFeed(
+          {
+            seed: feedSeed,
+            pageNumber: feedPage,
+            pageSize: 4,
+            winesPerBlock: 12,
+          },
+          controller.signal,
+        );
+
+        if (isMounted) {
+          setFeedBlocks((prev) => {
+            if (feedPage === 1) return feed.blocks;
+            const existingKeys = new Set(prev.map((b) => b.key));
+            const next = feed.blocks.filter((b) => !existingKeys.has(b.key));
+            return [...prev, ...next];
+          });
+          setFeedHasMore(feed.hasMore);
+          setIsLoading(false);
+          setIsFeedLoadingMore(false);
+          setFetchError(null);
+        }
+      } catch (err: unknown) {
+        if (axios.isCancel(err) || (err instanceof DOMException && err.name === 'AbortError')) {
+          return;
+        }
+        console.error('Error al cargar feed de bodegas:', err);
+        if (isMounted) {
+          setFetchError('No se pudieron cargar las etiquetas del catálogo. Intentá nuevamente.');
+          setIsLoading(false);
+          setIsFeedLoadingMore(false);
+        }
+      }
+    }
+
+    void loadFeed();
+
+    return () => {
+      isMounted = false;
+      controller.abort();
+    };
+  }, [isFiltering, feedSeed, feedPage, reloadKey]);
+
+  // Carga reactiva de búsqueda / filtros conectados al backend
+  useEffect(() => {
+    if (!isFiltering) return;
+
+    let isMounted = true;
+    const controller = new AbortController();
+    setIsLoading(true);
+
+    async function loadFilteredCatalog() {
       try {
         const wineTypeParam =
           activeChip === 'Blancos'
@@ -146,6 +226,7 @@ export default function DashboardPage() {
           {
             search: debouncedQuery || undefined,
             wineType: wineTypeParam,
+            minRating: minRating ?? undefined,
             pageSize: 48,
           },
           controller.signal,
@@ -169,17 +250,20 @@ export default function DashboardPage() {
       }
     }
 
-    void loadCatalog();
+    void loadFilteredCatalog();
 
     return () => {
       isMounted = false;
       controller.abort();
     };
-  }, [debouncedQuery, activeChip, reloadKey]);
+  }, [isFiltering, debouncedQuery, activeChip, minRating, reloadKey]);
 
   const handleRetry = () => {
     setIsLoading(true);
     setFetchError(null);
+    if (!isFiltering) {
+      setFeedPage(1);
+    }
     setReloadKey((prev) => prev + 1);
   };
 
@@ -266,10 +350,14 @@ export default function DashboardPage() {
     }
   };
 
-  // Filtrado reactivo derivado por chips rápidos combinable con búsqueda de texto
+  // Filtrado reactivo derivado por chips rápidos + puntaje combinable con búsqueda de texto
   const filteredWines = useMemo(() => {
     return catalogWines
       .filter((wine) => {
+        if (minRating !== null && wine.rating < minRating) {
+          return false;
+        }
+
         if (activeChip === 'Todos') return true;
 
         const varietalNorm = normalizeFilterLabel(wine.varietal);
@@ -313,9 +401,27 @@ export default function DashboardPage() {
         ...wine,
         isFavorite: favoriteWineIds.has(Number(wine.id)),
       }));
-  }, [catalogWines, activeChip, favoriteWineIds]);
+  }, [catalogWines, activeChip, minRating, favoriteWineIds]);
 
-  // Agrupamiento inmutable por bodega (para estado normal y detección de coincidencias de bodega)
+  // Bloques del feed en reposo derivados desde getCatalogFeed con estado de favoritos
+  const feedWineryGroups = useMemo<WineryGroup[]>(() => {
+    return feedBlocks.map((block) => ({
+      key: block.key,
+      wineryId: block.wineryId ?? undefined,
+      logoImageId: block.logoImageId ?? undefined,
+      name: block.name,
+      region: block.region,
+      initials: block.isCommunity ? 'VC' : getWineryInitials(block.name),
+      isCommunity: block.isCommunity,
+      totalWines: block.totalWines,
+      wines: block.wines.map((item) => ({
+        ...catalogWineToDashboardWine(item),
+        isFavorite: favoriteWineIds.has(item.id),
+      })),
+    }));
+  }, [feedBlocks, favoriteWineIds]);
+
+  // Agrupamiento inmutable por bodega (para detección de coincidencias de bodega en búsqueda)
   const wineryGroups = useMemo<WineryGroup[]>(() => {
     const grouped = filteredWines.reduce<Map<string, WineryGroup>>((acc, wine) => {
       const wineryName = wine.winery?.trim() || 'Bodega Colección';
@@ -361,8 +467,7 @@ export default function DashboardPage() {
     );
   }, [isSearching, effectiveQuery, wineryGroups]);
 
-  // Paginación de bodegas (reposo) y de vinos sueltos (búsqueda / filtro activo)
-  const WINERIES_PER_PAGE = 4;
+  // Paginación de vinos sueltos en modo búsqueda / filtro activo
   const WINES_PER_SEARCH_PAGE = 24;
   const [catalogPage, setCatalogPage] = useState(1);
   const [prevDebouncedQuery, setPrevDebouncedQuery] = useState(debouncedQuery);
@@ -372,15 +477,8 @@ export default function DashboardPage() {
     setCatalogPage(1);
   }
 
-  const totalPages = isFiltering
-    ? Math.max(1, Math.ceil(filteredWines.length / WINES_PER_SEARCH_PAGE))
-    : Math.max(1, Math.ceil(wineryGroups.length / WINERIES_PER_PAGE));
+  const totalPages = Math.max(1, Math.ceil(filteredWines.length / WINES_PER_SEARCH_PAGE));
   const safePage = Math.min(catalogPage, totalPages);
-
-  const paginatedWineryGroups = useMemo(() => {
-    const start = (safePage - 1) * WINERIES_PER_PAGE;
-    return wineryGroups.slice(start, start + WINERIES_PER_PAGE);
-  }, [wineryGroups, safePage]);
 
   const paginatedSearchWines = useMemo(() => {
     const start = (safePage - 1) * WINES_PER_SEARCH_PAGE;
@@ -405,9 +503,15 @@ export default function DashboardPage() {
     setCatalogPage(1);
   }, []);
 
+  const handleMinRatingSelect = useCallback((nextMinRating: number | null) => {
+    setMinRating(nextMinRating);
+    setCatalogPage(1);
+  }, []);
+
   const handleResetFilters = useCallback(() => {
     setSearchQuery('');
     setActiveChip('Todos');
+    setMinRating(null);
     setCatalogPage(1);
   }, []);
 
@@ -602,7 +706,12 @@ export default function DashboardPage() {
         <Box sx={{ maxWidth: 1280, mx: 'auto' }}>
           <QuickActions value={searchQuery} onSearch={handleSearchChange} />
           <Box sx={{ mt: 2 }}>
-            <FilterChips activeChip={activeChip} onSelectChip={handleChipSelect} />
+            <FilterChips
+              activeChip={activeChip}
+              onSelectChip={handleChipSelect}
+              minRating={minRating}
+              onSelectMinRating={handleMinRatingSelect}
+            />
           </Box>
         </Box>
       </Box>
@@ -710,8 +819,11 @@ export default function DashboardPage() {
               </Box>
             )}
 
-            {/* Empty State: Búsqueda sin resultados */}
-            {!isLoading && !fetchError && filteredWines.length === 0 && (
+            {/* Empty State: Búsqueda o filtro sin resultados */}
+            {!isLoading &&
+              !fetchError &&
+              ((isFiltering && filteredWines.length === 0) ||
+                (!isFiltering && feedWineryGroups.length === 0)) && (
               <Paper
                 elevation={0}
                 sx={{
@@ -728,30 +840,52 @@ export default function DashboardPage() {
                   <Typography variant="h4" sx={{ fontSize: '1.25rem', color: '#f5f5f4' }}>
                     No se encontraron etiquetas
                   </Typography>
-                  <Typography variant="body2" sx={{ color: '#a3a3a3', maxWidth: 380 }}>
-                    Probá ajustando el filtro o el término de búsqueda para ver más resultados.
+                  <Typography variant="body2" sx={{ color: '#a3a3a3', maxWidth: 420 }}>
+                    {isSearching
+                      ? `No encontramos resultados para «${effectiveQuery}». Podés crear este vino para la comunidad o ajustar los filtros.`
+                      : 'Probá ajustando el filtro o el término de búsqueda para ver más resultados.'}
                   </Typography>
-                  <Button
-                    type="button"
-                    variant="outlined"
-                    onClick={handleResetFilters}
-                    sx={{
-                      mt: 1,
-                      borderRadius: 2.5,
-                      borderColor: 'rgba(255, 255, 255, 0.12)',
-                      bgcolor: '#1c1c22',
-                      color: '#e5e5e5',
-                      fontSize: '0.75rem',
-                      letterSpacing: '0.06em',
-                      textTransform: 'uppercase',
-                      '&:hover': {
-                        bgcolor: 'rgba(255, 255, 255, 0.08)',
-                        borderColor: 'rgba(255, 255, 255, 0.22)',
-                      },
-                    }}
-                  >
-                    Restablecer filtros
-                  </Button>
+                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mt: 1 }}>
+                    {isSearching && (
+                      <Button
+                        type="button"
+                        variant="contained"
+                        startIcon={<AddRoundedIcon sx={{ fontSize: 18 }} />}
+                        onClick={() => handleCreateWine(effectiveQuery)}
+                        sx={{
+                          borderRadius: 2.5,
+                          bgcolor: '#722f37',
+                          color: '#fff',
+                          fontSize: '0.75rem',
+                          letterSpacing: '0.06em',
+                          textTransform: 'uppercase',
+                          '&:hover': { bgcolor: '#881337' },
+                        }}
+                      >
+                        Crear vino de comunidad
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outlined"
+                      onClick={handleResetFilters}
+                      sx={{
+                        borderRadius: 2.5,
+                        borderColor: 'rgba(255, 255, 255, 0.12)',
+                        bgcolor: '#1c1c22',
+                        color: '#e5e5e5',
+                        fontSize: '0.75rem',
+                        letterSpacing: '0.06em',
+                        textTransform: 'uppercase',
+                        '&:hover': {
+                          bgcolor: 'rgba(255, 255, 255, 0.08)',
+                          borderColor: 'rgba(255, 255, 255, 0.22)',
+                        },
+                      }}
+                    >
+                      Restablecer filtros
+                    </Button>
+                  </Stack>
                 </Stack>
               </Paper>
             )}
@@ -777,6 +911,7 @@ export default function DashboardPage() {
                     {filteredWines.length === 1 ? 'vino encontrado' : 'vinos encontrados'}
                     {effectiveQuery ? ` para «${effectiveQuery}»` : ''}
                     {activeChip !== 'Todos' ? ` · ${activeChip}` : ''}
+                    {minRating !== null ? ` · ★ ${minRating.toFixed(1)}+` : ''}
                   </Typography>
                 </Stack>
 
@@ -937,74 +1072,113 @@ export default function DashboardPage() {
                     />
                   </Stack>
                 )}
+
+                {isSearching && (
+                  <Paper
+                    elevation={0}
+                    data-testid="create-community-wine-cta"
+                    sx={{
+                      p: { xs: 2.5, sm: 3 },
+                      borderRadius: 3.5,
+                      bgcolor: 'rgba(20, 20, 24, 0.88)',
+                      border: '1px dashed rgba(190, 18, 60, 0.42)',
+                      display: 'flex',
+                      flexDirection: { xs: 'column', sm: 'row' },
+                      alignItems: { xs: 'flex-start', sm: 'center' },
+                      justifyContent: 'space-between',
+                      gap: 2,
+                    }}
+                  >
+                    <Box>
+                      <Typography variant="subtitle1" sx={{ color: '#f5f5f4', fontWeight: 600 }}>
+                        ¿No encontraste «{effectiveQuery}»?
+                      </Typography>
+                      <Typography variant="body2" sx={{ color: '#a8a29e' }}>
+                        Proponelo como un vino nuevo de comunidad y sumalo al catálogo de AyVino.
+                      </Typography>
+                    </Box>
+                    <Button
+                      type="button"
+                      variant="contained"
+                      startIcon={<AddRoundedIcon sx={{ fontSize: 18 }} />}
+                      onClick={() => handleCreateWine(effectiveQuery)}
+                      sx={{
+                        flexShrink: 0,
+                        borderRadius: 2.5,
+                        bgcolor: '#722f37',
+                        color: '#fff',
+                        fontSize: '0.75rem',
+                        letterSpacing: '0.06em',
+                        textTransform: 'uppercase',
+                        '&:hover': { bgcolor: '#881337' },
+                      }}
+                    >
+                      Crear vino de comunidad
+                    </Button>
+                  </Paper>
+                )}
               </Stack>
             )}
 
-            {/* MODO REPOSO: Exploración agrupada por Bodegas (cards sin modificar) */}
-            {!isLoading && !fetchError && !isFiltering && paginatedWineryGroups.length > 0 && (
+            {/* MODO REPOSO: Exploración progresiva agrupada por Bodegas + Comunidad fija */}
+            {!isLoading && !fetchError && !isFiltering && feedWineryGroups.length > 0 && (
               <Stack spacing={7}>
-                {paginatedWineryGroups.map((group) => (
+                {feedWineryGroups.map((group) => (
                   <WineryBlock
                     key={group.key}
-                    wineryId={group.wineryId}
+                    wineryId={group.isCommunity ? undefined : group.wineryId}
                     logoImageId={group.logoImageId}
                     name={group.name}
                     region={group.region}
                     initials={group.initials}
-                    total={group.wines.length}
+                    total={group.totalWines ?? group.wines.length}
                     wines={group.wines}
                     onAddToCellar={handleAddToCellar}
                     onToggleFavorite={handleToggleFavorite}
                   />
                 ))}
 
-                {totalPages > 1 && (
-                  <Stack
-                    component="nav"
-                    aria-label="Paginación de bodegas"
-                    direction={{ xs: 'column', sm: 'row' }}
-                    spacing={2}
+                {feedHasMore && (
+                  <Box
+                    data-testid="feed-load-more"
                     sx={{
+                      display: 'flex',
+                      flexDirection: 'column',
                       alignItems: 'center',
-                      justifyContent: 'space-between',
-                      pt: 4,
-                      borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                      gap: 1.5,
+                      pt: 2,
                     }}
                   >
-                    <Typography variant="caption" sx={{ color: '#a3a3a3' }}>
-                      Mostrando bodegas{' '}
-                      <Box component="span" sx={{ fontFamily: 'monospace', color: '#e5e5e5' }}>
-                        {(safePage - 1) * WINERIES_PER_PAGE + 1}
-                      </Box>
-                      –
-                      <Box component="span" sx={{ fontFamily: 'monospace', color: '#e5e5e5' }}>
-                        {Math.min(safePage * WINERIES_PER_PAGE, wineryGroups.length)}
-                      </Box>{' '}
-                      de{' '}
-                      <Box component="span" sx={{ fontFamily: 'monospace', color: '#e5e5e5' }}>
-                        {wineryGroups.length}
-                      </Box>
-                    </Typography>
-
-                    <Pagination
-                      count={totalPages}
-                      page={safePage}
-                      onChange={(_event, page) => handlePageChange(page)}
-                      shape="rounded"
-                      color="primary"
-                      sx={{
-                        '& .MuiPaginationItem-root': {
-                          color: '#a3a3a3',
-                          borderColor: 'rgba(255,255,255,0.08)',
-                        },
-                        '& .MuiPaginationItem-root.Mui-selected': {
-                          bgcolor: '#722f37',
-                          color: '#fff',
-                          '&:hover': { bgcolor: '#881337' },
-                        },
-                      }}
-                    />
-                  </Stack>
+                    {isFeedLoadingMore ? (
+                      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', color: '#a8a29e' }}>
+                        <CircularProgress size={18} sx={{ color: '#fecdd3' }} />
+                        <Typography variant="caption" sx={{ letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                          Cargando más bodegas...
+                        </Typography>
+                      </Stack>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outlined"
+                        onClick={() => setFeedPage((prev) => prev + 1)}
+                        sx={{
+                          borderRadius: 2.5,
+                          borderColor: 'rgba(255, 255, 255, 0.12)',
+                          bgcolor: '#1c1c22',
+                          color: '#e5e5e5',
+                          fontSize: '0.75rem',
+                          letterSpacing: '0.06em',
+                          textTransform: 'uppercase',
+                          '&:hover': {
+                            bgcolor: 'rgba(255, 255, 255, 0.08)',
+                            borderColor: 'rgba(255, 255, 255, 0.22)',
+                          },
+                        }}
+                      >
+                        Cargar más bodegas
+                      </Button>
+                    )}
+                  </Box>
                 )}
               </Stack>
             )}

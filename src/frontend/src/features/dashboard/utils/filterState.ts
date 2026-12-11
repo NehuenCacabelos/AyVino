@@ -11,6 +11,18 @@ export const QUICK_FILTER_CHIPS = [
 
 export type QuickFilterChip = (typeof QUICK_FILTER_CHIPS)[number];
 
+export interface RatingFilterOption {
+  label: string;
+  value: number | null;
+}
+
+export const RATING_FILTER_OPTIONS: readonly RatingFilterOption[] = [
+  { label: 'Cualquier puntaje', value: null },
+  { label: '★ 4.5+', value: 4.5 },
+  { label: '★ 4.0+', value: 4.0 },
+  { label: '★ 3.5+', value: 3.5 },
+];
+
 export function normalizeFilterLabel(value: string): string {
   return value
     .normalize('NFD')

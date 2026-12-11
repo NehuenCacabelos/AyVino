@@ -1,5 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import {
   X,
   Plus,
@@ -96,7 +98,7 @@ export default function QuickAddBottleModal({
   const [vintage, setVintage] = useState<number>(
     initialWine?.vintage ? Number(initialWine.vintage) || 2021 : new Date().getFullYear() - 3,
   );
-  const [location, setLocation] = useState('A1 · ESTANTE SUP.');
+  const [saveToCellar, setSaveToCellar] = useState<boolean>(true);
   const [units, setUnits] = useState<number>(1);
   const [bottleKind, setBottleKind] = useState<BottleKind>(initialWine?.bottle || 'red-burgundy');
 
@@ -304,7 +306,7 @@ export default function QuickAddBottleModal({
     setSelectedGrapeName('');
     setGrapeSearchQuery('');
     setVintage(new Date().getFullYear() - 3);
-    setLocation('A1 · ESTANTE SUP.');
+    setSaveToCellar(true);
     setUnits(1);
     setBottleKind('red-burgundy');
     setMatchedWineId(null);
@@ -549,14 +551,64 @@ export default function QuickAddBottleModal({
     setErrorMessage(null);
 
     try {
+      const fileToUpload = imageBlob || imageFile;
+
+      if (!matchedWineIdToSave && !saveToCellar) {
+        const winePayload = {
+          name: name.trim(),
+          wineType: selectedWineType,
+          wineryNameText: winery.trim() || undefined,
+          firstVintage: {
+            year: Number(vintage) || 2021,
+            grapes: selectedGrapeId ? [{ grapeId: selectedGrapeId, percentage: 100 }] : [],
+          },
+          confirmNewLabel: true,
+        };
+
+        const wineRes = await apiClient.post<{ id: number }>('/wines', winePayload);
+        const createdWineId = wineRes?.data?.id;
+
+        let imageUploadFailed = false;
+        if (fileToUpload && createdWineId) {
+          try {
+            const vintagesRes = await apiClient.get<Array<{ id: number }>>(
+              `/wines/${createdWineId}/vintages`,
+            );
+            const firstVintageId = vintagesRes?.data?.[0]?.id;
+            if (firstVintageId) {
+              const formData = new FormData();
+              formData.append('file', fileToUpload, imageFile?.name || 'etiqueta.jpg');
+              await apiClient.put(
+                `/wines/${createdWineId}/vintages/${firstVintageId}/image`,
+                formData,
+                { headers: { 'Content-Type': 'multipart/form-data' } },
+              );
+            }
+          } catch {
+            imageUploadFailed = true;
+          }
+        }
+
+        if (imageUploadFailed) {
+          showToast?.(
+            '¡Gracias! Tu vino fue enviado a revisión para sumarse a la comunidad, pero la imagen no pudo subirse.',
+          );
+        } else {
+          showToast?.('¡Gracias! Tu vino fue enviado a revisión para sumarse a la comunidad.');
+        }
+
+        handleResetAndClose();
+        return;
+      }
+
       const payload = {
         name: name.trim(),
         wineryName: winery.trim(),
         wineType: selectedWineType,
         year: Number(vintage) || 2021,
         quantity: Math.max(1, Number(units) || 1),
-        location: location.trim(),
-        notes: location.trim(),
+        location: undefined,
+        notes: undefined,
         matchedWineId: matchedWineIdToSave,
         mainGrapeId: selectedGrapeId ?? null,
       };
@@ -569,7 +621,6 @@ export default function QuickAddBottleModal({
 
       // Subida de imagen opcional en segunda llamada
       let imageUploadFailed = false;
-      const fileToUpload = imageBlob || imageFile;
       if (fileToUpload && createdItem?.wineId && createdItem?.wineVintageId) {
         try {
           const formData = new FormData();
@@ -592,7 +643,7 @@ export default function QuickAddBottleModal({
           region: region.trim(),
           varietal: selectedGrapeName || 'Varietal',
           vintage: Number(vintage) || 2021,
-          location: location.trim(),
+          location: '',
           units: Math.max(1, Number(units) || 1),
           isJewel: false,
           bottle: bottleKind,
@@ -1224,42 +1275,50 @@ export default function QuickAddBottleModal({
                 )}
               </div>
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="wine-units"
-                  className="font-mono text-xs text-neutral-300 uppercase tracking-wide block"
-                >
-                  Cantidad de Botellas
-                </label>
-                <input
-                  id="wine-units"
-                  type="number"
-                  min={1}
-                  max={120}
-                  value={units}
-                  onChange={(e) => setUnits(Number(e.target.value))}
-                  className="w-full bg-[#0a0a0c] border border-neutral-800 rounded-lg px-3.5 py-2.5 text-sm text-neutral-100 focus:outline-none focus:border-[#722F37] transition-all"
-                />
-              </div>
+              {(isLocked || saveToCellar) && (
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="wine-units"
+                    className="font-mono text-xs text-neutral-300 uppercase tracking-wide block"
+                  >
+                    Cantidad de Botellas
+                  </label>
+                  <input
+                    id="wine-units"
+                    type="number"
+                    min={1}
+                    max={120}
+                    value={units}
+                    onChange={(e) => setUnits(Number(e.target.value))}
+                    className="w-full bg-[#0a0a0c] border border-neutral-800 rounded-lg px-3.5 py-2.5 text-sm text-neutral-100 focus:outline-none focus:border-[#722F37] transition-all"
+                  />
+                </div>
+              )}
             </div>
 
-            {/* Ubicación de Estante */}
-            <div className="space-y-1.5">
-              <label
-                htmlFor="wine-location"
-                className="font-mono text-xs text-neutral-300 uppercase tracking-wide block"
-              >
-                Ubicación en Cava
-              </label>
-              <input
-                id="wine-location"
-                type="text"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder="Ej. B2 · ESTANTE MEDIO"
-                className="w-full bg-[#0a0a0c] border border-neutral-800 rounded-lg px-3.5 py-2.5 text-sm text-neutral-100 focus:outline-none focus:border-[#722F37] transition-all"
+            {!isLocked && (
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={saveToCellar}
+                    onChange={(e) => setSaveToCellar(e.target.checked)}
+                    size="small"
+                    sx={{
+                      color: '#a8a29e',
+                      '&.Mui-checked': { color: '#be123c' },
+                    }}
+                  />
+                }
+                label="También guardar en mi cava"
+                sx={{
+                  m: 0,
+                  '& .MuiFormControlLabel-label': {
+                    fontSize: '0.82rem',
+                    color: '#e5e5e5',
+                  },
+                }}
               />
-            </div>
+            )}
 
             {/* Imagen Opcional de la Etiqueta (Con vista previa y compresión a máx 1200px) */}
             {!isLocked && (

@@ -44,8 +44,36 @@ export interface CatalogSearchParams {
   grapeId?: number;
   stateId?: number;
   wineryId?: number;
+  minRating?: number;
   pageNumber?: number;
   pageSize?: number;
+}
+
+export interface CatalogFeedBlockDto {
+  key: string;
+  wineryId?: number | null;
+  name: string;
+  region: string;
+  logoImageId?: string | null;
+  isCommunity: boolean;
+  totalWines: number;
+  wines: CatalogWineItemDto[];
+}
+
+export interface CatalogFeedResponseDto {
+  seed: string;
+  pageNumber: number;
+  pageSize: number;
+  totalWineries: number;
+  hasMore: boolean;
+  blocks: CatalogFeedBlockDto[];
+}
+
+export interface CatalogFeedParams {
+  seed?: string;
+  pageNumber?: number;
+  pageSize?: number;
+  winesPerBlock?: number;
 }
 
 const SESSION_STORAGE_KEY = 'ayvino_catalog_filters';
@@ -164,8 +192,29 @@ export async function searchCatalogWines(
       grapeId: params.grapeId,
       stateId: params.stateId,
       wineryId: params.wineryId,
+      minRating: params.minRating,
       pageNumber: params.pageNumber ?? 1,
       pageSize: params.pageSize ?? 24,
+    },
+    signal,
+  });
+  return response.data;
+}
+
+/**
+ * Obtiene el feed paginado de bodegas con rotación determinística por seed
+ * y el bloque fijo de Vinos de la Comunidad en la página 1.
+ */
+export async function getCatalogFeed(
+  params: CatalogFeedParams = {},
+  signal?: AbortSignal,
+): Promise<CatalogFeedResponseDto> {
+  const response = await apiClient.get<CatalogFeedResponseDto>('/catalog/feed', {
+    params: {
+      seed: params.seed,
+      pageNumber: params.pageNumber ?? 1,
+      pageSize: params.pageSize ?? 4,
+      winesPerBlock: params.winesPerBlock ?? 12,
     },
     signal,
   });

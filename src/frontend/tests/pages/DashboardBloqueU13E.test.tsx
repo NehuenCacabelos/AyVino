@@ -33,6 +33,7 @@ vi.mock('@/features/users/api/userWinesApi', () => ({
 
 vi.mock('@/features/dashboard/api/catalogApi', () => ({
   getCatalogWineries: vi.fn().mockResolvedValue({ items: [], totalCount: 0, page: 1, pageSize: 6 }),
+  getCatalogFeed: vi.fn().mockResolvedValue({ seed: 's1', pageNumber: 1, pageSize: 4, totalWineries: 0, hasMore: false, blocks: [] }),
   searchCatalogWines: vi.fn().mockResolvedValue([]),
   getCatalogFilters: vi.fn().mockResolvedValue({ wineries: [], wineTypes: [], regions: [], varietals: [] }),
 }));

@@ -57,6 +57,50 @@ describe('Dashboard Hero MUI Collapse, TextField Minimalista y FilterChips Persi
   beforeEach(() => {
     vi.clearAllMocks();
     mockClient.get.mockResolvedValue({ data: [] });
+    vi.spyOn(catalogApi, 'getCatalogFeed').mockResolvedValue({
+      seed: 'test-seed',
+      pageNumber: 1,
+      pageSize: 4,
+      totalWineries: 1,
+      hasMore: false,
+      blocks: [
+        {
+          key: 'winery-id-100',
+          wineryId: 100,
+          name: 'Catena Zapata',
+          region: 'Mendoza, Argentina',
+          logoImageId: null,
+          isCommunity: false,
+          totalWines: 2,
+          wines: [
+            {
+              id: 1,
+              wineryId: 100,
+              wineryName: 'Catena Zapata',
+              name: 'Angélica Zapata Malbec',
+              wineType: 'Red',
+              grapeName: 'Malbec',
+              regionName: 'Mendoza, Argentina',
+              defaultVintageYear: 2020,
+              ratingAverage: 4.8,
+              ratingsCount: 20,
+            },
+            {
+              id: 2,
+              wineryId: 100,
+              wineryName: 'Catena Zapata',
+              name: 'Catena Alta Chardonnay',
+              wineType: 'White',
+              grapeName: 'Chardonnay',
+              regionName: 'Mendoza, Argentina',
+              defaultVintageYear: 2022,
+              ratingAverage: 4.6,
+              ratingsCount: 12,
+            },
+          ],
+        },
+      ],
+    });
     vi.spyOn(catalogApi, 'searchCatalogWines').mockResolvedValue([
       {
         id: 1,

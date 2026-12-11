@@ -1,5 +1,6 @@
 using AyVino.Api.Common.Data;
 using AyVino.Api.Features.Catalog.DTOs;
+using AyVino.Api.Features.Wines.DTOs;
 using Dapper;
 
 namespace AyVino.Api.Features.Catalog.Repositories;
@@ -334,5 +335,340 @@ public class CatalogRepository(IDbConnectionFactory connectionFactory) : ICatalo
             }, cancellationToken: ct));
 
         return rows.ToList();
+    }
+
+    internal sealed class FeedWineryRow
+    {
+        public FeedWineryRow() { }
+        public int Id { get; init; }
+        public string Name { get; init; } = string.Empty;
+        public string Region { get; init; } = string.Empty;
+        public Guid? LogoImageId { get; init; }
+        public int TotalWines { get; init; }
+    }
+
+    public async Task<CatalogFeedResponseDto> GetFeedAsync(
+        string seed,
+        int pageNumber,
+        int pageSize,
+        int winesPerBlock,
+        CancellationToken ct = default)
+    {
+        var officialLimit = pageNumber == 1 ? Math.Max(1, pageSize - 1) : pageSize;
+        var officialOffset = pageNumber == 1
+            ? 0
+            : Math.Max(0, pageSize - 1) + (pageNumber - 2) * pageSize;
+
+        const string wineriesSql = """
+            WITH eligible_wineries AS (
+                SELECT
+                    wy.id AS Id,
+                    wy.name AS Name,
+                    COALESCE(wy_c.name || ', ' || wy_s.name, wy_s.name, 'Mendoza, Argentina') AS Region,
+                    wy.logo_image_id AS LogoImageId,
+                    COUNT(DISTINCT w.id)::int AS TotalWines
+                FROM wineries wy
+                INNER JOIN wines w ON w.winery_id = wy.id
+                LEFT JOIN locations wy_loc ON wy_loc.id = wy.location_id
+                LEFT JOIN cities wy_c ON wy_c.id = wy_loc.city_id
+                LEFT JOIN states wy_s ON wy_s.id = wy_c.state_id
+                WHERE wy.status != 3
+                  AND w.duplicate_of_wine_id IS NULL
+                  AND EXISTS (
+                      SELECT 1
+                      FROM wine_vintages wv
+                      WHERE wv.wine_id = w.id AND wv.approval_status != 3
+                  )
+                GROUP BY wy.id, wy.name, wy_c.name, wy_s.name, wy.logo_image_id
+            )
+            SELECT COUNT(*)::int FROM eligible_wineries;
+
+            WITH eligible_wineries AS (
+                SELECT
+                    wy.id AS Id,
+                    wy.name AS Name,
+                    COALESCE(wy_c.name || ', ' || wy_s.name, wy_s.name, 'Mendoza, Argentina') AS Region,
+                    wy.logo_image_id AS LogoImageId,
+                    COUNT(DISTINCT w.id)::int AS TotalWines
+                FROM wineries wy
+                INNER JOIN wines w ON w.winery_id = wy.id
+                LEFT JOIN locations wy_loc ON wy_loc.id = wy.location_id
+                LEFT JOIN cities wy_c ON wy_c.id = wy_loc.city_id
+                LEFT JOIN states wy_s ON wy_s.id = wy_c.state_id
+                WHERE wy.status != 3
+                  AND w.duplicate_of_wine_id IS NULL
+                  AND EXISTS (
+                      SELECT 1
+                      FROM wine_vintages wv
+                      WHERE wv.wine_id = w.id AND wv.approval_status != 3
+                  )
+                GROUP BY wy.id, wy.name, wy_c.name, wy_s.name, wy.logo_image_id
+            )
+            SELECT Id, Name, Region, LogoImageId, TotalWines
+            FROM eligible_wineries
+            ORDER BY md5(Id::text || ':' || @Seed), Id
+            OFFSET @Offset
+            LIMIT @Limit;
+            """;
+
+        await using var connection = await connectionFactory.CreateConnectionAsync(ct);
+
+        using var multi = await connection.QueryMultipleAsync(
+            new CommandDefinition(wineriesSql, new
+            {
+                Seed = seed,
+                Offset = officialOffset,
+                Limit = officialLimit
+            }, cancellationToken: ct));
+
+        var totalWineries = await multi.ReadSingleAsync<int>();
+        var selectedWineries = (await multi.ReadAsync<FeedWineryRow>()).ToList();
+
+        var blocks = new List<CatalogFeedBlockDto>();
+
+        if (selectedWineries.Count > 0)
+        {
+            var wineryIds = selectedWineries.Select(w => w.Id).ToArray();
+            const string wineryWinesSql = """
+                WITH ranked_wines AS (
+                    SELECT
+                        w.id,
+                        w.winery_id,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY w.winery_id
+                            ORDER BY md5(w.id::text || ':' || @Seed), w.id DESC
+                        ) AS rn
+                    FROM wines w
+                    WHERE w.winery_id = ANY(@WineryIds)
+                      AND w.duplicate_of_wine_id IS NULL
+                      AND EXISTS (
+                          SELECT 1
+                          FROM wine_vintages wv
+                          WHERE wv.wine_id = w.id AND wv.approval_status != 3
+                      )
+                )
+                SELECT
+                    w.id AS Id,
+                    w.winery_id AS WineryId,
+                    w.winery_name_text AS WineryNameText,
+                    COALESCE(wy.name, w.winery_name_text) AS WineryName,
+                    w.name AS Name,
+                    w.description AS Description,
+                    CASE w.wine_type
+                        WHEN 1 THEN 'Red'
+                        WHEN 2 THEN 'White'
+                        WHEN 3 THEN 'Rose'
+                        WHEN 4 THEN 'Sparkling'
+                        WHEN 5 THEN 'Orange'
+                        ELSE 'Red'
+                    END AS WineType,
+                    w.location_id AS LocationId,
+                    COALESCE(c.name || ', ' || s.name, s.name, wy_c.name || ', ' || wy_s.name, wy_s.name, 'Mendoza, Argentina') AS RegionName,
+                    COALESCE(main_grape.grape_name, CASE w.wine_type
+                        WHEN 1 THEN 'Tinto'
+                        WHEN 2 THEN 'Blanco'
+                        WHEN 3 THEN 'Rosado'
+                        WHEN 4 THEN 'Espumoso'
+                        WHEN 5 THEN 'Naranjo'
+                        ELSE 'Tinto'
+                    END) AS Varietal,
+                    latest_vintage.year AS Vintage,
+                    latest_vintage.image_id AS ImageId,
+                    CASE WHEN latest_vintage.image_id IS NOT NULL THEN '/api/images/' || latest_vintage.image_id || '?variant=card' ELSE NULL END AS ImageUrl,
+                    CASE w.source_type
+                        WHEN 1 THEN 'Community'
+                        WHEN 2 THEN 'Official'
+                        ELSE 'Community'
+                    END AS SourceType,
+                    w.duplicate_of_wine_id AS DuplicateOfWineId,
+                    CASE
+                        WHEN w.review_count > 0 THEN ROUND((w.rating_sum / w.review_count), 1)
+                        ELSE NULL
+                    END AS AverageRating,
+                    w.review_count AS ReviewCount,
+                    wy.logo_image_id AS WineryLogoImageId
+                FROM ranked_wines rw
+                INNER JOIN wines w ON w.id = rw.id
+                LEFT JOIN wineries wy ON wy.id = w.winery_id
+                LEFT JOIN locations loc ON loc.id = w.location_id
+                LEFT JOIN cities c ON c.id = loc.city_id
+                LEFT JOIN states s ON s.id = c.state_id
+                LEFT JOIN locations wy_loc ON wy_loc.id = wy.location_id
+                LEFT JOIN cities wy_c ON wy_c.id = wy_loc.city_id
+                LEFT JOIN states wy_s ON wy_s.id = wy_c.state_id
+                LEFT JOIN LATERAL (
+                    SELECT wv.year, wv.image_id
+                    FROM wine_vintages wv
+                    WHERE wv.wine_id = w.id AND wv.approval_status != 3
+                    ORDER BY
+                        CASE WHEN wv.approval_status = 2 THEN 1 ELSE 0 END DESC,
+                        wv.year DESC NULLS LAST,
+                        wv.id DESC
+                    LIMIT 1
+                ) latest_vintage ON TRUE
+                LEFT JOIN LATERAL (
+                    SELECT g.name AS grape_name
+                    FROM wine_grapes wg
+                    INNER JOIN grapes g ON g.id = wg.grape_id
+                    WHERE wg.wine_vintage_id = (
+                        SELECT wv2.id
+                        FROM wine_vintages wv2
+                        WHERE wv2.wine_id = w.id AND wv2.approval_status != 3
+                        ORDER BY
+                            CASE WHEN wv2.approval_status = 2 THEN 1 ELSE 0 END DESC,
+                            wv2.year DESC NULLS LAST,
+                            wv2.id DESC
+                        LIMIT 1
+                    )
+                    ORDER BY wg.percentage DESC NULLS LAST, g.name ASC
+                    LIMIT 1
+                ) main_grape ON TRUE
+                WHERE rw.rn <= @WinesPerBlock
+                ORDER BY rw.rn ASC;
+                """;
+
+            var wineryWines = (await connection.QueryAsync<CatalogWineItemDto>(
+                new CommandDefinition(wineryWinesSql, new
+                {
+                    WineryIds = wineryIds,
+                    Seed = seed,
+                    WinesPerBlock = winesPerBlock
+                }, cancellationToken: ct))).ToList();
+
+            var winesByWinery = wineryWines
+                .Where(w => w.WineryId.HasValue)
+                .GroupBy(w => w.WineryId!.Value)
+                .ToDictionary(g => g.Key, g => (IReadOnlyList<CatalogWineItemDto>)g.ToList());
+
+            foreach (var wy in selectedWineries)
+            {
+                var wines = winesByWinery.TryGetValue(wy.Id, out var list) ? list : [];
+                if (wines.Count == 0) continue;
+
+                blocks.Add(new CatalogFeedBlockDto(
+                    Key: $"winery-id-{wy.Id}",
+                    WineryId: wy.Id,
+                    Name: wy.Name,
+                    Region: wy.Region,
+                    LogoImageId: wy.LogoImageId,
+                    IsCommunity: false,
+                    TotalWines: wy.TotalWines,
+                    Wines: wines));
+            }
+        }
+
+        if (pageNumber == 1)
+        {
+            const string communitySql = """
+                SELECT COUNT(DISTINCT w.id)::int
+                FROM wines w
+                WHERE w.source_type = 1
+                  AND w.winery_id IS NULL
+                  AND w.duplicate_of_wine_id IS NULL
+                  AND EXISTS (
+                      SELECT 1
+                      FROM wine_vintages wv
+                      WHERE wv.wine_id = w.id AND wv.approval_status = 2
+                  );
+
+                SELECT
+                    w.id AS Id,
+                    w.winery_id AS WineryId,
+                    w.winery_name_text AS WineryNameText,
+                    COALESCE(w.winery_name_text, 'Comunidad AyVino') AS WineryName,
+                    w.name AS Name,
+                    w.description AS Description,
+                    CASE w.wine_type
+                        WHEN 1 THEN 'Red'
+                        WHEN 2 THEN 'White'
+                        WHEN 3 THEN 'Rose'
+                        WHEN 4 THEN 'Sparkling'
+                        WHEN 5 THEN 'Orange'
+                        ELSE 'Red'
+                    END AS WineType,
+                    w.location_id AS LocationId,
+                    COALESCE(c.name || ', ' || s.name, s.name, 'Comunidad AyVino') AS RegionName,
+                    COALESCE(main_grape.grape_name, CASE w.wine_type
+                        WHEN 1 THEN 'Tinto'
+                        WHEN 2 THEN 'Blanco'
+                        WHEN 3 THEN 'Rosado'
+                        WHEN 4 THEN 'Espumoso'
+                        WHEN 5 THEN 'Naranjo'
+                        ELSE 'Tinto'
+                    END) AS Varietal,
+                    latest_vintage.year AS Vintage,
+                    latest_vintage.image_id AS ImageId,
+                    CASE WHEN latest_vintage.image_id IS NOT NULL THEN '/api/images/' || latest_vintage.image_id || '?variant=card' ELSE NULL END AS ImageUrl,
+                    'Community' AS SourceType,
+                    w.duplicate_of_wine_id AS DuplicateOfWineId,
+                    CASE
+                        WHEN w.review_count > 0 THEN ROUND((w.rating_sum / w.review_count), 1)
+                        ELSE NULL
+                    END AS AverageRating,
+                    w.review_count AS ReviewCount,
+                    NULL::uuid AS WineryLogoImageId
+                FROM wines w
+                LEFT JOIN locations loc ON loc.id = w.location_id
+                LEFT JOIN cities c ON c.id = loc.city_id
+                LEFT JOIN states s ON s.id = c.state_id
+                LEFT JOIN LATERAL (
+                    SELECT wv.year, wv.image_id
+                    FROM wine_vintages wv
+                    WHERE wv.wine_id = w.id AND wv.approval_status = 2
+                    ORDER BY wv.year DESC NULLS LAST, wv.id DESC
+                    LIMIT 1
+                ) latest_vintage ON TRUE
+                LEFT JOIN LATERAL (
+                    SELECT g.name AS grape_name
+                    FROM wine_grapes wg
+                    INNER JOIN grapes g ON g.id = wg.grape_id
+                    WHERE wg.wine_vintage_id = (
+                        SELECT wv2.id
+                        FROM wine_vintages wv2
+                        WHERE wv2.wine_id = w.id AND wv2.approval_status = 2
+                        ORDER BY wv2.year DESC NULLS LAST, wv2.id DESC
+                        LIMIT 1
+                    )
+                    ORDER BY wg.percentage DESC NULLS LAST, g.name ASC
+                    LIMIT 1
+                ) main_grape ON TRUE
+                WHERE w.source_type = 1
+                  AND w.winery_id IS NULL
+                  AND w.duplicate_of_wine_id IS NULL
+                  AND EXISTS (
+                      SELECT 1
+                      FROM wine_vintages wv
+                      WHERE wv.wine_id = w.id AND wv.approval_status = 2
+                  )
+                ORDER BY md5(w.id::text || ':' || @Seed), w.id DESC
+                LIMIT @WinesPerBlock;
+                """;
+
+            using var communityMulti = await connection.QueryMultipleAsync(
+                new CommandDefinition(communitySql, new
+                {
+                    Seed = seed,
+                    WinesPerBlock = winesPerBlock
+                }, cancellationToken: ct));
+
+            var totalCommunity = await communityMulti.ReadSingleAsync<int>();
+            var communityWines = (await communityMulti.ReadAsync<CatalogWineItemDto>()).ToList();
+
+            if (communityWines.Count > 0)
+            {
+                blocks.Add(new CatalogFeedBlockDto(
+                    Key: "community-wines",
+                    WineryId: null,
+                    Name: "Vinos de la Comunidad",
+                    Region: "Aportes de la comunidad",
+                    LogoImageId: null,
+                    IsCommunity: true,
+                    TotalWines: totalCommunity,
+                    Wines: communityWines));
+            }
+        }
+
+        var hasMore = (officialOffset + selectedWineries.Count) < totalWineries;
+        return new CatalogFeedResponseDto(seed, pageNumber, pageSize, totalWineries, hasMore, blocks);
     }
 }

@@ -68,6 +68,24 @@ public interface IWineRepository
         CancellationToken ct = default) =>
         SearchCatalogAsync(search, name, winery, year, wineType, pageNumber, pageSize, currentUserId, isAdmin, grapeId, stateId, wineryId, ct);
 
+    Task<IEnumerable<CatalogWineItemDto>> SearchCatalogAsync(
+        string? search,
+        string? name,
+        string? winery,
+        int? year,
+        WineType? wineType,
+        int pageNumber,
+        int pageSize,
+        int? currentUserId,
+        bool isAdmin,
+        int? grapeId,
+        int? stateId,
+        int? wineryId,
+        SourceType? origin,
+        decimal? minRating,
+        CancellationToken ct = default) =>
+        SearchCatalogAsync(search, name, winery, year, wineType, pageNumber, pageSize, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, ct);
+
     Task<int> CountSearchCatalogAsync(
         string? search,
         string? name,
@@ -95,6 +113,22 @@ public interface IWineRepository
         SourceType? origin,
         CancellationToken ct = default) =>
         CountSearchCatalogAsync(search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, ct);
+
+    Task<int> CountSearchCatalogAsync(
+        string? search,
+        string? name,
+        string? winery,
+        int? year,
+        WineType? wineType,
+        int? currentUserId,
+        bool isAdmin,
+        int? grapeId,
+        int? stateId,
+        int? wineryId,
+        SourceType? origin,
+        decimal? minRating,
+        CancellationToken ct = default) =>
+        CountSearchCatalogAsync(search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, ct);
 
     Task<MergeWinesResultDto> MergeWinesAsync(int targetId, int duplicateId, CancellationToken ct = default);
 }

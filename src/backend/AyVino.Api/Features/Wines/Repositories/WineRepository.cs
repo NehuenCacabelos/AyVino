@@ -695,6 +695,7 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         AND (@StateId IS NULL OR COALESCE(s.id, wy_s.id) = @StateId)
         AND (@WineryId IS NULL OR w.winery_id = @WineryId)
         AND (@SourceType IS NULL OR w.source_type = @SourceType)
+        AND (@MinRating IS NULL OR (w.review_count > 0 AND ROUND((w.rating_sum / w.review_count), 1) >= @MinRating))
         AND (@Year IS NULL OR EXISTS (
                 SELECT 1 FROM wine_vintages wv WHERE wv.wine_id = w.id AND wv.year = @Year
                 AND (@IsAdmin = TRUE
@@ -771,6 +772,22 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         int? stateId,
         int? wineryId,
         SourceType? origin,
+        out bool hasOtherSearchTerms) =>
+        BuildCatalogSearchParameters(search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, null, out hasOtherSearchTerms);
+
+    internal static DynamicParameters? BuildCatalogSearchParameters(
+        string? search,
+        string? name,
+        string? winery,
+        int? year,
+        WineType? wineType,
+        int? currentUserId,
+        bool isAdmin,
+        int? grapeId,
+        int? stateId,
+        int? wineryId,
+        SourceType? origin,
+        decimal? minRating,
         out bool hasOtherSearchTerms)
     {
         var (searchKey, searchYear, searchWineType, isTooShort) = ParseFreeTextSearch(search);
@@ -802,6 +819,7 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         parameters.Add("StateId", stateId, DbType.Int32);
         parameters.Add("WineryId", wineryId, DbType.Int32);
         parameters.Add("SourceType", origin.HasValue ? (int)origin.Value : null, DbType.Int32);
+        parameters.Add("MinRating", minRating, DbType.Decimal);
         parameters.Add("CurrentUserId", currentUserId, DbType.Int32);
         parameters.Add("IsAdmin", isAdmin, DbType.Boolean);
         parameters.Add("HasSearchTerm", hasSearchTerm, DbType.Boolean);
@@ -825,6 +843,23 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         CancellationToken ct = default) =>
         SearchCatalogAsync(search, name, winery, year, wineType, pageNumber, pageSize, currentUserId, isAdmin, grapeId, stateId, wineryId, null, ct);
 
+    public Task<IEnumerable<CatalogWineItemDto>> SearchCatalogAsync(
+        string? search,
+        string? name,
+        string? winery,
+        int? year,
+        WineType? wineType,
+        int pageNumber,
+        int pageSize,
+        int? currentUserId,
+        bool isAdmin,
+        int? grapeId,
+        int? stateId,
+        int? wineryId,
+        SourceType? origin,
+        CancellationToken ct = default) =>
+        SearchCatalogAsync(search, name, winery, year, wineType, pageNumber, pageSize, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, null, ct);
+
     public async Task<IEnumerable<CatalogWineItemDto>> SearchCatalogAsync(
         string? search,
         string? name,
@@ -839,10 +874,11 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         int? stateId,
         int? wineryId,
         SourceType? origin,
+        decimal? minRating,
         CancellationToken ct = default)
     {
         var parameters = BuildCatalogSearchParameters(
-            search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, out _);
+            search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, minRating, out _);
         if (parameters is null)
         {
             return [];
@@ -987,6 +1023,21 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         CancellationToken ct = default) =>
         CountSearchCatalogAsync(search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, null, ct);
 
+    public Task<int> CountSearchCatalogAsync(
+        string? search,
+        string? name,
+        string? winery,
+        int? year,
+        WineType? wineType,
+        int? currentUserId,
+        bool isAdmin,
+        int? grapeId,
+        int? stateId,
+        int? wineryId,
+        SourceType? origin,
+        CancellationToken ct = default) =>
+        CountSearchCatalogAsync(search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, null, ct);
+
     public async Task<int> CountSearchCatalogAsync(
         string? search,
         string? name,
@@ -999,10 +1050,11 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         int? stateId,
         int? wineryId,
         SourceType? origin,
+        decimal? minRating,
         CancellationToken ct = default)
     {
         var parameters = BuildCatalogSearchParameters(
-            search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, out _);
+            search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, minRating, out _);
         if (parameters is null)
         {
             return 0;

@@ -36,6 +36,40 @@ vi.mock('@/features/dashboard/api/catalogApi', () => ({
     grapes: [],
     regions: [],
   }),
+  getCatalogFeed: vi.fn().mockResolvedValue({
+    seed: 'test-seed',
+    pageNumber: 1,
+    pageSize: 4,
+    totalWineries: 1,
+    hasMore: false,
+    blocks: [
+      {
+        key: 'winery-id-10',
+        wineryId: 10,
+        name: 'Bodega Catena Zapata',
+        region: 'Mendoza, Argentina',
+        logoImageId: null,
+        isCommunity: false,
+        totalWines: 1,
+        wines: [
+          {
+            id: 101,
+            wineryId: 10,
+            wineryName: 'Bodega Catena Zapata',
+            name: 'Catena Zapata Malbec Argentino',
+            description: 'Gran vino',
+            wineType: 'Red',
+            grapeName: 'Malbec',
+            regionName: 'Mendoza, Argentina',
+            defaultVintageYear: 2020,
+            ratingAverage: 4.8,
+            ratingsCount: 15,
+            bottleKind: 'bordeaux',
+          },
+        ],
+      },
+    ],
+  }),
   searchCatalogWines: vi.fn().mockResolvedValue([
     {
       id: 101,
