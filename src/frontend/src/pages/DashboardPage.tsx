@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
+import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import Alert from '@mui/material/Alert';
 import Avatar from '@mui/material/Avatar';
@@ -15,7 +15,6 @@ import Typography from '@mui/material/Typography';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
 import CheckCircleOutlineRoundedIcon from '@mui/icons-material/CheckCircleOutlineRounded';
-import CircularProgress from '@mui/material/CircularProgress';
 import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
 import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
 import WineBarOutlinedIcon from '@mui/icons-material/WineBarOutlined';
@@ -53,6 +52,31 @@ import { imageUrl } from '../lib/image';
 
 function generateFeedSeed(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+interface SpaFeedSession {
+  seed: string;
+  pages: Record<number, CatalogFeedBlockDto[]>;
+  totalWineries: number;
+}
+
+// Memoria de sesión SPA (se mantiene al navegar a /vinos/:id y volver; se reinicia en recarga F5 o al tocar "Explorar")
+let spaFeedSession: SpaFeedSession | null = null;
+
+export function resetDashboardFeedSession(): void {
+  spaFeedSession = null;
+}
+
+function parsePositivePageParam(raw: string | null): number {
+  if (!raw) return 1;
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed >= 1 ? parsed : 1;
+}
+
+function parseRatingParam(raw: string | null): number | null {
+  if (!raw) return null;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 && parsed <= 5 ? parsed : null;
 }
 
 interface WineryGroup {
@@ -94,19 +118,35 @@ function getGreeting(): string {
 export default function DashboardPage() {
   const { user } = useAuth();
   const { setStockCount, refreshStock } = useOutletContext<AppOutletContext>();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [activeChip, setActiveChip] = useState('Todos');
-  const [minRating, setMinRating] = useState<number | null>(null);
-  const [feedSeed] = useState<string>(() => generateFeedSeed());
-  const [feedPage, setFeedPage] = useState(1);
-  const [feedBlocks, setFeedBlocks] = useState<CatalogFeedBlockDto[]>([]);
-  const [feedHasMore, setFeedHasMore] = useState(false);
-  const [isFeedLoadingMore, setIsFeedLoadingMore] = useState(false);
+  const activeChip = searchParams.get('chip') || 'Todos';
+  const minRating = parseRatingParam(searchParams.get('rating'));
+  const urlPage = parsePositivePageParam(searchParams.get('page'));
+
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') ?? '');
+  const [feedSeed, setFeedSeed] = useState<string>(() => {
+    if (spaFeedSession) {
+      return spaFeedSession.seed;
+    }
+    const nextSeed = generateFeedSeed();
+    spaFeedSession = { seed: nextSeed, pages: {}, totalWineries: 0 };
+    return nextSeed;
+  });
+  const [feedPagesCache, setFeedPagesCache] = useState<Record<number, CatalogFeedBlockDto[]>>(
+    () => spaFeedSession?.pages ?? {},
+  );
+  const [feedTotalWineries, setFeedTotalWineries] = useState<number>(
+    () => spaFeedSession?.totalWineries ?? 0,
+  );
   const [catalogWines, setCatalogWines] = useState<DashboardWine[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() => !spaFeedSession?.pages[urlPage]);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [isStickyElevated, setIsStickyElevated] = useState(false);
+
+  const feedPage = urlPage;
+  const lastResetExploreRef = useRef<unknown>(undefined);
 
   const [notification, setNotification] = useState<string | null>(null);
   const [uncorkingWine, setUncorkingWine] = useState<DashboardWine | null>(null);
@@ -147,18 +187,54 @@ export default function DashboardPage() {
 
   const [reloadKey, setReloadKey] = useState(0);
 
-  // Carga progresiva del feed en reposo (bodegas aleatorias por seed + Comunidad fija en página 1)
+  // Carga paginada del feed en reposo con caché en memoria solo para las páginas visitadas
+  const cachedCurrentFeedPage = feedPagesCache[feedPage];
+
+  useEffect(() => {
+    const resetToken = (location.state as { resetExplore?: unknown } | null)?.resetExplore;
+    if (resetToken && resetToken !== lastResetExploreRef.current) {
+      lastResetExploreRef.current = resetToken;
+      const freshSeed = generateFeedSeed();
+      spaFeedSession = { seed: freshSeed, pages: {}, totalWineries: 0 };
+      setSearchQuery('');
+      setFeedSeed(freshSeed);
+      setFeedPagesCache({});
+      setFeedTotalWineries(0);
+      setSearchParams({}, { replace: true });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [location.state, setSearchParams]);
+
+  // Sincroniza el texto de búsqueda debounced con ?q= en la URL sin ensuciar el historial por tecla
+  useEffect(() => {
+    const currentQ = searchParams.get('q') ?? '';
+    if (debouncedQuery === currentQ) return;
+
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (debouncedQuery) {
+          next.set('q', debouncedQuery);
+        } else {
+          next.delete('q');
+        }
+        next.delete('page');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [debouncedQuery, searchParams, setSearchParams]);
+
   useEffect(() => {
     if (isFiltering) return;
+    if (cachedCurrentFeedPage !== undefined) {
+      setIsLoading(false);
+      return;
+    }
 
     let isMounted = true;
     const controller = new AbortController();
-
-    if (feedPage === 1) {
-      setIsLoading(true);
-    } else {
-      setIsFeedLoadingMore(true);
-    }
+    setIsLoading(true);
 
     async function loadFeed() {
       try {
@@ -173,15 +249,17 @@ export default function DashboardPage() {
         );
 
         if (isMounted) {
-          setFeedBlocks((prev) => {
-            if (feedPage === 1) return feed.blocks;
-            const existingKeys = new Set(prev.map((b) => b.key));
-            const next = feed.blocks.filter((b) => !existingKeys.has(b.key));
-            return [...prev, ...next];
+          setFeedPagesCache((prev) => {
+            const nextPages = { ...prev, [feedPage]: feed.blocks };
+            spaFeedSession = {
+              seed: feedSeed,
+              pages: nextPages,
+              totalWineries: feed.totalWineries,
+            };
+            return nextPages;
           });
-          setFeedHasMore(feed.hasMore);
+          setFeedTotalWineries(feed.totalWineries);
           setIsLoading(false);
-          setIsFeedLoadingMore(false);
           setFetchError(null);
         }
       } catch (err: unknown) {
@@ -192,7 +270,6 @@ export default function DashboardPage() {
         if (isMounted) {
           setFetchError('No se pudieron cargar las etiquetas del catálogo. Intentá nuevamente.');
           setIsLoading(false);
-          setIsFeedLoadingMore(false);
         }
       }
     }
@@ -203,7 +280,7 @@ export default function DashboardPage() {
       isMounted = false;
       controller.abort();
     };
-  }, [isFiltering, feedSeed, feedPage, reloadKey]);
+  }, [isFiltering, cachedCurrentFeedPage, feedSeed, feedPage, reloadKey]);
 
   // Carga reactiva de búsqueda / filtros conectados al backend
   useEffect(() => {
@@ -262,7 +339,18 @@ export default function DashboardPage() {
     setIsLoading(true);
     setFetchError(null);
     if (!isFiltering) {
-      setFeedPage(1);
+      if (spaFeedSession) {
+        spaFeedSession = { ...spaFeedSession, pages: {} };
+      }
+      setFeedPagesCache({});
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('page');
+          return next;
+        },
+        { replace: true },
+      );
     }
     setReloadKey((prev) => prev + 1);
   };
@@ -338,6 +426,7 @@ export default function DashboardPage() {
         await refreshStock();
       }
       setStockCount((prev) => Math.max(0, prev - 1));
+      setFeedPagesCache({});
       setReloadKey((prev) => prev + 1);
     } catch (err: unknown) {
       let errorMsg = 'Error al descorchar la botella.';
@@ -403,9 +492,12 @@ export default function DashboardPage() {
       }));
   }, [catalogWines, activeChip, minRating, favoriteWineIds]);
 
-  // Bloques del feed en reposo derivados desde getCatalogFeed con estado de favoritos
+  // Bloques del feed en reposo derivados desde la página visitada en caché con estado de favoritos
+  const currentFeedBlocks = cachedCurrentFeedPage ?? [];
+  const feedTotalPages = 1 + Math.ceil(Math.max(0, feedTotalWineries - 3) / 4);
+
   const feedWineryGroups = useMemo<WineryGroup[]>(() => {
-    return feedBlocks.map((block) => ({
+    return currentFeedBlocks.map((block) => ({
       key: block.key,
       wineryId: block.wineryId ?? undefined,
       logoImageId: block.logoImageId ?? undefined,
@@ -419,7 +511,7 @@ export default function DashboardPage() {
         isFavorite: favoriteWineIds.has(item.id),
       })),
     }));
-  }, [feedBlocks, favoriteWineIds]);
+  }, [currentFeedBlocks, favoriteWineIds]);
 
   // Agrupamiento inmutable por bodega (para detección de coincidencias de bodega en búsqueda)
   const wineryGroups = useMemo<WineryGroup[]>(() => {
@@ -467,18 +559,10 @@ export default function DashboardPage() {
     );
   }, [isSearching, effectiveQuery, wineryGroups]);
 
-  // Paginación de vinos sueltos en modo búsqueda / filtro activo
+  // Paginación de vinos sueltos en modo búsqueda / filtro activo (sincronizada con ?page=)
   const WINES_PER_SEARCH_PAGE = 24;
-  const [catalogPage, setCatalogPage] = useState(1);
-  const [prevDebouncedQuery, setPrevDebouncedQuery] = useState(debouncedQuery);
-
-  if (prevDebouncedQuery !== debouncedQuery) {
-    setPrevDebouncedQuery(debouncedQuery);
-    setCatalogPage(1);
-  }
-
   const totalPages = Math.max(1, Math.ceil(filteredWines.length / WINES_PER_SEARCH_PAGE));
-  const safePage = Math.min(catalogPage, totalPages);
+  const safePage = Math.min(urlPage, totalPages);
 
   const paginatedSearchWines = useMemo(() => {
     const start = (safePage - 1) * WINES_PER_SEARCH_PAGE;
@@ -486,7 +570,31 @@ export default function DashboardPage() {
   }, [filteredWines, safePage]);
 
   const handlePageChange = (newPage: number) => {
-    setCatalogPage(newPage);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (newPage > 1) {
+        next.set('page', String(newPage));
+      } else {
+        next.delete('page');
+      }
+      return next;
+    });
+    const catalogEl = document.getElementById('catalogo');
+    if (catalogEl) {
+      catalogEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const handleFeedPageChange = (newPage: number) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (newPage > 1) {
+        next.set('page', String(newPage));
+      } else {
+        next.delete('page');
+      }
+      return next;
+    });
     const catalogEl = document.getElementById('catalogo');
     if (catalogEl) {
       catalogEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -495,25 +603,51 @@ export default function DashboardPage() {
 
   const handleSearchChange = useCallback((nextQuery: string) => {
     setSearchQuery(nextQuery);
-    setCatalogPage(1);
   }, []);
 
-  const handleChipSelect = useCallback((chip: string) => {
-    setActiveChip((prev) => (prev === chip && chip !== 'Todos' ? 'Todos' : chip));
-    setCatalogPage(1);
-  }, []);
+  const handleChipSelect = useCallback(
+    (chip: string) => {
+      const nextChip = activeChip === chip && chip !== 'Todos' ? 'Todos' : chip;
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (nextChip !== 'Todos') {
+            next.set('chip', nextChip);
+          } else {
+            next.delete('chip');
+          }
+          next.delete('page');
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [activeChip, setSearchParams],
+  );
 
-  const handleMinRatingSelect = useCallback((nextMinRating: number | null) => {
-    setMinRating(nextMinRating);
-    setCatalogPage(1);
-  }, []);
+  const handleMinRatingSelect = useCallback(
+    (nextMinRating: number | null) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (nextMinRating !== null) {
+            next.set('rating', String(nextMinRating));
+          } else {
+            next.delete('rating');
+          }
+          next.delete('page');
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
 
   const handleResetFilters = useCallback(() => {
     setSearchQuery('');
-    setActiveChip('Todos');
-    setMinRating(null);
-    setCatalogPage(1);
-  }, []);
+    setSearchParams({}, { replace: true });
+  }, [setSearchParams]);
 
   return (
     <Box
@@ -680,7 +814,7 @@ export default function DashboardPage() {
         data-testid="sticky-search-bar"
         sx={{
           position: 'sticky',
-          top: '72px',
+          top: 'var(--ayvino-navbar-offset, 72px)',
           zIndex: 35,
           width: '100%',
           py: { xs: 1.5, sm: 2 },
@@ -700,7 +834,7 @@ export default function DashboardPage() {
               ? '0 14px 32px -18px rgba(0, 0, 0, 0.85)'
               : 'none',
           transition:
-            'background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease',
+            'top 300ms ease, background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease',
         }}
       >
         <Box sx={{ maxWidth: 1280, mx: 'auto' }}>
@@ -1120,7 +1254,7 @@ export default function DashboardPage() {
               </Stack>
             )}
 
-            {/* MODO REPOSO: Exploración progresiva agrupada por Bodegas + Comunidad fija */}
+            {/* MODO REPOSO: Exploración paginada por Bodegas (caché solo de páginas visitadas) */}
             {!isLoading && !fetchError && !isFiltering && feedWineryGroups.length > 0 && (
               <Stack spacing={7}>
                 {feedWineryGroups.map((group) => (
@@ -1138,47 +1272,49 @@ export default function DashboardPage() {
                   />
                 ))}
 
-                {feedHasMore && (
-                  <Box
-                    data-testid="feed-load-more"
+                {feedTotalPages > 1 && (
+                  <Stack
+                    component="nav"
+                    aria-label="Paginación de bodegas"
+                    direction={{ xs: 'column', sm: 'row' }}
+                    spacing={2}
                     sx={{
-                      display: 'flex',
-                      flexDirection: 'column',
                       alignItems: 'center',
-                      gap: 1.5,
-                      pt: 2,
+                      justifyContent: 'space-between',
+                      pt: 4,
+                      borderTop: '1px solid rgba(255, 255, 255, 0.08)',
                     }}
                   >
-                    {isFeedLoadingMore ? (
-                      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', color: '#a8a29e' }}>
-                        <CircularProgress size={18} sx={{ color: '#fecdd3' }} />
-                        <Typography variant="caption" sx={{ letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-                          Cargando más bodegas...
-                        </Typography>
-                      </Stack>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="outlined"
-                        onClick={() => setFeedPage((prev) => prev + 1)}
-                        sx={{
-                          borderRadius: 2.5,
-                          borderColor: 'rgba(255, 255, 255, 0.12)',
-                          bgcolor: '#1c1c22',
-                          color: '#e5e5e5',
-                          fontSize: '0.75rem',
-                          letterSpacing: '0.06em',
-                          textTransform: 'uppercase',
-                          '&:hover': {
-                            bgcolor: 'rgba(255, 255, 255, 0.08)',
-                            borderColor: 'rgba(255, 255, 255, 0.22)',
-                          },
-                        }}
-                      >
-                        Cargar más bodegas
-                      </Button>
-                    )}
-                  </Box>
+                    <Typography variant="caption" sx={{ color: '#a3a3a3' }}>
+                      Página{' '}
+                      <Box component="span" sx={{ fontFamily: 'monospace', color: '#e5e5e5' }}>
+                        {feedPage}
+                      </Box>{' '}
+                      de{' '}
+                      <Box component="span" sx={{ fontFamily: 'monospace', color: '#e5e5e5' }}>
+                        {feedTotalPages}
+                      </Box>
+                    </Typography>
+
+                    <Pagination
+                      count={feedTotalPages}
+                      page={feedPage}
+                      onChange={(_event, page) => handleFeedPageChange(page)}
+                      shape="rounded"
+                      color="primary"
+                      sx={{
+                        '& .MuiPaginationItem-root': {
+                          color: '#a3a3a3',
+                          borderColor: 'rgba(255,255,255,0.08)',
+                        },
+                        '& .MuiPaginationItem-root.Mui-selected': {
+                          bgcolor: '#722f37',
+                          color: '#fff',
+                          '&:hover': { bgcolor: '#881337' },
+                        },
+                      }}
+                    />
+                  </Stack>
                 )}
               </Stack>
             )}
@@ -1220,6 +1356,7 @@ export default function DashboardPage() {
           } else {
             setStockCount((prev) => prev + payload.units);
           }
+          setFeedPagesCache({});
           setReloadKey((prev) => prev + 1);
         }}
       />

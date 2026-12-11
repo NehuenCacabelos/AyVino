@@ -68,8 +68,9 @@ export default function WineryBlock({
   const totalPages = Math.max(1, Math.ceil(wines.length / itemsPerPage));
   // Derivación segura del índice actual sin almacenar estado duplicado
   const safePage = Math.min(currentPage, totalPages - 1);
-  const startIndex = safePage * itemsPerPage;
-  const visibleWines = wines.slice(startIndex, startIndex + itemsPerPage);
+  const winePages = Array.from({ length: totalPages }, (_, pageIndex) =>
+    wines.slice(pageIndex * itemsPerPage, (pageIndex + 1) * itemsPerPage),
+  );
 
   const handleToggleFavorite = (targetWine: DashboardWine, nextState: boolean) => {
     const wineKey = targetWine.id || targetWine.name;
@@ -194,28 +195,43 @@ export default function WineryBlock({
           </button>
         )}
 
-        {/* Grilla de Vinos (Key dinámico por página para animación limpia) */}
-        <ul
-          key={`page-${safePage}`}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"
-        >
-          {visibleWines.map((wine) => {
-            const wineKey = wine.id || wine.name;
-            const isFav = favorites[wineKey] ?? Boolean(wine.isFavorite);
+        {/* Viewport del Carrusel con desplazamiento horizontal animado */}
+        <div className="overflow-hidden py-2 -my-2">
+          <div
+            className="flex transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            style={{ transform: `translateX(-${safePage * 100}%)` }}
+          >
+            {winePages.map((pageWines, pageIndex) => {
+              const isCurrentSlide = pageIndex === safePage;
 
-            return (
-              <DashboardWineCard
-                key={wine.id ?? `${wine.winery}-${wine.name}-${wine.vintage}`}
-                wine={{
-                  ...wine,
-                  isFavorite: isFav,
-                }}
-                onAddToCellar={onAddToCellar}
-                onToggleFavorite={handleToggleFavorite}
-              />
-            );
-          })}
-        </ul>
+              return (
+                <ul
+                  key={`slide-${name}-${pageIndex}`}
+                  aria-hidden={!isCurrentSlide}
+                  inert={!isCurrentSlide ? true : undefined}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 w-full shrink-0"
+                >
+                  {pageWines.map((wine) => {
+                    const wineKey = wine.id || wine.name;
+                    const isFav = favorites[wineKey] ?? Boolean(wine.isFavorite);
+
+                    return (
+                      <DashboardWineCard
+                        key={wine.id ?? `${wine.winery}-${wine.name}-${wine.vintage}`}
+                        wine={{
+                          ...wine,
+                          isFavorite: isFav,
+                        }}
+                        onAddToCellar={onAddToCellar}
+                        onToggleFavorite={handleToggleFavorite}
+                      />
+                    );
+                  })}
+                </ul>
+              );
+            })}
+          </div>
+        </div>
 
         {/* Flecha Flotante Derecha */}
         {safePage < totalPages - 1 && (

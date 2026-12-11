@@ -1542,12 +1542,28 @@ export default function WineDetailView({
         
         {/* Navegación de Retorno Minimalista */}
         <div className="mb-8">
-          <Link
-            to={ownerMode ? ownerBackTo : isWineryViewer ? '/bodega/dashboard' : '/dashboard#catalogo'}
-            className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-neutral-400 hover:text-white transition-colors"
-          >
-            {isWineryViewer && !ownerMode ? '← Volver al panel' : '← Volver a explorar'}
-          </Link>
+          {ownerMode ? (
+            <Link
+              to={ownerBackTo}
+              className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-neutral-400 hover:text-white transition-colors"
+            >
+              ← Volver a explorar
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                if (window.history.length > 1) {
+                  navigate(-1);
+                } else {
+                  navigate(isWineryViewer ? '/bodega/dashboard' : '/dashboard');
+                }
+              }}
+              className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-neutral-400 hover:text-white transition-colors cursor-pointer"
+            >
+              {isWineryViewer ? '← Volver al panel' : '← Volver'}
+            </button>
+          )}
         </div>
 
         {/* 1. SECCIÓN PRINCIPAL: Grid de 2 Columnas Balanceado (5 y 7) */}

@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
-import DashboardPage from '@/pages/DashboardPage';
+import DashboardPage, { resetDashboardFeedSession } from '@/pages/DashboardPage';
 import QuickAddBottleModal from '@/features/cava/components/QuickAddBottleModal';
 import * as catalogApi from '@/features/dashboard/api/catalogApi';
 import * as grapesCache from '@/features/cava/api/grapesCatalogCache';
@@ -60,6 +60,7 @@ function DashboardHarness() {
 describe('Dashboard: Feed con seed estable, Comunidad, Puntaje y Alta Comunitaria', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetDashboardFeedSession();
     mockClient.get.mockResolvedValue({ data: [] });
     vi.spyOn(grapesCache, 'fetchGrapesCatalogOnce').mockResolvedValue([
       { id: 1, name: 'Malbec', wineType: 'Red' },
@@ -174,12 +175,22 @@ describe('Dashboard: Feed con seed estable, Comunidad, Puntaje y Alta Comunitari
 
     const seedsUsed = new Set(getFeedSpy.mock.calls.map(([p]) => p?.seed));
     expect(seedsUsed.size).toBe(1);
+    const callsAfterPage1 = getFeedSpy.mock.calls.length;
 
-    fireEvent.click(screen.getByRole('button', { name: /Cargar más bodegas/i }));
+    const page2Btn = screen.getByRole('button', { name: /Go to page 2/i });
+    fireEvent.click(page2Btn);
     expect(await screen.findByText('Bodega Página 2')).toBeInTheDocument();
 
     const seedsAfterPage2 = new Set(getFeedSpy.mock.calls.map(([p]) => p?.seed));
     expect(seedsAfterPage2.size).toBe(1);
+    const callsAfterPage2 = getFeedSpy.mock.calls.length;
+    expect(callsAfterPage2).toBe(callsAfterPage1 + 1);
+
+    // Volver a página 1 usa caché en memoria sin disparar otro request
+    const page1Btn = screen.getByRole('button', { name: /Go to page 1/i });
+    fireEvent.click(page1Btn);
+    expect(await screen.findByText('Bodega Aleatoria 1')).toBeInTheDocument();
+    expect(getFeedSpy.mock.calls.length).toBe(callsAfterPage2);
   });
 
   it('filtra por puntaje ★ 4.5+ combinado y muestra CTA "Crear vino de comunidad" al final de resultados', async () => {
