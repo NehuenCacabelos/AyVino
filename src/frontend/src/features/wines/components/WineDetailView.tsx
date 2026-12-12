@@ -2302,8 +2302,9 @@ export default function WineDetailView({
               </div>
             </div>
 
-            {/* Maridajes Sugeridos (compacto debajo de Perfil Sensorial) */}
-            <div className={`space-y-3 pt-1${isEditing ? ' relative' : ''}`}>
+            {/* Maridajes Sugeridos (compacto debajo de Perfil Sensorial; oculto en lectura si no hay maridajes) */}
+            {(isEditing || wine.pairings.length > 0) && (
+              <div className={`space-y-3 pt-1${isEditing ? ' relative' : ''}`}>
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-medium tracking-wider uppercase text-neutral-400 font-mono">
                   Maridajes Sugeridos
@@ -2437,7 +2438,8 @@ export default function WineDetailView({
                   ))}
                 </div>
               )}
-            </div>
+              </div>
+            )}
 
             {/* Barra de Acciones en el flujo del formulario (debajo de Maridajes sugeridos) */}
             {((ownerMode && isRealWine) || isNewMode) && (
