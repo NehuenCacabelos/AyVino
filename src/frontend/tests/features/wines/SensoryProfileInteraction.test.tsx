@@ -276,4 +276,25 @@ describe('SensoryProfileInteraction', () => {
       expect(screen.getByText(/se creó el vino, pero no se pudo guardar el perfil sensorial/i)).toBeInTheDocument();
     });
   });
+
+  it('muestra etiqueta de origen, guion para ejes sin dato y elimina dictamen hardcodeado', async () => {
+    render(
+      <MemoryRouter>
+        <WineDetailView wine={mockWine} isRealWine={true} rawVintages={mockRawVintages} />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/estimado por varietal/i)).toBeInTheDocument();
+    });
+
+    // Los 3 ejes con source 'None' muestran '—' en lugar de valores inventados
+    const dashes = screen.getAllByText('—');
+    expect(dashes.length).toBeGreaterThanOrEqual(3);
+
+    // El dictamen hardcodeado ya no existe
+    expect(
+      screen.queryByText(/expresión de gran tensión y concentración/i)
+    ).not.toBeInTheDocument();
+  });
 });

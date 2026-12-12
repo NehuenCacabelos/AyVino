@@ -1,17 +1,14 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import {
-  MapPin,
   BookmarkPlus,
   Share2,
   Edit3,
-  ShieldCheck,
   CheckCircle2,
   Flame,
   Utensils,
   Sparkles,
   Soup,
-  ExternalLink,
   Send,
   X,
   ArrowUpRight,
@@ -22,7 +19,23 @@ import {
   Search,
   AlertCircle,
   Loader2,
+  Info,
 } from 'lucide-react';
+import {
+  Avatar,
+  Box,
+  Button,
+  Chip,
+  Divider,
+  LinearProgress,
+  MenuItem,
+  Rating,
+  Select,
+  Stack,
+  TextField,
+  Tooltip,
+  Typography,
+} from '@mui/material';
 import type { EditorialWine, WineReviewItem, WineVintageDetail } from '../data/editorialWines';
 import { useAuth } from '../../auth';
 import { useOptionalWinery } from '../../winery/context/WineryContext';
@@ -45,9 +58,8 @@ import {
 import { resolveBottleKind, type DashboardWine } from '../../../types/wine';
 import { imageUrl } from '../../../lib/image';
 import WineBottleSilhouette from './WineBottleSilhouette';
-import { createReview, updateReview, getMyVintageReview } from '../api/reviewsApi';
+import { createReview, updateReview, deleteReview, getMyVintageReview } from '../api/reviewsApi';
 import type { ReviewResponseDto } from '../types/review';
-import RatingInput from '../../../components/RatingInput';
 import { formatRating, normalizeRating } from '../../../lib/formatRating';
 import WineEditBar from './WineEditBar';
 import {
@@ -118,35 +130,38 @@ function getPairingIcon(iconName?: string) {
 }
 
 function WineSensoryRadarChart({ attributes }: { attributes: SensoryAttribute[] }) {
-  const size = 260;
-  const center = size / 2;
-  const maxRadius = 88;
+  const width = 290;
+  const height = 175;
+  const centerX = width / 2;
+  const centerY = height / 2;
+  const maxRadius = 56;
   const count = attributes.length;
 
   const rings = [0.2, 0.4, 0.6, 0.8, 1.0];
 
   const getCoordinates = (index: number, ratio: number) => {
-    const angle = index * (2 * Math.PI / count) - Math.PI / 2;
+    const angle = index * ((2 * Math.PI) / count) - Math.PI / 2;
     const r = maxRadius * ratio;
     return {
-      x: center + r * Math.cos(angle),
-      y: center + r * Math.sin(angle),
+      x: centerX + r * Math.cos(angle),
+      y: centerY + r * Math.sin(angle),
     };
   };
 
   const dataPolygonPoints = attributes
     .map((attr, i) => {
-      const ratio = Math.max(0.1, Math.min(1.0, attr.value / 5.0));
+      const hasData = attr.source !== 'None' && attr.value > 0;
+      const ratio = hasData ? Math.max(0.1, Math.min(1.0, attr.value / 5.0)) : 0.08;
       const { x, y } = getCoordinates(i, ratio);
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     })
     .join(' ');
 
   return (
-    <div className="relative flex flex-col items-center justify-center">
+    <div className="relative flex flex-col items-center justify-center w-full">
       <svg
-        viewBox={`0 0 ${size} ${size}`}
-        className="w-full max-w-[270px] h-auto drop-shadow-lg"
+        viewBox={`0 0 ${width} ${height}`}
+        className="w-full max-w-[270px] h-[160px] drop-shadow-lg overflow-visible"
         aria-label="Gráfico de telaraña del perfil sensorial del vino"
       >
         {rings.map((ringRatio, rIdx) => {
@@ -173,8 +188,8 @@ function WineSensoryRadarChart({ attributes }: { attributes: SensoryAttribute[] 
           return (
             <line
               key={i}
-              x1={center}
-              y1={center}
+              x1={centerX}
+              y1={centerY}
               x2={x}
               y2={y}
               stroke="#2c2c34"
@@ -192,6 +207,7 @@ function WineSensoryRadarChart({ attributes }: { attributes: SensoryAttribute[] 
         />
 
         {attributes.map((attr, i) => {
+          if (attr.source === 'None' || attr.value <= 0) return null;
           const ratio = Math.max(0.1, Math.min(1.0, attr.value / 5.0));
           const { x, y } = getCoordinates(i, ratio);
           return (
@@ -208,11 +224,11 @@ function WineSensoryRadarChart({ attributes }: { attributes: SensoryAttribute[] 
         })}
 
         {attributes.map((attr, i) => {
-          const { x, y } = getCoordinates(i, 1.25);
-          const isTop = y < center - 10;
-          const isBottom = y > center + 10;
-          const isRight = x > center + 10;
-          const isLeft = x < center - 10;
+          const { x, y } = getCoordinates(i, 1.24);
+          const isTop = y < centerY - 10;
+          const isBottom = y > centerY + 10;
+          const isRight = x > centerX + 10;
+          const isLeft = x < centerX - 10;
 
           let textAnchor: 'middle' | 'start' | 'end' = 'middle';
           if (isRight) textAnchor = 'start';
@@ -222,9 +238,9 @@ function WineSensoryRadarChart({ attributes }: { attributes: SensoryAttribute[] 
             <text
               key={i}
               x={x}
-              y={y + (isTop ? -2 : isBottom ? 8 : 4)}
+              y={y + (isTop ? -3 : isBottom ? 9 : 4)}
               textAnchor={textAnchor}
-              className="fill-neutral-400 font-mono text-[9px] uppercase tracking-wider select-none font-medium"
+              className="fill-neutral-400 font-mono text-[10px] uppercase tracking-wider select-none font-medium"
             >
               {attr.label}
             </text>
@@ -311,9 +327,11 @@ export default function WineDetailView({
     return wine.vintages[0]?.year ?? (isNewMode ? ('' as unknown as number) : 2020);
   });
   const [toast, setToast] = useState<ToastState | null>(null);
-  const [starFilter, setStarFilter] = useState<'all' | '5' | '4' | '3'>('all');
+  const [starFilter, setStarFilter] = useState<'all' | '5' | '4' | '3' | '2' | '1'>('all');
+  const [reviewSort, setReviewSort] = useState<'newest' | 'highest' | 'lowest'>('newest');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [isReviewFormOpen, setIsReviewFormOpen] = useState<boolean>(false);
+  const [isDeletingReview, setIsDeletingReview] = useState<boolean>(false);
 
   // Hook para alta rápida en cava (vino real)
   const {
@@ -332,7 +350,7 @@ export default function WineDetailView({
 
   // Formulario de reseña única por cosecha
   const [existingReview, setExistingReview] = useState<ReviewResponseDto | null>(null);
-  const [newReviewRating, setNewReviewRating] = useState<number>(4.5);
+  const [newReviewRating, setNewReviewRating] = useState<number>(0);
   const [newReviewComment, setNewReviewComment] = useState<string>('');
 
   // Reseñas añadidas localmente en modo editorial
@@ -1270,11 +1288,44 @@ export default function WineDetailView({
     wine.type,
   ]);
 
+  const sensoryOriginLabel = useMemo(() => {
+    if (sensoryAttributes.some((a) => a.source === 'Winery')) return 'Declarado por bodega';
+    if (sensoryAttributes.some((a) => a.source === 'Calculated')) return 'Estimado por varietal';
+    if (sensoryAttributes.some((a) => a.source === 'Fallback')) return 'Referencia por tipo';
+    return 'Pendiente de cata';
+  }, [sensoryAttributes]);
+
+  const ratingDistribution = useMemo(() => {
+    const total = reviews.length;
+    return ([5, 4, 3, 2, 1] as const).map((star) => {
+      const count = reviews.filter(
+        (rev) => Math.min(5, Math.max(1, Math.floor(rev.rating))) === star
+      ).length;
+      const percentage = total > 0 ? Math.round((count / total) * 100) : 0;
+      return { star, count, percentage };
+    });
+  }, [reviews]);
+
+  const communityReviews = useMemo(() => {
+    if (!existingReview) return reviews;
+    return reviews.filter((rev) => String(rev.id) !== String(existingReview.id));
+  }, [reviews, existingReview]);
+
   const filteredReviews = useMemo(() => {
-    if (starFilter === 'all') return reviews;
-    const targetStar = parseInt(starFilter, 10);
-    return reviews.filter((rev) => Math.floor(rev.rating) === targetStar);
-  }, [reviews, starFilter]);
+    const byStar =
+      starFilter === 'all'
+        ? communityReviews
+        : communityReviews.filter((rev) => {
+            const targetStar = parseInt(starFilter, 10);
+            return Math.min(5, Math.max(1, Math.floor(rev.rating))) === targetStar;
+          });
+
+    return [...byStar].sort((a, b) => {
+      if (reviewSort === 'highest') return b.rating - a.rating;
+      if (reviewSort === 'lowest') return a.rating - b.rating;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+  }, [communityReviews, starFilter, reviewSort]);
 
   const totalPages = Math.max(1, Math.ceil(filteredReviews.length / REVIEWS_PER_PAGE));
 
@@ -1438,14 +1489,14 @@ export default function WineDetailView({
                 setNewReviewRating(review.rating);
                 setNewReviewComment(review.comment || '');
               } else {
-                setNewReviewRating(4.5);
+                setNewReviewRating(0);
                 setNewReviewComment('');
               }
             })
             .catch(() => {
               if (!isMounted) return;
               setExistingReview(null);
-              setNewReviewRating(4.5);
+              setNewReviewRating(0);
               setNewReviewComment('');
             });
         }
@@ -1471,9 +1522,10 @@ export default function WineDetailView({
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newReviewComment.trim()) return;
+    if (newReviewRating < 1) return;
 
     const normalizedRating = normalizeRating(newReviewRating);
+    const trimmedComment = newReviewComment.trim();
 
     if (isRealWine) {
       try {
@@ -1482,13 +1534,13 @@ export default function WineDetailView({
         if (existingReview) {
           savedReview = await updateReview(existingReview.id, {
             rating: normalizedRating,
-            comment: newReviewComment.trim(),
+            comment: trimmedComment || undefined,
           });
         } else {
           savedReview = await createReview({
             wineVintageId: vintageId,
             rating: normalizedRating,
-            comment: newReviewComment.trim(),
+            comment: trimmedComment || undefined,
           });
         }
         setExistingReview(savedReview);
@@ -1515,12 +1567,34 @@ export default function WineDetailView({
       vintageYear: activeVintage.year,
       rating: normalizedRating,
       createdAt: new Date().toISOString().split('T')[0],
-      comment: newReviewComment.trim(),
+      comment: trimmedComment,
     };
 
     setSubmittedReviews((prev) => [createdReview, ...prev]);
     setIsReviewFormOpen(false);
+    setNewReviewRating(0);
+    setNewReviewComment('');
     showToast(`¡Tu reseña (${formatRating(normalizedRating)} ★) fue guardada!`);
+  };
+
+  const handleDeleteMyReview = async () => {
+    if (!existingReview || !isRealWine) return;
+    setIsDeletingReview(true);
+    try {
+      await deleteReview(existingReview.id);
+      setExistingReview(null);
+      setNewReviewRating(0);
+      setNewReviewComment('');
+      setIsReviewFormOpen(false);
+      showToast('Tu opinión fue eliminada.');
+      if (onReviewPublished) {
+        await onReviewPublished();
+      }
+    } catch {
+      showToast('No se pudo eliminar tu opinión.');
+    } finally {
+      setIsDeletingReview(false);
+    }
   };
 
   const [imageError, setImageError] = useState(false);
@@ -1570,9 +1644,9 @@ export default function WineDetailView({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           
           {/* ========================================================= */}
-          {/* COLUMNA IZQUIERDA (lg:col-span-5): Botella, Acciones & Bodega */}
+          {/* COLUMNA IZQUIERDA (lg:col-span-5): Botella, Acciones & Añadas */}
           {/* ========================================================= */}
-          <aside className="lg:col-span-5 flex flex-col lg:sticky lg:top-28 space-y-6">
+          <aside className="lg:col-span-5 flex flex-col space-y-6">
             
             {/* Contenedor Visual de la Botella (Escenario 4:5 blanco con esquinas redondeadas y overflow-hidden) */}
             <div
@@ -1734,92 +1808,6 @@ export default function WineDetailView({
                 </div>
               )}
             </div>
-
-            {/* Bloque Espacioso de Bodega & Terruño */}
-            <div
-              {...(wineryId
-                ? {
-                    onClick: (e: React.MouseEvent) => {
-                      if ((e.target as HTMLElement).closest('a')) return;
-                      navigate(`/bodegas/${wineryId}`);
-                    },
-                    className:
-                      'rounded-lg bg-neutral-900/40 border border-neutral-800/80 p-6 space-y-4 cursor-pointer hover:border-neutral-700/80 transition-colors',
-                  }
-                : {
-                    className:
-                      'rounded-lg bg-neutral-900/40 border border-neutral-800/80 p-6 space-y-4',
-                  })}
-            >
-              <span className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 block font-medium">
-                Bodega Elaboradora
-              </span>
-
-              {wine.winery ? (
-                <div className="space-y-3">
-                  <div>
-                    <h3 className="font-serif text-2xl text-neutral-100 font-semibold tracking-tight hover:text-amber-200 transition-colors cursor-pointer flex items-center justify-between group/winery">
-                      {wineryId ? (
-                        <Link
-                          to={`/bodegas/${wineryId}`}
-                          className="hover:underline flex items-center justify-between w-full"
-                        >
-                          <span>{wine.winery.name}</span>
-                          <ArrowUpRight className="w-4 h-4 text-neutral-500 group-hover/winery:text-amber-200 transition-transform group-hover/winery:translate-x-0.5 group-hover/winery:-translate-y-0.5" />
-                        </Link>
-                      ) : (
-                        <>
-                          <span>{wine.winery.name}</span>
-                          <ArrowUpRight className="w-4 h-4 text-neutral-500 group-hover/winery:text-amber-200 transition-transform group-hover/winery:translate-x-0.5 group-hover/winery:-translate-y-0.5" />
-                        </>
-                      )}
-                    </h3>
-                    <p className="text-xs text-neutral-400 flex items-center gap-1.5 font-sans mt-1">
-                      <MapPin className="w-3.5 h-3.5 text-rose-300" />
-                      <span>{wine.winery.region}</span>
-                    </p>
-                  </div>
-
-                  <div className="pt-2 border-t border-neutral-800/80 flex flex-col gap-2 text-xs font-mono text-neutral-400">
-                    <div className="flex items-center justify-between">
-                      <span>Fundación histórica:</span>
-                      <strong className="text-neutral-200 font-normal">{wine.winery.foundedYear}</strong>
-                    </div>
-                    <div className="flex items-center gap-2 text-amber-300/90 text-[11px]">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                      <span>Trazabilidad de origen verificada</span>
-                    </div>
-                  </div>
-
-                  {wine.winery.websiteUrl && (
-                    <div className="pt-1">
-                      <a
-                        href={wine.winery.websiteUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs text-rose-300 hover:text-white transition-colors font-mono tracking-wider"
-                      >
-                        <span>Sitio web oficial</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="space-y-2 text-xs text-neutral-400">
-                  <p className="font-serif text-xl text-neutral-200">{wine.wineryNameText}</p>
-                  <p className="text-neutral-500 text-[11px] font-sans">
-                    Productor artesanal independiente registrado en AyVino.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Sello de trazabilidad al pie */}
-            <p className="text-[11px] text-neutral-500 font-mono text-center flex items-center justify-center gap-1.5 pt-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-neutral-400" />
-              <span>Trazabilidad y estiba enológica garantizada por AyVino</span>
-            </p>
           </aside>
 
           {/* ========================================================= */}
@@ -1923,44 +1911,56 @@ export default function WineDetailView({
                 </h1>
               )}
 
-              <p className="text-sm text-neutral-400 font-sans">
-                Elaborado por {wineryId ? (
+              <p className="text-sm sm:text-base text-neutral-400 font-sans flex flex-wrap items-center gap-1.5">
+                <span>Elaborado por</span>
+                {wineryId ? (
                   <Link
                     to={`/bodegas/${wineryId}`}
-                    className="text-neutral-200 font-medium hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 text-amber-200 hover:text-amber-100 font-medium underline-offset-4 hover:underline transition-colors cursor-pointer group/winery-link"
                   >
-                    {wine.winery?.name || wine.wineryNameText}
+                    <span>{wine.winery?.name || wine.wineryNameText}</span>
+                    <ArrowUpRight className="w-4 h-4 text-amber-300/80 group-hover/winery-link:translate-x-0.5 group-hover/winery-link:-translate-y-0.5 transition-transform" />
                   </Link>
-                ) : <span className="text-neutral-200 font-medium">{wine.winery?.name || wine.wineryNameText}</span>}
+                ) : (
+                  <span className="text-neutral-200 font-medium">{wine.winery?.name || wine.wineryNameText}</span>
+                )}
+                {wine.winery?.region && (
+                  <>
+                    <span className="text-neutral-600" aria-hidden="true">·</span>
+                    <span className="text-xs font-mono text-neutral-500">
+                      {wine.winery.region}
+                    </span>
+                  </>
+                )}
               </p>
             </header>
 
             {/* Tira de Especificaciones Técnicas */}
             <div className="flex flex-wrap items-center gap-x-8 gap-y-4 py-3 border-y border-neutral-800/80">
               <div className="flex flex-col gap-0.5">
-                <span className="text-[10px] uppercase tracking-widest text-neutral-400 font-mono">
+                <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
                   Calificación
                 </span>
                 <div className="flex items-center gap-1.5 whitespace-nowrap">
                   {averageRating ? (
                     <>
-                      <span className="text-sm font-medium text-neutral-200 font-mono">
+                      <span className="text-base font-semibold text-neutral-100 font-mono">
                         {formatRating(parseFloat(averageRating))}
                       </span>
-                      <span className="text-amber-400 text-xs">★</span>
-                      <span className="text-[11px] font-mono text-neutral-500">
+                      <span className="text-amber-400 text-sm">★</span>
+                      <span className="text-xs font-mono text-neutral-500">
                         ({reviews.length})
                       </span>
                     </>
                   ) : (
-                    <span className="text-xs font-mono text-neutral-500">Sin calificar</span>
+                    <span className="text-sm font-mono text-neutral-500">Sin calificar</span>
                   )}
                 </div>
               </div>
 
               {/* Graduación */}
               <div className="flex flex-col gap-0.5">
-                <span className="text-[10px] uppercase tracking-widest text-neutral-400 font-mono">
+                <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
                   Graduación
                 </span>
                 {isEditing ? (
@@ -1969,11 +1969,11 @@ export default function WineDetailView({
                     value={activeVintageDraft.alcoholContent}
                     onChange={(e) => updateActiveVintageDraft({ alcoholContent: e.target.value })}
                     placeholder="14.5% Vol."
-                    className="w-28 text-sm font-medium text-neutral-200 font-mono bg-neutral-900/60 border border-neutral-700 rounded px-2 py-0.5 focus:border-rose-500 focus:outline-none"
+                    className="w-28 text-base font-semibold text-neutral-100 font-mono bg-neutral-900/60 border border-neutral-700 rounded px-2 py-0.5 focus:border-rose-500 focus:outline-none"
                     aria-label="Graduación alcohólica"
                   />
                 ) : (
-                  <span className="text-sm font-medium text-neutral-200 font-mono whitespace-nowrap">
+                  <span className="text-base font-semibold text-neutral-100 font-mono whitespace-nowrap">
                     {activeVintage.alcoholContent}
                   </span>
                 )}
@@ -1981,7 +1981,7 @@ export default function WineDetailView({
 
               {/* Servicio */}
               <div className="flex flex-col gap-0.5">
-                <span className="text-[10px] uppercase tracking-widest text-neutral-400 font-mono">
+                <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
                   Servicio
                 </span>
                 {isEditing ? (
@@ -1990,11 +1990,11 @@ export default function WineDetailView({
                     value={activeVintageDraft.servingTemperature}
                     onChange={(e) => updateActiveVintageDraft({ servingTemperature: e.target.value })}
                     placeholder="16°C – 18°C"
-                    className="w-28 text-sm font-medium text-neutral-200 font-mono bg-neutral-900/60 border border-neutral-700 rounded px-2 py-0.5 focus:border-rose-500 focus:outline-none"
+                    className="w-28 text-base font-semibold text-neutral-100 font-mono bg-neutral-900/60 border border-neutral-700 rounded px-2 py-0.5 focus:border-rose-500 focus:outline-none"
                     aria-label="Temperatura de servicio"
                   />
                 ) : (
-                  <span className="text-sm font-medium text-neutral-200 font-mono whitespace-nowrap">
+                  <span className="text-base font-semibold text-neutral-100 font-mono whitespace-nowrap">
                     {activeVintage.servingTemperature}
                   </span>
                 )}
@@ -2002,7 +2002,7 @@ export default function WineDetailView({
 
               {/* Guarda */}
               <div className="flex flex-col gap-0.5">
-                <span className="text-[10px] uppercase tracking-widest text-neutral-400 font-mono">
+                <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
                   Guarda
                 </span>
                 {isEditing ? (
@@ -2011,11 +2011,11 @@ export default function WineDetailView({
                     value={activeVintageDraft.agingAdvice}
                     onChange={(e) => updateActiveVintageDraft({ agingAdvice: e.target.value })}
                     placeholder="10 a 15 años."
-                    className="w-36 text-sm font-medium text-neutral-200 font-mono bg-neutral-900/60 border border-neutral-700 rounded px-2 py-0.5 focus:border-rose-500 focus:outline-none"
+                    className="w-36 text-base font-semibold text-neutral-100 font-mono bg-neutral-900/60 border border-neutral-700 rounded px-2 py-0.5 focus:border-rose-500 focus:outline-none"
                     aria-label="Consejo de guarda"
                   />
                 ) : (
-                  <span className="text-sm font-medium text-neutral-200 font-mono whitespace-nowrap">
+                  <span className="text-base font-semibold text-neutral-100 font-mono whitespace-nowrap">
                     {getConciseAging(activeVintage.agingAdvice)}
                   </span>
                 )}
@@ -2173,29 +2173,137 @@ export default function WineDetailView({
               )}
             </div>
 
-            {/* Descripción & Terruño */}
-            <div className="space-y-3">
-              <h2 className="text-sm font-medium tracking-wider uppercase text-neutral-400 font-mono">
-                Descripción & Terruño
-              </h2>
-              {isEditing ? (
-                <textarea
-                  rows={4}
-                  value={draftDescription}
-                  onChange={(e) => setDraftDescription(e.target.value)}
-                  placeholder="Describí las características de la etiqueta, su elaboración y terruño..."
-                  className="w-full text-base text-neutral-300 leading-relaxed font-sans font-light bg-neutral-900/60 border border-neutral-700 rounded p-3 focus:border-rose-500 focus:outline-none"
-                  aria-label="Descripción del vino"
-                />
-              ) : (
-                <p className="text-base text-neutral-300 leading-relaxed font-sans font-light">
-                  {wine.description}
-                </p>
-              )}
+            {/* Perfil Sensorial Enológico (Compacto y apaisado: Radar a la izquierda + Barras a la derecha) */}
+            <div className="rounded-lg bg-neutral-900/40 border border-neutral-800/80 p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800/80 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <Activity className="w-4 h-4 text-rose-300" />
+                  <h3 className="font-mono text-xs uppercase tracking-wider text-neutral-300 font-semibold">
+                    Perfil Sensorial
+                  </h3>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-neutral-800/80 border border-neutral-700/60 text-neutral-400">
+                    {sensoryOriginLabel}
+                  </span>
+                </div>
+                <span className="text-[10px] font-mono text-neutral-500 uppercase">
+                  Escala 1 a 5
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+                {/* Gráfico Radar SVG (Izquierda) */}
+                <div className="md:col-span-6 flex items-center justify-center">
+                  <WineSensoryRadarChart attributes={sensoryAttributes} />
+                </div>
+
+                {/* Desglose de Atributos (Derecha) */}
+                <div className="md:col-span-6 space-y-2">
+                  {sensoryAttributes.map((attr) => {
+                    const isEditingMode = isEditing || isNewMode;
+                    const isPending = !isEditingMode && attr.source === 'None';
+                    const tooltipText = attr.description ?? '';
+
+                    const labelWithTooltip = (
+                      <Tooltip title={tooltipText} arrow placement="top">
+                        <span
+                          tabIndex={0}
+                          className="inline-flex items-center gap-1 cursor-help border-b border-dotted border-neutral-600/80 hover:border-rose-300/70 transition-colors focus:outline-none focus:text-rose-200"
+                        >
+                          <span>{attr.label}</span>
+                          <Info className="w-3 h-3 text-neutral-500" aria-hidden="true" />
+                        </span>
+                      </Tooltip>
+                    );
+
+                    if (!isEditingMode) {
+                      return (
+                        <div key={attr.key} className="flex items-center justify-between text-xs font-mono text-neutral-300">
+                          {labelWithTooltip}
+                          <div className="flex items-center gap-2">
+                            <div
+                              className="w-24 h-1.5 rounded-full bg-neutral-800 overflow-hidden"
+                              title={isPending ? 'Pendiente de cata' : undefined}
+                            >
+                              <div
+                                className="h-full bg-gradient-to-r from-rose-900 to-rose-400 rounded-full transition-all duration-500"
+                                style={{ width: isPending ? '0%' : `${(attr.value / 5) * 100}%` }}
+                              />
+                            </div>
+                            <span
+                              className={`font-semibold w-7 text-right ${
+                                isPending ? 'text-neutral-500' : 'text-neutral-200'
+                              }`}
+                              title={isPending ? 'Pendiente de cata' : undefined}
+                            >
+                              {isPending ? '—' : attr.value.toFixed(1)}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    const hasManual = activeVintageDraft.sensory?.[attr.key as SensoryAxisKey] != null;
+                    const showCalculated =
+                      (attr.key === 'body' || attr.key === 'tannins' || attr.key === 'acidity') &&
+                      attr.calculatedValue != null;
+
+                    return (
+                      <div key={attr.key} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs font-mono text-neutral-300">
+                          <div className="flex items-center gap-2">
+                            {labelWithTooltip}
+                            {hasManual && (
+                              <button
+                                type="button"
+                                onClick={() => handleSensoryReset(attr.key as SensoryAxisKey)}
+                                className="text-[10px] text-neutral-400 hover:text-rose-400 underline cursor-pointer"
+                              >
+                                Restablecer
+                              </button>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <div className="w-20 h-1 rounded-full bg-neutral-800 overflow-hidden">
+                              <div
+                                className="h-full bg-gradient-to-r from-rose-900 to-rose-400 rounded-full"
+                                style={{ width: `${(attr.value / 5) * 100}%` }}
+                              />
+                            </div>
+                            <span className="text-neutral-200 font-semibold w-7 text-right">
+                              {attr.value.toFixed(1)}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="pt-0.5">
+                          <input
+                            type="range"
+                            min="1.0"
+                            max="5.0"
+                            step="0.1"
+                            value={attr.value || 1.0}
+                            onChange={(e) =>
+                              handleSensoryChange(attr.key as SensoryAxisKey, parseFloat(e.target.value))
+                            }
+                            aria-label={`Ajustar ${attr.label}`}
+                            className="w-full h-1 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-rose-500"
+                          />
+                        </div>
+
+                        {showCalculated && (
+                          <span className="text-[10px] text-neutral-400 font-mono block">
+                            Calculado desde las uvas: {attr.calculatedValue!.toFixed(1).replace('.', ',')}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
-            {/* Maridajes Sugeridos */}
-            <div className={`space-y-3 pt-2${isEditing ? ' relative' : ''}`}>
+            {/* Maridajes Sugeridos (compacto debajo de Perfil Sensorial) */}
+            <div className={`space-y-3 pt-1${isEditing ? ' relative' : ''}`}>
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-medium tracking-wider uppercase text-neutral-400 font-mono">
                   Maridajes Sugeridos
@@ -2234,7 +2342,7 @@ export default function WineDetailView({
                     </button>
                   </div>
 
-                  {/* Panel Flotante de Catálogo de Maridajes (Posición absoluta para no empujar contenido) */}
+                  {/* Panel Flotante de Catálogo de Maridajes */}
                   {isPairingPanelOpen && (
                     <div className="absolute left-0 top-full mt-2 z-40 w-full sm:w-96 bg-[#121015] border border-neutral-700 rounded-lg p-4 shadow-2xl space-y-3 animate-in fade-in zoom-in-95">
                       <div className="flex items-center justify-between pb-2 border-b border-neutral-800">
@@ -2301,28 +2409,28 @@ export default function WineDetailView({
                   )}
                 </div>
               ) : (
-                /* Grilla Estándar en Modo Lectura */
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                /* Grilla Compacta en Modo Lectura */
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {wine.pairings.map((p, idx) => (
                     <div
                       key={p.id}
-                      className="group rounded-lg bg-neutral-900/40 border border-neutral-800/80 p-3.5 space-y-2 hover:border-rose-900/60 hover:bg-neutral-900/70 transition-all cursor-default"
+                      className="group rounded-lg bg-neutral-900/40 border border-neutral-800/80 p-3 flex items-start gap-3 hover:border-rose-900/60 hover:bg-neutral-900/70 transition-all cursor-default"
                     >
-                      <div className="flex items-center justify-between">
-                        <div className="w-8 h-8 rounded-sm bg-neutral-800/80 border border-neutral-700/60 flex items-center justify-center group-hover:border-rose-300/40 transition-colors">
-                          {getPairingIcon(p.icon)}
-                        </div>
-                        <span className="text-[10px] font-mono text-neutral-500 uppercase tracking-wider">
-                          Armonía 0{idx + 1}
-                        </span>
+                      <div className="w-8 h-8 rounded-sm bg-neutral-800/80 border border-neutral-700/60 flex items-center justify-center shrink-0 group-hover:border-rose-300/40 transition-colors mt-0.5">
+                        {getPairingIcon(p.icon)}
                       </div>
 
-                      <div>
-                        <h4 className="font-serif text-base text-neutral-100 font-semibold tracking-tight group-hover:text-amber-200 transition-colors">
-                          {p.name}
-                        </h4>
-                        <p className="text-xs text-neutral-400 font-sans mt-0.5 leading-relaxed">
-                          Afinidad enológica perfecta con la acidez y estructura tánica de esta añada.
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-serif text-sm text-neutral-100 font-semibold tracking-tight group-hover:text-amber-200 transition-colors truncate">
+                            {p.name}
+                          </h4>
+                          <span className="text-[10px] font-mono text-neutral-500 uppercase tracking-wider shrink-0">
+                            0{idx + 1}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-neutral-400 font-sans mt-0.5 leading-snug line-clamp-2">
+                          Afinidad enológica con la acidez y estructura tánica de esta añada.
                         </p>
                       </div>
                     </div>
@@ -2377,213 +2485,550 @@ export default function WineDetailView({
           </section>
         </div>
 
-        {/* 2. SECCIÓN: Reseñas de la Comunidad (lg:col-span-7) + Perfil Sensorial (lg:col-span-5) */}
-        <section id="reviews-editorial-section" className="border-t border-neutral-800/80 pt-12 mt-12">
-          <div className="grid grid-cols-12 gap-10 items-start">
-            
-            {/* col-span-12 lg:col-span-7: Bitácora & Reseñas de la Comunidad */}
-            <div className="col-span-12 lg:col-span-7 space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-xl sm:text-2xl font-serif text-neutral-100 font-semibold tracking-tight">
-                    Catas & Bitácora de la Comunidad
-                  </h2>
-                  <p className="text-xs text-neutral-400 mt-1 font-mono">
-                    {reviews.length} anotaciones enológicas verificadas
-                  </p>
-                </div>
-                
-                {canReview && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsReviewFormOpen((prev) => {
-                        const next = !prev;
-                        if (next && existingReview) {
-                          setNewReviewRating(existingReview.rating);
-                          setNewReviewComment(existingReview.comment || '');
-                        }
-                        return next;
-                      });
+        {/* 2. SECCIÓN ANCHO COMPLETO: Descripción & Terruño */}
+        <section className="border-t border-neutral-800/80 pt-10 mt-10 space-y-3">
+          <h2 className="text-sm font-medium tracking-wider uppercase text-neutral-400 font-mono">
+            Descripción & Terruño
+          </h2>
+          {isEditing ? (
+            <textarea
+              rows={4}
+              value={draftDescription}
+              onChange={(e) => setDraftDescription(e.target.value)}
+              placeholder="Describí las características de la etiqueta, su elaboración y terruño..."
+              className="w-full text-base text-neutral-300 leading-relaxed font-sans font-light bg-neutral-900/60 border border-neutral-700 rounded p-3 focus:border-rose-500 focus:outline-none"
+              aria-label="Descripción del vino"
+            />
+          ) : (
+            <p className="text-base text-neutral-300 leading-relaxed font-sans font-light max-w-5xl">
+              {wine.description}
+            </p>
+          )}
+        </section>
+
+        {/* 3. SECCIÓN ANCHO COMPLETO: Reseñas de la Comunidad (2 Columnas Equilibradas) */}
+        <section id="reviews-editorial-section" className="border-t border-neutral-800/80 pt-12 mt-10 w-full">
+          <Typography
+            component="h2"
+            sx={{
+              fontFamily: 'serif',
+              fontSize: { xs: '1.25rem', sm: '1.5rem' },
+              fontWeight: 600,
+              color: '#f5f5f5',
+              letterSpacing: '-0.01em',
+              mb: 3,
+            }}
+          >
+            Reseñas de la comunidad
+          </Typography>
+
+          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+            {/* COLUMNA IZQUIERDA (lg:col-span-5): Resumen + Tu opinión / Calificar */}
+            <div className="lg:col-span-5 space-y-6">
+              {/* Resumen de Opiniones */}
+              <div className="space-y-4">
+                <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+                  <Typography
+                    component="span"
+                    sx={{
+                      fontFamily: 'serif',
+                      fontSize: { xs: '2.5rem', sm: '3rem' },
+                      fontWeight: 700,
+                      lineHeight: 1,
+                      color: '#f5f5f5',
                     }}
-                    disabled={isNewMode}
-                    className={
-                      isNewMode
-                        ? 'rounded-sm border border-rose-800/60 bg-rose-950/30 text-rose-200 hover:bg-rose-900/40 text-xs uppercase tracking-wider px-3.5 py-2 font-medium flex items-center gap-2 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
-                        : 'rounded-sm border border-rose-800/60 bg-rose-950/30 text-rose-200 hover:bg-rose-900/40 text-xs uppercase tracking-wider px-3.5 py-2 font-medium flex items-center gap-2 cursor-pointer transition-colors'
-                    }
                   >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span>{isReviewFormOpen ? 'Cerrar formulario' : (existingReview ? 'Editar mi reseña' : '+ Dejar mi reseña')}</span>
-                  </button>
-                )}
+                    {averageRating ? formatRating(parseFloat(averageRating)) : '—'}
+                  </Typography>
+                  <Stack spacing={0.25}>
+                    <Rating
+                      value={averageRating ? parseFloat(averageRating) : 0}
+                      precision={0.5}
+                      readOnly
+                      size="small"
+                      sx={{
+                        color: '#fbbf24',
+                        '& .MuiRating-iconEmpty': { color: 'rgba(255,255,255,0.16)' },
+                      }}
+                    />
+                    <Typography
+                      component="span"
+                      sx={{ fontFamily: 'monospace', fontSize: '0.75rem', color: '#a3a3a3' }}
+                    >
+                      {reviews.length} {reviews.length === 1 ? 'opinión' : 'opiniones'}
+                    </Typography>
+                  </Stack>
+                </Stack>
+
+                {/* 5 barras de distribución ocupando el ancho de la columna */}
+                <Stack spacing={0.75} sx={{ width: '100%' }}>
+                  {ratingDistribution.map(({ star, count, percentage }) => {
+                    const isActive = starFilter === String(star);
+                    return (
+                      <Box
+                        key={star}
+                        component="button"
+                        type="button"
+                        onClick={() => {
+                          setStarFilter((prev) =>
+                            prev === String(star) ? 'all' : (String(star) as '5' | '4' | '3' | '2' | '1')
+                          );
+                          setCurrentPage(1);
+                        }}
+                        aria-label={`Filtrar por ${star} estrellas (${count} opiniones)`}
+                        sx={{
+                          width: '100%',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 1.5,
+                          py: 0.25,
+                          px: 0.75,
+                          borderRadius: '4px',
+                          border: 'none',
+                          bgcolor: isActive ? 'rgba(114, 47, 55, 0.25)' : 'transparent',
+                          color: isActive ? '#fcd34d' : '#a3a3a3',
+                          cursor: 'pointer',
+                          transition: 'background-color 150ms ease',
+                          '&:hover': {
+                            bgcolor: isActive ? 'rgba(114, 47, 55, 0.35)' : 'rgba(255, 255, 255, 0.04)',
+                            color: '#e5e5e5',
+                          },
+                        }}
+                      >
+                        <Typography
+                          component="span"
+                          sx={{ width: 14, textAlign: 'right', fontFamily: 'monospace', fontSize: '0.75rem', fontWeight: 600 }}
+                        >
+                          {star}
+                        </Typography>
+                        <LinearProgress
+                          variant="determinate"
+                          value={percentage}
+                          sx={{
+                            flex: 1,
+                            height: 6,
+                            borderRadius: '3px',
+                            bgcolor: 'rgba(255, 255, 255, 0.08)',
+                            '& .MuiLinearProgress-bar': {
+                              borderRadius: '3px',
+                              bgcolor: isActive ? '#fcd34d' : '#fbbf24',
+                            },
+                          }}
+                        />
+                        <Typography
+                          component="span"
+                          sx={{ width: 28, textAlign: 'right', fontFamily: 'monospace', fontSize: '0.7rem', color: '#737373' }}
+                        >
+                          {count}
+                        </Typography>
+                      </Box>
+                    );
+                  })}
+                </Stack>
               </div>
 
-              {/* Formulario Interactivo */}
-              {canReview && isReviewFormOpen && (
-                <form
-                  onSubmit={handleSubmitReview}
-                  className="bg-neutral-900/60 border border-neutral-800 p-6 rounded-lg space-y-5 animate-in fade-in duration-300 shadow-xl"
-                >
-                  <div className="flex items-center justify-between border-b border-neutral-800/80 pb-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-full bg-rose-900/80 border border-rose-700/60 text-rose-100 flex items-center justify-center text-xs font-serif font-bold">
-                        {(user?.username || 'S').charAt(0).toUpperCase()}
-                      </div>
-                      <div className="text-xs">
-                        <span className="text-neutral-200 font-medium block">
-                          {user?.username || 'Miembro Sommelier'}
-                        </span>
-                        <span className="text-[10px] font-mono text-neutral-500 uppercase tracking-wider">
-                          {existingReview
-                            ? `Editando tu reseña · Cosecha ${activeVintage.year}`
-                            : `Tu reseña · Cosecha ${activeVintage.year}`}
-                        </span>
-                      </div>
-                    </div>
+              {/* Calificación rápida inline / Tu opinión con fondo sutil bg-white/[0.02] */}
+              {canReview && !isNewMode && (
+                <div className="bg-white/[0.02] rounded-md p-4">
+                  {existingReview && !isReviewFormOpen ? (
+                    <Box>
+                      <Stack
+                        direction="row"
+                        spacing={1.5}
+                        sx={{
+                          alignItems: 'flex-start',
+                          justifyContent: 'space-between',
+                        }}
+                      >
+                        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', minWidth: 0 }}>
+                          <Avatar
+                            sx={{
+                              width: 32,
+                              height: 32,
+                              bgcolor: '#722f37',
+                              color: '#fce7f3',
+                              fontSize: '0.8rem',
+                              fontFamily: 'serif',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {(user?.username || existingReview.userName || 'T').charAt(0).toUpperCase()}
+                          </Avatar>
+                          <Box sx={{ minWidth: 0 }}>
+                            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                              <Typography sx={{ fontSize: '0.875rem', fontWeight: 600, color: '#f5f5f5' }}>
+                                Tu opinión
+                              </Typography>
+                              <Typography sx={{ fontSize: '0.7rem', fontFamily: 'monospace', color: '#a3a3a3' }}>
+                                · Cosecha {activeVintage.year}
+                              </Typography>
+                            </Stack>
+                            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 0.25 }}>
+                              <Rating
+                                value={existingReview.rating}
+                                precision={0.5}
+                                readOnly
+                                size="small"
+                                sx={{
+                                  color: '#fbbf24',
+                                  '& .MuiRating-iconEmpty': { color: 'rgba(255,255,255,0.16)' },
+                                }}
+                              />
+                              <Typography sx={{ fontSize: '0.75rem', fontFamily: 'monospace', fontWeight: 600, color: '#fcd34d' }}>
+                                {formatRating(existingReview.rating)}
+                              </Typography>
+                            </Stack>
+                          </Box>
+                        </Stack>
 
-                    <button
-                      type="button"
-                      onClick={() => setIsReviewFormOpen(false)}
-                      className="text-neutral-500 hover:text-neutral-300 p-1 rounded-sm cursor-pointer"
-                      aria-label="Cerrar formulario"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
+                        <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
+                          <Button
+                            size="small"
+                            variant="text"
+                            startIcon={<Edit3 className="w-3.5 h-3.5" />}
+                            onClick={() => {
+                              setNewReviewRating(existingReview.rating);
+                              setNewReviewComment(existingReview.comment || '');
+                              setIsReviewFormOpen(true);
+                            }}
+                            sx={{
+                              borderRadius: '4px',
+                              color: '#d4d4d4',
+                              fontSize: '0.72rem',
+                              fontFamily: 'monospace',
+                              textTransform: 'none',
+                              px: 1,
+                              minWidth: 'auto',
+                              '&:hover': { color: '#ffffff', bgcolor: 'rgba(255,255,255,0.06)' },
+                            }}
+                          >
+                            Editar opinión
+                          </Button>
+                          <Button
+                            size="small"
+                            variant="text"
+                            disabled={isDeletingReview}
+                            aria-label="Eliminar opinión"
+                            startIcon={<Trash2 className="w-3.5 h-3.5" />}
+                            onClick={handleDeleteMyReview}
+                            sx={{
+                              borderRadius: '4px',
+                              color: '#fda4af',
+                              fontSize: '0.72rem',
+                              fontFamily: 'monospace',
+                              textTransform: 'none',
+                              px: 1,
+                              minWidth: 'auto',
+                              '&:hover': { bgcolor: 'rgba(136, 19, 55, 0.22)' },
+                            }}
+                          >
+                            Eliminar
+                          </Button>
+                        </Stack>
+                      </Stack>
 
-                  {/* Puntuación Decimal Flotante Compartida */}
-                  <RatingInput
-                    id="wine-review-rating-input"
-                    value={newReviewRating}
-                    onChange={(val) => setNewReviewRating(val ?? 4.5)}
-                    allowClear={false}
-                    label="Calificación organoléptica"
-                    helperText="Deslizá con precisión de décimas (1,0 - 5,0)"
-                    ariaLabel="Seleccionar puntuación decimal"
-                  />
+                      {existingReview.comment && (
+                        <Typography sx={{ mt: 1.5, fontSize: '0.875rem', color: '#d4d4d4', lineHeight: 1.6 }}>
+                          {existingReview.comment}
+                        </Typography>
+                      )}
+                    </Box>
+                  ) : (
+                    <Box component="form" onSubmit={handleSubmitReview}>
+                      <Stack spacing={1.5}>
+                        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+                          <Avatar
+                            sx={{
+                              width: 32,
+                              height: 32,
+                              bgcolor: '#722f37',
+                              color: '#fce7f3',
+                              fontSize: '0.8rem',
+                              fontFamily: 'serif',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {(user?.username || 'S').charAt(0).toUpperCase()}
+                          </Avatar>
+                          <Box>
+                            <Typography sx={{ fontSize: '0.875rem', fontWeight: 500, color: '#e5e5e5' }}>
+                              {user?.username || 'Miembro Sommelier'}
+                            </Typography>
+                            <Typography sx={{ fontSize: '0.72rem', fontFamily: 'monospace', color: '#a3a3a3' }}>
+                              {existingReview
+                                ? `Editando tu opinión · Cosecha ${activeVintage.year}`
+                                : `Calificá esta cosecha (${activeVintage.year})`}
+                            </Typography>
+                          </Box>
+                        </Stack>
 
-                  <div>
-                    <label htmlFor="review-comment" className="block text-xs font-mono text-neutral-400 mb-1.5">
-                      Nota de Cata & Sensaciones en boca
-                    </label>
-                    <textarea
-                      id="review-comment"
-                      required
-                      rows={3}
-                      value={newReviewComment}
-                      onChange={(e) => setNewReviewComment(e.target.value)}
-                      placeholder="Describí aromas primarios, textura en el paladar, estructura de taninos y guarda..."
-                      className="w-full bg-[#0a0a0c] border border-neutral-800 text-neutral-200 text-xs p-3.5 rounded-sm focus:border-rose-700 focus:outline-none font-sans leading-relaxed"
-                    />
-                  </div>
+                        <Rating
+                          name="inline-review-rating"
+                          value={newReviewRating > 0 ? newReviewRating : null}
+                          precision={1}
+                          size="large"
+                          getLabelText={(value) =>
+                            `Calificar con ${value} ${value === 1 ? 'estrella' : 'estrellas'}`
+                          }
+                          onChange={(_, val) => {
+                            if (val !== null) {
+                              setNewReviewRating(val);
+                            }
+                          }}
+                          sx={{
+                            color: '#fbbf24',
+                            '& .MuiRating-iconEmpty': { color: 'rgba(255,255,255,0.22)' },
+                          }}
+                        />
+                      </Stack>
 
-                  <div className="flex justify-end gap-3 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setIsReviewFormOpen(false)}
-                      className="text-xs font-mono text-neutral-400 hover:text-white px-3 py-1.5 transition-colors rounded-sm cursor-pointer"
-                    >
-                      Cancelar
-                    </button>
-                    <button
-                      type="submit"
-                      className="h-9 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm bg-rose-900/40 border border-rose-700/60 text-rose-100 hover:bg-rose-800/50 flex items-center gap-2 cursor-pointer"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>{existingReview ? 'Guardar cambios' : 'Publicar Reseña'}</span>
-                    </button>
-                  </div>
-                </form>
+                      {(newReviewRating >= 1 || isReviewFormOpen) && (
+                        <Stack spacing={1.5} sx={{ mt: 2 }}>
+                          <TextField
+                            id="review-comment"
+                            multiline
+                            rows={2}
+                            fullWidth
+                            size="small"
+                            value={newReviewComment}
+                            onChange={(e) => setNewReviewComment(e.target.value)}
+                            placeholder="Compartí tus notas o experiencia (opcional)..."
+                            sx={{
+                              '& .MuiOutlinedInput-root': {
+                                bgcolor: 'rgba(0,0,0,0.25)',
+                                color: '#e5e5e5',
+                                fontSize: '0.85rem',
+                                borderRadius: '4px',
+                                '& fieldset': { borderColor: 'rgba(255,255,255,0.12)' },
+                                '&:hover fieldset': { borderColor: 'rgba(255,255,255,0.25)' },
+                                '&.Mui-focused fieldset': { borderColor: '#be123c' },
+                              },
+                            }}
+                          />
+                          <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
+                            <Button
+                              type="button"
+                              size="small"
+                              variant="text"
+                              onClick={() => {
+                                setIsReviewFormOpen(false);
+                                if (!existingReview) {
+                                  setNewReviewRating(0);
+                                  setNewReviewComment('');
+                                }
+                              }}
+                              sx={{
+                                borderRadius: '4px',
+                                color: '#a3a3a3',
+                                fontFamily: 'monospace',
+                                fontSize: '0.75rem',
+                                textTransform: 'none',
+                                '&:hover': { color: '#ffffff', bgcolor: 'rgba(255,255,255,0.04)' },
+                              }}
+                            >
+                              Cancelar
+                            </Button>
+                            <Button
+                              type="submit"
+                              size="small"
+                              variant="contained"
+                              disabled={newReviewRating < 1}
+                              startIcon={<Send className="w-3.5 h-3.5" />}
+                              sx={{
+                                borderRadius: '4px',
+                                bgcolor: '#722f37',
+                                color: '#fff1f2',
+                                fontFamily: 'monospace',
+                                fontSize: '0.75rem',
+                                textTransform: 'uppercase',
+                                letterSpacing: '0.06em',
+                                boxShadow: 'none',
+                                '&:hover': { bgcolor: '#881337', boxShadow: 'none' },
+                              }}
+                            >
+                              {existingReview ? 'Guardar cambios' : 'Publicar'}
+                            </Button>
+                          </Stack>
+                        </Stack>
+                      )}
+                    </Box>
+                  )}
+                </div>
               )}
+            </div>
 
-              {/* Filtro minimalista por estrellas */}
-              <div className="flex items-center justify-between py-2 border-b border-neutral-900 text-xs font-mono text-neutral-400">
-                <div className="flex items-center gap-3">
-                  <span className="text-[11px] uppercase tracking-wider text-neutral-500">Filtrar:</span>
+            {/* COLUMNA DERECHA (lg:col-span-7): Filtros + Ordenamiento + Feed de Opiniones */}
+            <div className="lg:col-span-7 space-y-5 w-full">
+              {/* Barra de Filtros (píldoras suaves) y Ordenamiento al extremo derecho */}
+              <div className="flex flex-wrap justify-between items-center gap-3">
+                <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1 }}>
                   {(
                     [
                       { id: 'all', label: 'Todas' },
                       { id: '5', label: '5 ★' },
                       { id: '4', label: '4 ★' },
                       { id: '3', label: '3 ★' },
+                      { id: '2', label: '2 ★' },
+                      { id: '1', label: '1 ★' },
                     ] as const
-                  ).map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => {
-                        setStarFilter(tab.id);
-                        setCurrentPage(1);
-                      }}
-                      className={`py-1 px-2.5 transition-colors cursor-pointer ${
-                        starFilter === tab.id
-                          ? 'border-b-2 border-rose-400 text-white font-medium'
-                          : 'text-neutral-500 hover:text-neutral-300'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-                <span className="text-[11px]">
-                  Mostrando {displayedReviews.length} de {filteredReviews.length}
-                </span>
+                  ).map((tab) => {
+                    const active = starFilter === tab.id;
+                    return (
+                      <Chip
+                        key={tab.id}
+                        label={tab.label}
+                        size="small"
+                        clickable
+                        onClick={() => {
+                          setStarFilter(tab.id);
+                          setCurrentPage(1);
+                        }}
+                        sx={{
+                          borderRadius: '9999px',
+                          border: 'none',
+                          fontFamily: 'monospace',
+                          fontSize: '0.75rem',
+                          bgcolor: active ? 'rgba(114, 47, 55, 0.55)' : 'rgba(255, 255, 255, 0.05)',
+                          color: active ? '#ffffff' : '#a3a3a3',
+                          '&:hover': {
+                            bgcolor: active ? 'rgba(114, 47, 55, 0.7)' : 'rgba(255, 255, 255, 0.1)',
+                            color: '#ffffff',
+                          },
+                        }}
+                      />
+                    );
+                  })}
+                </Stack>
+
+                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                  <Typography
+                    component="label"
+                    htmlFor="review-sort-select"
+                    sx={{ fontFamily: 'monospace', fontSize: '0.72rem', color: '#737373' }}
+                  >
+                    Ordenar por:
+                  </Typography>
+                  <Select
+                    id="review-sort-select"
+                    size="small"
+                    variant="standard"
+                    disableUnderline
+                    value={reviewSort}
+                    onChange={(e) => {
+                      setReviewSort(e.target.value as 'newest' | 'highest' | 'lowest');
+                      setCurrentPage(1);
+                    }}
+                    MenuProps={{
+                      PaperProps: {
+                        sx: {
+                          bgcolor: '#141418',
+                          border: '1px solid rgba(255,255,255,0.12)',
+                          color: '#e5e5e5',
+                        },
+                      },
+                    }}
+                    sx={{
+                      fontFamily: 'monospace',
+                      fontSize: '0.75rem',
+                      color: '#e5e5e5',
+                      bgcolor: 'rgba(255,255,255,0.05)',
+                      borderRadius: '4px',
+                      px: 1.25,
+                      py: 0.25,
+                      '& .MuiSelect-icon': { color: '#a3a3a3' },
+                    }}
+                  >
+                    <MenuItem value="newest" sx={{ fontSize: '0.75rem', fontFamily: 'monospace' }}>
+                      Más recientes
+                    </MenuItem>
+                    <MenuItem value="highest" sx={{ fontSize: '0.75rem', fontFamily: 'monospace' }}>
+                      Calificación más alta
+                    </MenuItem>
+                    <MenuItem value="lowest" sx={{ fontSize: '0.75rem', fontFamily: 'monospace' }}>
+                      Calificación más baja
+                    </MenuItem>
+                  </Select>
+                </Stack>
               </div>
 
-              {/* Feed de reseñas en tarjetas individuales limpias */}
-              <div className="space-y-3">
+              {/* Feed de reseñas a ancho completo con única línea sutil entre reseñas */}
+              <Box className="w-full">
                 {displayedReviews.length > 0 ? (
-                  displayedReviews.map((rev) => (
-                    <article
-                      key={rev.id}
-                      className="bg-neutral-900/40 border border-neutral-800/80 rounded-lg p-4 space-y-3"
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <span className="w-8 h-8 rounded-full bg-neutral-900 border border-neutral-800 text-xs font-serif text-neutral-300 flex items-center justify-center font-semibold shrink-0">
-                            {rev.userName.charAt(0)}
-                          </span>
-                          <div>
-                            <span className="text-sm font-medium text-neutral-200 block">
-                              {rev.userName}
-                            </span>
-                            <span className="text-xs text-neutral-500 font-mono">
-                              {rev.createdAt} · Cosecha {rev.vintageYear}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-amber-400 text-xs whitespace-nowrap">
-                          <div className="flex items-center">
-                            {Array.from({ length: 5 }, (_, i) => (
-                              <span
-                                key={i}
-                                className={i < Math.floor(rev.rating) ? 'text-amber-400' : 'text-neutral-700'}
-                              >
-                                ★
-                              </span>
-                            ))}
-                          </div>
-                          <span className="font-mono text-neutral-200 text-xs font-semibold">
-                            {rev.rating.toFixed(1)}
-                          </span>
-                        </div>
-                      </div>
-                      <p className="text-sm text-neutral-300 leading-relaxed font-normal">
-                        {rev.comment}
-                      </p>
-                    </article>
+                  displayedReviews.map((rev, idx) => (
+                    <Box key={rev.id}>
+                      <Box component="article" sx={{ py: 2.5 }}>
+                        <Stack direction="row" spacing={2} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+                          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+                            <Avatar
+                              sx={{
+                                width: 32,
+                                height: 32,
+                                bgcolor: 'rgba(255,255,255,0.08)',
+                                border: '1px solid rgba(255,255,255,0.12)',
+                                color: '#e5e5e5',
+                                fontSize: '0.8rem',
+                                fontFamily: 'serif',
+                                fontWeight: 600,
+                              }}
+                            >
+                              {rev.userName.charAt(0).toUpperCase()}
+                            </Avatar>
+                            <Box>
+                              <Typography sx={{ fontSize: '0.875rem', fontWeight: 500, color: '#e5e5e5' }}>
+                                {rev.userName}
+                              </Typography>
+                              <Typography sx={{ fontSize: '0.72rem', fontFamily: 'monospace', color: '#737373' }}>
+                                {rev.createdAt} · Cosecha {rev.vintageYear}
+                              </Typography>
+                            </Box>
+                          </Stack>
+
+                          <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+                            <Rating
+                              value={rev.rating}
+                              precision={0.5}
+                              readOnly
+                              size="small"
+                              sx={{
+                                color: '#fbbf24',
+                                '& .MuiRating-iconEmpty': { color: 'rgba(255,255,255,0.16)' },
+                              }}
+                            />
+                            <Typography sx={{ fontFamily: 'monospace', fontSize: '0.75rem', fontWeight: 600, color: '#e5e5e5' }}>
+                              {rev.rating.toFixed(1)}
+                            </Typography>
+                          </Stack>
+                        </Stack>
+
+                        {rev.comment && (
+                          <Typography sx={{ mt: 1.5, fontSize: '0.875rem', color: '#d4d4d4', lineHeight: 1.65 }}>
+                            {rev.comment}
+                          </Typography>
+                        )}
+                      </Box>
+                      {idx < displayedReviews.length - 1 && (
+                        <Divider sx={{ borderColor: 'rgba(255, 255, 255, 0.05)' }} />
+                      )}
+                    </Box>
                   ))
                 ) : (
-                  <div className="py-10 text-center text-xs font-mono text-neutral-500 bg-neutral-900/20 border border-neutral-800/40 rounded-lg">
+                  <Typography
+                    sx={{
+                      py: 5,
+                      textAlign: 'center',
+                      fontFamily: 'monospace',
+                      fontSize: '0.75rem',
+                      color: '#737373',
+                    }}
+                  >
                     No hay reseñas registradas para el filtro seleccionado.
-                  </div>
+                  </Typography>
                 )}
-              </div>
+              </Box>
 
               {/* Paginación */}
               {totalPages > 1 && (
-                <div className="flex items-center justify-between pt-4 border-t border-neutral-900 text-xs font-mono">
+                <div className="flex items-center justify-between pt-4 border-t border-white/5 text-xs font-mono">
                   <button
                     type="button"
                     onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
@@ -2627,112 +3072,6 @@ export default function WineDetailView({
                 </div>
               )}
             </div>
-
-            {/* col-span-12 lg:col-span-5: Perfil Sensorial Enológico (Radar Chart) */}
-            <aside className="col-span-12 lg:col-span-5 rounded-lg bg-neutral-900/40 border border-neutral-800/80 p-5 space-y-5">
-              <div className="flex items-center justify-between border-b border-neutral-800/80 pb-3">
-                <div className="flex items-center gap-2">
-                  <Activity className="w-4 h-4 text-rose-300" />
-                  <h3 className="font-mono text-xs uppercase tracking-wider text-neutral-300 font-semibold">
-                    Perfil Sensorial
-                  </h3>
-                </div>
-                <span className="text-[10px] font-mono text-neutral-500 uppercase">
-                  Escala 1 a 5
-                </span>
-              </div>
-
-              {/* Gráfico Radar SVG */}
-              <WineSensoryRadarChart attributes={sensoryAttributes} />
-
-              {/* Desglose de Atributos */}
-              <div className="space-y-2.5 pt-2 border-t border-neutral-800/80">
-                {sensoryAttributes.map((attr) => {
-                  const isEditingMode = isEditing || isNewMode;
-                  if (!isEditingMode) {
-                    return (
-                      <div key={attr.key} className="flex items-center justify-between text-xs font-mono text-neutral-300">
-                        <span>{attr.label}</span>
-                        <div className="flex items-center gap-2">
-                          <div className="w-20 h-1 rounded-full bg-neutral-800 overflow-hidden">
-                            <div
-                              className="h-full bg-gradient-to-r from-rose-900 to-rose-400 rounded-full"
-                              style={{ width: `${(attr.value / 5) * 100}%` }}
-                            />
-                          </div>
-                          <span className="text-neutral-200 font-semibold w-7 text-right">
-                            {attr.value.toFixed(1)}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  }
-
-                  const hasManual = activeVintageDraft.sensory?.[attr.key as SensoryAxisKey] != null;
-                  const showCalculated =
-                    (attr.key === 'body' || attr.key === 'tannins' || attr.key === 'acidity') &&
-                    attr.calculatedValue != null;
-
-                  return (
-                    <div key={attr.key} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs font-mono text-neutral-300">
-                        <div className="flex items-center gap-2">
-                          <span>{attr.label}</span>
-                          {hasManual && (
-                            <button
-                              type="button"
-                              onClick={() => handleSensoryReset(attr.key as SensoryAxisKey)}
-                              className="text-[10px] text-neutral-400 hover:text-rose-400 underline cursor-pointer"
-                            >
-                              Restablecer
-                            </button>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <div className="w-20 h-1 rounded-full bg-neutral-800 overflow-hidden">
-                            <div
-                              className="h-full bg-gradient-to-r from-rose-900 to-rose-400 rounded-full"
-                              style={{ width: `${(attr.value / 5) * 100}%` }}
-                            />
-                          </div>
-                          <span className="text-neutral-200 font-semibold w-7 text-right">
-                            {attr.value.toFixed(1)}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="pt-0.5">
-                        <input
-                          type="range"
-                          min="1.0"
-                          max="5.0"
-                          step="0.1"
-                          value={attr.value || 1.0}
-                          onChange={(e) =>
-                            handleSensoryChange(attr.key as SensoryAxisKey, parseFloat(e.target.value))
-                          }
-                          aria-label={`Ajustar ${attr.label}`}
-                          className="w-full h-1 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-rose-500"
-                        />
-                      </div>
-
-                      {showCalculated && (
-                        <span className="text-[10px] text-neutral-400 font-mono block">
-                          Calculado desde las uvas: {attr.calculatedValue!.toFixed(1).replace('.', ',')}
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Dictamen Enológico al pie del gráfico */}
-              <div className="bg-[#0a0a0c]/80 border border-neutral-800/60 p-3 rounded-lg text-center">
-                <span className="text-[11px] font-serif italic text-neutral-300 block">
-                  "Expresión de gran tensión y concentración con nervio mineral característico."
-                </span>
-              </div>
-            </aside>
           </div>
         </section>
 

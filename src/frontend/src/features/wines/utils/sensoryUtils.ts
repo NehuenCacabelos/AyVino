@@ -3,19 +3,44 @@ import type { VintageSensoryDto, SensoryAxisKey } from '../api/sensoryApi';
 export interface SensoryAttribute {
   key: SensoryAxisKey | string;
   label: string;
+  description?: string;
   value: number;
   calculatedValue?: number | null;
   source?: string;
   isManual?: boolean;
 }
 
-export const SENSORY_AXES_CONFIG: { key: SensoryAxisKey; label: string }[] = [
-  { key: 'body', label: 'Cuerpo' },
-  { key: 'tannins', label: 'Taninos' },
-  { key: 'acidity', label: 'Acidez' },
-  { key: 'fruit', label: 'Fruta' },
-  { key: 'oak', label: 'Crianza' },
-  { key: 'persistence', label: 'Persistencia' },
+export const SENSORY_AXES_CONFIG: { key: SensoryAxisKey; label: string; description: string }[] = [
+  {
+    key: 'body',
+    label: 'Cuerpo',
+    description: 'Sensación de peso, volumen y densidad del vino en el paladar.',
+  },
+  {
+    key: 'tannins',
+    label: 'Taninos',
+    description: 'Astringencia y estructura táctil proveniente de pieles, semillas y roble.',
+  },
+  {
+    key: 'acidity',
+    label: 'Acidez',
+    description: 'Frescura, tensión y vivacidad que equilibran el vino y limpian el paladar.',
+  },
+  {
+    key: 'fruit',
+    label: 'Fruta',
+    description: 'Intensidad y expresión de aromas frutales primarios en nariz y boca.',
+  },
+  {
+    key: 'oak',
+    label: 'Crianza',
+    description: 'Aporte de madera, notas tostadas, vainilla y complejidad de guarda.',
+  },
+  {
+    key: 'persistence',
+    label: 'Persistencia',
+    description: 'Duración del sabor y los aromas en boca luego de tragar o escupir.',
+  },
 ];
 
 /**
@@ -106,7 +131,7 @@ export function buildSensoryAttributes({
   const serverAxesMap = new Map(server?.axes?.map((a) => [a.key, a]) ?? []);
   const previewAxesMap = new Map(preview?.axes?.map((a) => [a.key, a]) ?? []);
 
-  return SENSORY_AXES_CONFIG.map(({ key, label }) => {
+  return SENSORY_AXES_CONFIG.map(({ key, label, description }) => {
     let effectiveValue: number | null = null;
     let source = 'Fallback';
     let isManual = false;
@@ -122,9 +147,15 @@ export function buildSensoryAttributes({
     if (effectiveValue === null) {
       if (!isEditingOrNew) {
         const serverAxis = serverAxesMap.get(key);
-        if (serverAxis && serverAxis.source !== 'None' && serverAxis.value !== null) {
-          effectiveValue = serverAxis.value;
-          source = serverAxis.source;
+        if (serverAxis) {
+          if (serverAxis.source !== 'None' && serverAxis.value !== null) {
+            effectiveValue = serverAxis.value;
+            source = serverAxis.source;
+          } else {
+            // En lectura, si el servidor indica explícitamente None, no inventar fallback falso
+            effectiveValue = 0;
+            source = 'None';
+          }
         }
       } else {
         const previewAxis = previewAxesMap.get(key);
@@ -135,7 +166,7 @@ export function buildSensoryAttributes({
       }
     }
 
-    // 3. Respaldo por tipo
+    // 3. Respaldo por tipo (solo cuando no hay respuesta del servidor o en edición para inicializar sliders)
     if (effectiveValue === null) {
       effectiveValue = fallbackMap.get(key) ?? 0;
       source = 'Fallback';
@@ -155,6 +186,7 @@ export function buildSensoryAttributes({
     return {
       key,
       label,
+      description,
       value: effectiveValue,
       calculatedValue,
       source,

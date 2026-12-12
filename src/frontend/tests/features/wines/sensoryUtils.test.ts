@@ -74,7 +74,7 @@ describe('sensoryUtils', () => {
   });
 
   describe('buildSensoryAttributes', () => {
-    it('en lectura: usa el valor del servidor si Source != None, y si no usa el fallback por tipo', () => {
+    it('en lectura: usa el valor del servidor si Source != None, y si es None marca sin dato real (0 / None)', () => {
       const mockServer: VintageSensoryDto = {
         axes: [
           { key: 'body', value: 4.2, source: 'Winery', calculatedValue: 3.8 },
@@ -98,14 +98,14 @@ describe('sensoryUtils', () => {
       expect(map.body).toEqual({ value: 4.2, source: 'Winery' });
       // tannins -> del server (Calculated)
       expect(map.tannins).toEqual({ value: 3.5, source: 'Calculated' });
-      // acidity -> None en server -> cae a fallback de Red (4.3)
-      expect(map.acidity).toEqual({ value: 4.3, source: 'Fallback' });
+      // acidity -> None en server -> sin dato inventado
+      expect(map.acidity).toEqual({ value: 0, source: 'None' });
       // fruit -> del server (Winery)
       expect(map.fruit).toEqual({ value: 4.0, source: 'Winery' });
-      // oak -> None en server -> cae a fallback de Red (4.1)
-      expect(map.oak).toEqual({ value: 4.1, source: 'Fallback' });
-      // persistence -> None en server -> cae a fallback de Red (4.9)
-      expect(map.persistence).toEqual({ value: 4.9, source: 'Fallback' });
+      // oak -> None en server -> sin dato inventado
+      expect(map.oak).toEqual({ value: 0, source: 'None' });
+      // persistence -> None en server -> sin dato inventado
+      expect(map.persistence).toEqual({ value: 0, source: 'None' });
     });
 
     it('en edición: prioridad 1 manual, prioridad 2 preview, prioridad 3 fallback por tipo', () => {

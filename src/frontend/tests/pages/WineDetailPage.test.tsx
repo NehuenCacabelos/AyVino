@@ -187,37 +187,33 @@ describe('WineDetailPage Integration', () => {
       expect(screen.getByText('Rutini Cabernet Malbec 2020')).toBeInTheDocument();
     });
 
-    // Abrir formulario en modo reseña
-    const openReviewButtons = screen.getAllByRole('button', { name: /Escribir reseña/i });
-    fireEvent.click(openReviewButtons[0]);
+    // Calificar con 4 estrellas inline
+    const fourStarsInput = screen.getByLabelText(/Calificar con 4 estrellas/i);
+    fireEvent.click(fourStarsInput);
 
-    const textarea = screen.getByPlaceholderText(/Describí aromas primarios/i);
+    const textarea = screen.getByPlaceholderText(/Compartí tus notas o experiencia \(opcional\)/i);
     fireEvent.change(textarea, { target: { value: 'Notas de vainilla y pimientos dulces.' } });
 
-    // Cambiamos slider a 4.2 (decimal con paso 0.1)
-    const slider = screen.getByLabelText(/Seleccionar puntuación decimal/i);
-    fireEvent.change(slider, { target: { value: '4.2' } });
-
-    const submitBtn = screen.getByRole('button', { name: /Publicar Reseña/i });
+    const submitBtn = screen.getByRole('button', { name: /^Publicar$/i });
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
       expect(reviewsApi.createReview).toHaveBeenCalledWith({
         wineVintageId: 201,
-        rating: 4.2, // Sin redondear a entero
+        rating: 4,
         comment: 'Notas de vainilla y pimientos dulces.',
       });
     });
 
     // Verifica que se haya mostrado toast de éxito en formato es-AR
-    expect(await screen.findByText(/¡Tu reseña \(4,2 ★\) fue guardada!/i)).toBeInTheDocument();
+    expect(await screen.findByText(/¡Tu reseña \(4,0 ★\) fue guardada!/i)).toBeInTheDocument();
   });
 
   it('edición de reseña existente en vino real: formulario precargado y llama a updateReview', async () => {
-    vi.mocked(reviewsApi.getMyVintageReview).mockResolvedValueOnce({
+    vi.mocked(reviewsApi.getMyVintageReview).mockResolvedValue({
       id: 501,
       userId: 10,
-      username: 'Mariano Sommelier',
+      userName: 'Mariano Sommelier',
       wineVintageId: 201,
       vintageYear: 2020,
       rating: 4.3,
@@ -228,10 +224,10 @@ describe('WineDetailPage Integration', () => {
     vi.mocked(reviewsApi.updateReview).mockResolvedValueOnce({
       id: 501,
       userId: 10,
-      username: 'Mariano Sommelier',
+      userName: 'Mariano Sommelier',
       wineVintageId: 201,
       vintageYear: 2020,
-      rating: 4.5,
+      rating: 5,
       comment: 'Actualizado: aún mejor en boca.',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -249,17 +245,17 @@ describe('WineDetailPage Integration', () => {
       expect(screen.getByText('Rutini Cabernet Malbec 2020')).toBeInTheDocument();
     });
 
-    // El botón debe decir "Editar reseña" o "Editar mi reseña"
-    const editBtn = await screen.findByRole('button', { name: /Editar reseña/i });
+    // El bloque "Tu opinión" debe mostrar "Editar opinión"
+    const editBtn = await screen.findByRole('button', { name: /Editar opinión/i });
     fireEvent.click(editBtn);
 
-    const textarea = screen.getByPlaceholderText(/Describí aromas primarios/i);
+    const textarea = screen.getByPlaceholderText(/Compartí tus notas o experiencia \(opcional\)/i);
     expect(textarea).toHaveValue('Excelente acidez con pastas rellenas.');
 
     fireEvent.change(textarea, { target: { value: 'Actualizado: aún mejor en boca.' } });
 
-    const slider = screen.getByLabelText(/Seleccionar puntuación decimal/i);
-    fireEvent.change(slider, { target: { value: '4.5' } });
+    const fiveStarsInput = screen.getByLabelText(/Calificar con 5 estrellas/i);
+    fireEvent.click(fiveStarsInput);
 
     const submitBtn = screen.getByRole('button', { name: /Guardar cambios/i });
     fireEvent.click(submitBtn);
@@ -268,14 +264,14 @@ describe('WineDetailPage Integration', () => {
       expect(reviewsApi.updateReview).toHaveBeenCalledWith(
         501,
         expect.objectContaining({
-          rating: 4.5,
+          rating: 5,
           comment: 'Actualizado: aún mejor en boca.',
         })
       );
     });
 
     // Verifica aviso de éxito en formato es-AR
-    expect(await screen.findByText(/¡Tu reseña \(4,5 ★\) fue guardada!/i)).toBeInTheDocument();
+    expect(await screen.findByText(/¡Tu reseña \(5,0 ★\) fue guardada!/i)).toBeInTheDocument();
   });
 
   it('error en reseña muestra el mensaje devuelto por el backend sin romper estado', async () => {
@@ -295,13 +291,13 @@ describe('WineDetailPage Integration', () => {
       expect(screen.getByText('Rutini Cabernet Malbec 2020')).toBeInTheDocument();
     });
 
-    const openReviewButtons = screen.getAllByRole('button', { name: /Escribir reseña/i });
-    fireEvent.click(openReviewButtons[0]);
+    const fourStarsInput = screen.getByLabelText(/Calificar con 4 estrellas/i);
+    fireEvent.click(fourStarsInput);
 
-    const textarea = await screen.findByPlaceholderText(/Describí aromas primarios/i);
+    const textarea = await screen.findByPlaceholderText(/Compartí tus notas o experiencia \(opcional\)/i);
     fireEvent.change(textarea, { target: { value: 'Comentario duplicado.' } });
 
-    const submitBtn = screen.getByRole('button', { name: /Publicar Reseña/i });
+    const submitBtn = screen.getByRole('button', { name: /^Publicar$/i });
     fireEvent.click(submitBtn);
 
     expect(await screen.findByText(/Ya registraste una reseña para esta cosecha/i)).toBeInTheDocument();
