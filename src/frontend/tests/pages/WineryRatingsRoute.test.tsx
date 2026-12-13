@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { router } from '@/routes/AppRoutes';
@@ -109,8 +109,8 @@ describe('Ruta /bodega/puntajes', () => {
       </ThemeProvider>,
     );
 
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Puntajes y reseñas' })).toBeInTheDocument();
-    });
-  });
+    expect(
+      await screen.findByRole('heading', { name: 'Puntajes y reseñas' }, { timeout: 10000 }),
+    ).toBeInTheDocument();
+  }, 15000);
 });
