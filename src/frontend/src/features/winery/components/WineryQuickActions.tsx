@@ -30,6 +30,7 @@ export default function WineryQuickActions({
       icon: Plus,
       badge: 'Catálogo',
       color: 'rose',
+      highlight: true,
       disabled: false,
     },
     {
@@ -39,6 +40,7 @@ export default function WineryQuickActions({
       icon: Sparkles,
       badge: 'Comunidad',
       color: 'amber',
+      highlight: false,
       disabled: false,
     },
     {
@@ -50,6 +52,7 @@ export default function WineryQuickActions({
       icon: ArrowUpRight,
       badge: canViewPublicProfile ? 'Vista Externa' : 'En Espera',
       color: 'stone',
+      highlight: false,
       disabled: !canViewPublicProfile,
     },
     ...(showIncompleteCard
@@ -62,6 +65,7 @@ export default function WineryQuickActions({
             icon: ClipboardList,
             badge: 'Catálogo',
             color: 'amber',
+            highlight: false,
             disabled: false,
           },
         ]
@@ -74,9 +78,6 @@ export default function WineryQuickActions({
         <h2 className="font-serif text-lg font-semibold text-neutral-100 tracking-tight">
           Accesos Rápidos
         </h2>
-        <span className="text-[11px] font-mono uppercase tracking-wider text-neutral-500">
-          Operaciones de Cava
-        </span>
       </div>
 
       <div
@@ -161,7 +162,11 @@ export default function WineryQuickActions({
               key={act.title}
               to={act.to}
               aria-label={ariaLabel}
-              className="group p-5 rounded-2xl bg-[#121015] border border-white/10 hover:border-white/20 transition-all flex flex-col justify-between shadow-lg hover:-translate-y-0.5 duration-200"
+              className={`group p-5 rounded-2xl border transition-all flex flex-col justify-between shadow-lg hover:-translate-y-0.5 duration-200 ${
+                act.highlight
+                  ? 'bg-[#1a1114] border-rose-900/40 hover:border-rose-700/50'
+                  : 'bg-[#121015] border-white/10 hover:border-white/20'
+              }`}
             >
               <div>
                 <div className="flex items-center justify-between mb-4">
@@ -199,7 +204,13 @@ export default function WineryQuickActions({
                 </p>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-xs font-mono uppercase tracking-wider text-neutral-400 group-hover:text-neutral-200">
+              <div
+                className={`mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-xs font-mono uppercase tracking-wider ${
+                  act.highlight
+                    ? 'text-rose-300/80 group-hover:text-rose-200'
+                    : 'text-neutral-400 group-hover:text-neutral-200'
+                }`}
+              >
                 <span>{footerLabel}</span>
                 <span className="transition-transform group-hover:translate-x-1">→</span>
               </div>

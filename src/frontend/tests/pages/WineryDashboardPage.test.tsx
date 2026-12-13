@@ -186,7 +186,25 @@ describe('WineryDashboardPage (/bodega/dashboard)', () => {
     await waitFor(() => {
       expect(screen.getByText('Bodega El Terruño')).toBeInTheDocument();
       expect(screen.getByText('Etiquetas')).toBeInTheDocument();
-      expect(screen.getByText('Nueva etiqueta')).toBeInTheDocument();
+      expect(screen.queryByText('Operaciones de Cava')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Nueva etiqueta/i })).not.toBeInTheDocument();
     });
+  });
+
+  it('no muestra "Operaciones de Cava" ni un botón "Nueva etiqueta" en su encabezado y realza "Publicar etiqueta"', async () => {
+    renderComponent();
+
+    await waitFor(() => {
+      expect(screen.getByText('Bodega El Terruño')).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText('Operaciones de Cava')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Nueva etiqueta/i })).not.toBeInTheDocument();
+
+    const publishCard = screen.getByRole('link', { name: /Publicar etiqueta/i });
+    const claimCard = screen.getByRole('link', { name: /Reclamar vinos comunitarios/i });
+    expect(publishCard).toHaveClass('bg-[#1a1114]', 'border-rose-900/40');
+    expect(claimCard).toHaveClass('bg-[#121015]', 'border-white/10');
+    expect(claimCard).not.toHaveClass('bg-[#1a1114]');
   });
 });

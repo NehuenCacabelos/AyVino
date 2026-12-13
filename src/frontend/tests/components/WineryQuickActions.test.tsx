@@ -75,6 +75,7 @@ describe('WineryQuickActions', () => {
       </MemoryRouter>
     );
 
+<<<<<<< HEAD
     const claimLink = await screen.findByRole('link', {
       name: 'Reclamar vinos comunitarios, 3 para revisar',
     });
@@ -159,5 +160,25 @@ describe('WineryQuickActions', () => {
     );
     expect(screen.getByText('99+')).toBeInTheDocument();
     expect(screen.getByText('150 para completar')).toBeInTheDocument();
+  });
+
+  it('does not render "Operaciones de Cava" and highlights only "Publicar etiqueta"', () => {
+    render(
+      <MemoryRouter>
+        <WineryQuickActions wineryId={42} isApproved={true} />
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByText('Operaciones de Cava')).not.toBeInTheDocument();
+
+    const publishLink = screen.getByRole('link', { name: /Publicar etiqueta/i });
+    const claimLink = screen.getByRole('link', { name: /Reclamar vinos comunitarios/i });
+    const profileLink = screen.getByRole('link', { name: /Ver perfil público/i });
+
+    expect(publishLink).toHaveClass('bg-[#1a1114]', 'border-rose-900/40', 'hover:border-rose-700/50');
+    expect(claimLink).toHaveClass('bg-[#121015]', 'border-white/10', 'hover:border-white/20');
+    expect(claimLink).not.toHaveClass('bg-[#1a1114]', 'border-rose-900/40');
+    expect(profileLink).toHaveClass('bg-[#121015]', 'border-white/10', 'hover:border-white/20');
+    expect(profileLink).not.toHaveClass('bg-[#1a1114]', 'border-rose-900/40');
   });
 });
