@@ -2,17 +2,19 @@ import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import axios from 'axios';
 import { Wine, CheckCircle2, Loader2 } from 'lucide-react';
+import { Box, Button, Stack, Typography } from '@mui/material';
 import { useAuth } from '../features/auth';
 import type { AppOutletContext } from '../components/layout/AppLayout';
-import { UncorkDialog } from '../features/dashboard';
+import { DashboardWineCard } from '../features/dashboard';
 import {
   VaultHeader,
   VaultVitals,
   VaultTabs,
-  VaultWineCard,
   VaultLogbookModule,
-  TechnicalSheetModal,
   QuickAddBottleModal,
+  CavaUncorkDialog,
+  type CavaWineTypeFilter,
+  type CavaUncorkConfirmPayload,
   type CellarWine,
   type CellarVitals,
   type VarietalSegment,
@@ -23,7 +25,21 @@ import { apiClient } from '../services/apiClient';
 import { imageUrl } from '../lib/image';
 import { formatRating, normalizeRating } from '../lib/formatRating';
 import { getMyUncorks, type UncorkListItemDto } from '../features/wines';
-import type { DashboardWine, UncorkSubmission } from '../types/wine';
+import type { DashboardWine } from '../types/wine';
+
+type WineTypeCategory = 'Red' | 'White' | 'Rose' | 'Sparkling' | 'Other';
+
+function getWineTypeCategory(type: string | number | null | undefined): WineTypeCategory {
+  if (!type) return 'Other';
+  const s = String(type).trim().toLowerCase();
+  if (s === '1' || s === 'red' || s === 'tinto' || s === 'tintos') return 'Red';
+  if (s === '2' || s === 'white' || s === 'blanco' || s === 'blancos') return 'White';
+  if (s === '3' || s === 'rose' || s === 'rosé' || s === 'rosado' || s === 'rosados') return 'Rose';
+  if (s === '4' || s === 'sparkling' || s === 'espumoso' || s === 'espumosos' || s === 'esp.' || s === 'espumante') {
+    return 'Sparkling';
+  }
+  return 'Other';
+}
 
 /**
  * CavaPage Component (/cava)
@@ -51,14 +67,20 @@ export default function CavaPage() {
   const [hasMoreTastings, setHasMoreTastings] = useState<boolean>(false);
   const [isLoadingMoreTastings, setIsLoadingMoreTastings] = useState<boolean>(false);
   const [sortOption, setSortOption] = useState<WineSortOption>('default');
+  const [grapeFilter, setGrapeFilter] = useState<string>('all');
+  const [vintageFilter, setVintageFilter] = useState<string>('all');
+  const [typeFilter, setTypeFilter] = useState<CavaWineTypeFilter>('all');
+  const [highlightedWineIds, setHighlightedWineIds] = useState<string[]>([]);
   const [notification, setNotification] = useState<string | null>(null);
 
   // Modales
-  const [selectedDetailsWine, setSelectedDetailsWine] = useState<CellarWine | null>(null);
-  const [uncorkingWine, setUncorkingWine] = useState<DashboardWine | null>(null);
+  const [uncorkingWine, setUncorkingWine] = useState<CellarWine | null>(null);
+  const [isUncorking, setIsUncorking] = useState<boolean>(false);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
 
   const notificationTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const bottlesSectionRef = useRef<HTMLElement | null>(null);
 
   const showNotification = useCallback((msg: string) => {
     clearTimeout(notificationTimerRef.current);
@@ -71,6 +93,7 @@ export default function CavaPage() {
   useEffect(() => {
     return () => {
       clearTimeout(notificationTimerRef.current);
+      clearTimeout(highlightTimerRef.current);
     };
   }, []);
 
@@ -226,6 +249,7 @@ export default function CavaPage() {
       totalBottles: 0,
       redsCount: 0,
       whitesCount: 0,
+      roseCount: 0,
       sparklingCount: 0,
       othersCount: 0,
       optimalCount: 0,
@@ -235,35 +259,30 @@ export default function CavaPage() {
       varietalSegments: [],
       oldestVintage: null,
       oldestVintageAgingYears: 0,
+      oldestVintageWines: [],
     };
 
     if (totalBottles === 0 || wines.length === 0) {
       return emptyResult;
     }
 
-    const getWineTypeCategory = (type: string | number | null | undefined): 'Red' | 'White' | 'Sparkling' | 'Other' => {
-      if (!type) return 'Other';
-      const s = String(type).trim().toLowerCase();
-      if (s === '1' || s === 'red' || s === 'tinto' || s === 'tintos') return 'Red';
-      if (s === '2' || s === 'white' || s === 'blanco' || s === 'blancos') return 'White';
-      if (s === '4' || s === 'sparkling' || s === 'espumoso' || s === 'espumosos' || s === 'esp.' || s === 'espumante') return 'Sparkling';
-      return 'Other';
-    };
-
     let redsCount = 0;
     let whitesCount = 0;
+    let roseCount = 0;
     let sparklingCount = 0;
     let othersCount = 0;
     let optimalCount = 0;
     let oldestVintage: number | null = null;
 
-    // Total en Cava: clasificar cada botella por su wineType del backend
+    // Total en Cava: clasificar cada botella física por su wineType del backend
     wines.forEach((w) => {
       const typeCategory = getWineTypeCategory(w.wineType);
       if (typeCategory === 'Red') {
         redsCount += w.units;
       } else if (typeCategory === 'White') {
         whitesCount += w.units;
+      } else if (typeCategory === 'Rose') {
+        roseCount += w.units;
       } else if (typeCategory === 'Sparkling') {
         sparklingCount += w.units;
       } else {
@@ -283,8 +302,14 @@ export default function CavaPage() {
 
     const currentYear = new Date().getFullYear();
     const oldestVintageAgingYears = oldestVintage !== null ? Math.max(0, currentYear - oldestVintage) : 0;
+    const oldestVintageWines =
+      oldestVintage !== null
+        ? wines
+            .filter((w) => w.vintage === oldestVintage && w.units > 0)
+            .map((w) => ({ id: w.id, name: w.name }))
+        : [];
 
-    // Conteo por uva principal (grapeName declarado)
+    // Conteo por uva principal (grapeName declarado) sobre botellas físicas
     let declaredBottlesTotal = 0;
     const grapeMap: Record<string, { count: number; typeCounts: Record<string, number> }> = {};
 
@@ -308,6 +333,7 @@ export default function CavaPage() {
         totalBottles,
         redsCount,
         whitesCount,
+        roseCount,
         sparklingCount,
         othersCount,
         optimalCount,
@@ -317,18 +343,19 @@ export default function CavaPage() {
         varietalSegments: [],
         oldestVintage,
         oldestVintageAgingYears,
+        oldestVintageWines,
       };
     }
 
     // Ordenar uvas de mayor a menor cantidad
     const sortedGrapes = Object.entries(grapeMap)
       .map(([name, data]) => {
-        let dominantType: 'Red' | 'White' | 'Sparkling' | 'Other' = 'Red';
+        let dominantType: WineTypeCategory = 'Red';
         let maxTypeCount = -1;
         Object.entries(data.typeCounts).forEach(([t, cnt]) => {
           if (cnt > maxTypeCount) {
             maxTypeCount = cnt;
-            dominantType = t as 'Red' | 'White' | 'Sparkling' | 'Other';
+            dominantType = t as WineTypeCategory;
           }
         });
         return {
@@ -345,33 +372,35 @@ export default function CavaPage() {
     const dominantVarietal = tiedGrapes.map((g) => g.name).join(' · ');
     const dominantVarietalPercentage = Math.round((maxCount / declaredBottlesTotal) * 100);
 
-    // Barra segmentada real: hasta 3 uvas y tramo "Otros" (sobrante si existe)
-    const top3 = sortedGrapes.slice(0, 3);
-    const remainder = sortedGrapes.slice(3);
+    // Mostrar todas las cepas presentes (agrupar en "Otros" recién si hay más de 6 varietales distintos)
+    const MAX_VISIBLE_VARIETALS = 6;
+    const visibleGrapes = sortedGrapes.slice(0, MAX_VISIBLE_VARIETALS);
+    const remainder = sortedGrapes.slice(MAX_VISIBLE_VARIETALS);
     const remainderCount = remainder.reduce((acc, g) => acc + g.count, 0);
 
-    const colorByType: Record<string, string> = {
-      Red: '#722F37',
-      White: '#fbbf24',
-      Sparkling: '#d1d5db',
-      Other: '#525252',
+    const paletteByType: Record<WineTypeCategory, string[]> = {
+      Red: ['#722F37', '#9f1239', '#be123c', '#881337'],
+      White: ['#a3e635', '#84cc16', '#eab308', '#bef264'],
+      Rose: ['#fb7185', '#f472b6', '#fda4af'],
+      Sparkling: ['#fbbf24', '#fde68a', '#f59e0b'],
+      Other: ['#737373', '#a3a3a3'],
     };
 
-    const opacityLevels = [1, 0.7, 0.45];
     const typeUsageCount: Record<string, number> = {};
 
-    const varietalSegments: VarietalSegment[] = top3.map((g) => {
+    const varietalSegments: VarietalSegment[] = visibleGrapes.map((g) => {
+      const palette = paletteByType[g.dominantType] || paletteByType.Other;
       const typeIndex = typeUsageCount[g.dominantType] || 0;
       typeUsageCount[g.dominantType] = typeIndex + 1;
-      const opacity = opacityLevels[Math.min(typeIndex, opacityLevels.length - 1)];
+      const color = palette[typeIndex % palette.length];
 
       return {
         name: g.name,
         bottleCount: g.count,
         percentage: Math.round((g.count / declaredBottlesTotal) * 100),
         wineType: g.dominantType,
-        color: colorByType[g.dominantType] || '#722F37',
-        opacity,
+        color,
+        opacity: 1,
       };
     });
 
@@ -390,6 +419,7 @@ export default function CavaPage() {
       totalBottles,
       redsCount,
       whitesCount,
+      roseCount,
       sparklingCount,
       othersCount,
       optimalCount,
@@ -399,12 +429,49 @@ export default function CavaPage() {
       varietalSegments,
       oldestVintage,
       oldestVintageAgingYears,
+      oldestVintageWines,
     };
   }, [wines]);
 
-  // 3. Ordenamiento de botellas
+  // 3. Opciones disponibles para filtros y listado filtrado + ordenado
+  const availableGrapes = useMemo(() => {
+    const set = new Set<string>();
+    wines.forEach((w) => {
+      const g = w.grapeName?.trim();
+      if (g && g !== '—') set.add(g);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [wines]);
+
+  const availableVintages = useMemo(() => {
+    const set = new Set<number>();
+    wines.forEach((w) => {
+      if (w.vintage && w.vintage > 1800) set.add(w.vintage);
+    });
+    return Array.from(set).sort((a, b) => b - a);
+  }, [wines]);
+
+  const handleClearFilters = useCallback(() => {
+    setGrapeFilter('all');
+    setVintageFilter('all');
+    setTypeFilter('all');
+  }, []);
+
   const displayedWines = useMemo(() => {
-    const list = [...wines];
+    const filtered = wines.filter((w) => {
+      if (typeFilter !== 'all' && getWineTypeCategory(w.wineType) !== typeFilter) {
+        return false;
+      }
+      if (grapeFilter !== 'all' && (w.grapeName?.trim() || '') !== grapeFilter) {
+        return false;
+      }
+      if (vintageFilter !== 'all' && String(w.vintage) !== vintageFilter) {
+        return false;
+      }
+      return true;
+    });
+
+    const list = [...filtered];
     if (sortOption === 'vintage-desc') {
       return list.sort((a, b) => b.vintage - a.vintage);
     }
@@ -412,11 +479,35 @@ export default function CavaPage() {
       return list.sort((a, b) => a.vintage - b.vintage);
     }
     return list;
-  }, [wines, sortOption]);
+  }, [wines, typeFilter, grapeFilter, vintageFilter, sortOption]);
 
-  // Conversión a DashboardWine para compatibilidad con UncorkDialog
+  const handleOldestVintageClick = useCallback(() => {
+    if (vitals.oldestVintageWines.length === 0) return;
+
+    // Limpiar filtros activos para asegurar que los vinos de la añada más antigua sean visibles
+    handleClearFilters();
+
+    const targetIds = vitals.oldestVintageWines.map((w) => w.id);
+    setHighlightedWineIds(targetIds);
+
+    clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = setTimeout(() => {
+      setHighlightedWineIds([]);
+    }, 3200);
+
+    requestAnimationFrame(() => {
+      const firstCard = document.querySelector(`[data-wine-id="${targetIds[0]}"]`);
+      if (firstCard && typeof firstCard.scrollIntoView === 'function') {
+        firstCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else {
+        bottlesSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  }, [vitals.oldestVintageWines, handleClearFilters]);
+
+  // Conversión a DashboardWine para reutilizar DashboardWineCard en /cava
   const mapCellarWineToDashboardWine = (w: CellarWine): DashboardWine => ({
-    id: w.id,
+    id: String(w.wineId ?? w.wineVintageId ?? w.id.replace('api-item-', '')),
     wineId: w.wineId,
     wineVintageId: w.wineVintageId,
     name: w.name,
@@ -437,7 +528,7 @@ export default function CavaPage() {
   });
 
   const handleUncorkRequested = (w: CellarWine) => {
-    setUncorkingWine(mapCellarWineToDashboardWine(w));
+    setUncorkingWine(w);
   };
 
   const handleLoadMoreTastings = async () => {
@@ -490,29 +581,50 @@ export default function CavaPage() {
     }
   };
 
-  const handleUncorkSaved = async (data: UncorkSubmission) => {
-    const vintageId = data.wine.wineVintageId ?? Number(data.wine.id ? data.wine.id.replace('api-item-', '') : NaN);
+  const handleCavaUncorkConfirm = async (payload: CavaUncorkConfirmPayload) => {
+    const { wine, quantity, rating, tastingNotes, hasExistingReview } = payload;
+    const vintageId = wine.wineVintageId ?? Number(wine.id ? wine.id.replace('api-item-', '') : NaN);
     if (isNaN(vintageId) || vintageId <= 0 || !cellarId) {
       showNotification('No se pudo identificar la botella para descorchar.');
       return;
     }
 
+    setIsUncorking(true);
     try {
-      const normalizedRating = data.rating !== null ? normalizeRating(data.rating) : null;
-      const comment = (normalizedRating !== null && data.tastingNotes?.trim()) ? data.tastingNotes.trim() : (data.occasion?.trim() || undefined);
+      const normalizedRating = !hasExistingReview && rating !== null ? normalizeRating(rating) : null;
+      const comment = normalizedRating !== null && tastingNotes.trim() ? tastingNotes.trim() : undefined;
 
-      await apiClient.post(`/cellars/${cellarId}/items/${vintageId}/uncork`, {
-        rating: normalizedRating,
-        comment,
-      });
+      for (let i = 0; i < quantity; i += 1) {
+        const isFirst = i === 0;
+        await apiClient.post(`/cellars/${cellarId}/items/${vintageId}/uncork`, {
+          rating: isFirst ? normalizedRating : null,
+          comment: isFirst ? comment : undefined,
+        });
+      }
 
-      showNotification(
-        normalizedRating !== null
-          ? `¡Descorche registrado! ${data.wine.name} calificado con ${formatRating(normalizedRating)} ★.`
-          : `¡Descorche registrado! ${data.wine.name}.`
+      const remainingUnits = wine.units - quantity;
+      setWines((prev) =>
+        prev
+          .map((item) =>
+            item.id === wine.id ? { ...item, units: item.units - quantity } : item
+          )
+          .filter((item) => item.units > 0)
       );
 
-      // Sincronizar Cava y Bitácora desde backend y actualizar contador de la Navbar
+      setUncorkingWine(null);
+
+      if (remainingUnits <= 0) {
+        showNotification(`Descorchaste tus últimas botellas de ${wine.name}. Se retiró de tu cava.`);
+      } else if (normalizedRating !== null) {
+        showNotification(
+          `¡Descorche registrado (${quantity} ${quantity === 1 ? 'botella' : 'botellas'})! ${wine.name} calificado con ${formatRating(normalizedRating)} ★.`
+        );
+      } else {
+        showNotification(
+          `¡Descorche registrado (${quantity} ${quantity === 1 ? 'botella' : 'botellas'}) de ${wine.name}!`
+        );
+      }
+
       await fetchBackendCellar();
       if (refreshStock) {
         await refreshStock();
@@ -523,6 +635,8 @@ export default function CavaPage() {
         errorMsg = err.response?.data?.detail || err.response?.data?.message || errorMsg;
       }
       showNotification(errorMsg);
+    } finally {
+      setIsUncorking(false);
     }
   };
 
@@ -533,8 +647,13 @@ export default function CavaPage() {
     }
   };
 
-  // Nombre personalizado del sommelier/usuario
-  const displayName = user?.username || user?.email?.split('@')[0] || 'Nehuen';
+  // Priorizar name con fallback a username o prefijo de email
+  const userWithOptionalName = user as ({ name?: string; username?: string; email?: string } | null);
+  const displayName =
+    userWithOptionalName?.name?.trim() ||
+    user?.username?.trim() ||
+    user?.email?.split('@')[0] ||
+    'Usuario';
 
   return (
     <div className="min-h-screen bg-[#0a0a0c] text-neutral-200 font-sans selection:bg-[#722F37] selection:text-white flex flex-col justify-between relative overflow-hidden">
@@ -565,23 +684,36 @@ export default function CavaPage() {
         />
 
         {/* Matriz de Métricas Enológicas Vitales (Reorganizada en 3 cards) */}
-        <VaultVitals vitals={vitals} />
+        <VaultVitals
+          vitals={vitals}
+          onOldestVintageClick={handleOldestVintageClick}
+        />
 
         {/* Encabezado y Barra de Control de Tus Botellas */}
         <VaultTabs
           totalCount={wines.length}
+          filteredCount={displayedWines.length}
           sortOption={sortOption}
           onSortChange={setSortOption}
+          grapeFilter={grapeFilter}
+          onGrapeFilterChange={setGrapeFilter}
+          vintageFilter={vintageFilter}
+          onVintageFilterChange={setVintageFilter}
+          typeFilter={typeFilter}
+          onTypeFilterChange={setTypeFilter}
+          availableGrapes={availableGrapes}
+          availableVintages={availableVintages}
+          onClearFilters={handleClearFilters}
         />
 
         {/* Grilla / Mosaico de Botellas */}
-        <section className="space-y-4">
+        <Box component="section" ref={bottlesSectionRef} className="space-y-4">
           {isLoading ? (
             <div className="p-16 text-center rounded-xl bg-[#121216] border border-neutral-800 space-y-3">
               <Loader2 className="w-8 h-8 text-[#fbbf24] animate-spin mx-auto" />
               <p className="font-mono text-xs text-neutral-400">Cargando inventario de la cava...</p>
             </div>
-          ) : displayedWines.length === 0 ? (
+          ) : wines.length === 0 ? (
             <div className="p-12 text-center rounded-xl bg-[#121216] border border-neutral-800 space-y-3">
               <Wine className="w-10 h-10 text-neutral-500 mx-auto" />
               <h3 className="font-serif text-xl text-neutral-200">Tu cava está vacía</h3>
@@ -596,19 +728,43 @@ export default function CavaPage() {
                 Ingresar primera botella
               </button>
             </div>
+          ) : displayedWines.length === 0 ? (
+            <Box
+              sx={{
+                p: 5,
+                textAlign: 'center',
+                borderRadius: 3,
+                bgcolor: '#121216',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+              }}
+            >
+              <Stack spacing={1.5} sx={{ alignItems: 'center' }}>
+                <Typography variant="h4" sx={{ color: 'text.primary', fontSize: '1.25rem' }}>
+                  No hay botellas que coincidan con los filtros
+                </Typography>
+                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                  Probá limpiando o ajustando la selección de uva, añada o color.
+                </Typography>
+                <Button variant="outlined" color="secondary" size="small" onClick={handleClearFilters}>
+                  Limpiar filtros
+                </Button>
+              </Stack>
+            </Box>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+            <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6 list-none p-0 m-0">
               {displayedWines.map((wine) => (
-                <VaultWineCard
+                <DashboardWineCard
                   key={wine.id}
-                  wine={wine}
-                  onOpenDetails={(w) => setSelectedDetailsWine(w)}
-                  onUncork={(w) => handleUncorkRequested(w)}
+                  wine={mapCellarWineToDashboardWine(wine)}
+                  mode="cava"
+                  isHighlighted={highlightedWineIds.includes(wine.id)}
+                  dataWineId={wine.id}
+                  onUncork={() => handleUncorkRequested(wine)}
                 />
               ))}
-            </div>
+            </ul>
           )}
-        </section>
+        </Box>
 
         {/* Bitácora de Catas / Última Reseña Registrada */}
         <div className="pt-2">
@@ -622,12 +778,6 @@ export default function CavaPage() {
       </main>
 
       {/* 3. Modales Interactivos */}
-      <TechnicalSheetModal
-        wine={selectedDetailsWine}
-        onClose={() => setSelectedDetailsWine(null)}
-        onUncork={(w) => handleUncorkRequested(w)}
-      />
-
       <QuickAddBottleModal
         isOpen={isQuickAddOpen}
         onClose={() => setIsQuickAddOpen(false)}
@@ -635,10 +785,13 @@ export default function CavaPage() {
         showToast={showNotification}
       />
 
-      <UncorkDialog
+      <CavaUncorkDialog
+        key={uncorkingWine?.id ?? 'cava-uncork-closed'}
         wine={uncorkingWine}
+        userName={displayName}
+        isSubmitting={isUncorking}
         onClose={() => setUncorkingWine(null)}
-        onSave={handleUncorkSaved}
+        onConfirm={handleCavaUncorkConfirm}
       />
     </div>
   );

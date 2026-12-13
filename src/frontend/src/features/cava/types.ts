@@ -15,10 +15,16 @@ export interface VarietalSegment {
   opacity?: number;
 }
 
+export interface OldestVintageWineRef {
+  id: string;
+  name: string;
+}
+
 export interface CellarVitals {
   totalBottles: number;
   redsCount: number;
   whitesCount: number;
+  roseCount: number;
   sparklingCount: number;
   othersCount?: number;
   optimalCount: number;
@@ -28,6 +34,7 @@ export interface CellarVitals {
   varietalSegments: VarietalSegment[];
   oldestVintage: number | null;
   oldestVintageAgingYears: number;
+  oldestVintageWines: OldestVintageWineRef[];
 }
 
 export interface CellarWine {

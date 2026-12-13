@@ -244,6 +244,7 @@ export const initialVaultVitals: CellarVitals = {
   totalBottles: 18,
   redsCount: 12,
   whitesCount: 4,
+  roseCount: 0,
   sparklingCount: 2,
   othersCount: 0,
   optimalCount: 5,
@@ -257,6 +258,7 @@ export const initialVaultVitals: CellarVitals = {
   ],
   oldestVintage: 2017,
   oldestVintageAgingYears: 8,
+  oldestVintageWines: [],
 };
 
 export const initialVaultTelemetry: CellarTelemetry = {
