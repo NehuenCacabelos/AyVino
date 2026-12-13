@@ -35,10 +35,51 @@ const sampleOverview: WineryRatingsOverviewDto = {
     { weekStart: '2026-11-30', count: 2 },
     { weekStart: '2026-12-07', count: 4 },
   ],
-  topRated: [],
-  mostReviewed: [],
-  latestReviews: [],
-  mostInCellars: [],
+  topRated: [
+    {
+      wineId: 101,
+      name: 'Gran Malbec Reserva',
+      wineType: 'Red',
+      year: 2021,
+      imageId: null,
+      averageRating: 4.8,
+      reviewCount: 12,
+    },
+  ],
+  mostReviewed: [
+    {
+      wineId: 101,
+      name: 'Gran Malbec Reserva',
+      wineType: 'Red',
+      year: 2021,
+      imageId: null,
+      averageRating: 4.8,
+      reviewCount: 12,
+    },
+  ],
+  latestReviews: [
+    {
+      reviewId: 501,
+      userName: 'catadora',
+      rating: 5.0,
+      comment: 'Gran equilibrio.',
+      createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+      wineId: 101,
+      wineName: 'Gran Malbec Reserva',
+      vintageYear: 2021,
+    },
+  ],
+  mostInCellars: [
+    {
+      wineId: 101,
+      name: 'Gran Malbec Reserva',
+      wineType: 'Red',
+      year: 2021,
+      imageId: null,
+      usersCount: 9,
+      bottlesCount: 22,
+    },
+  ],
 };
 
 describe('WineryRatingsPage (/bodega/puntajes)', () => {
@@ -97,7 +138,7 @@ describe('WineryRatingsPage (/bodega/puntajes)', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('renderiza la fila de resumen con gráficos y secciones cuando hay datos disponibles', () => {
+  it('renderiza la página completa con gráficos, rankings, reseñas y cavas cuando hay datos disponibles', () => {
     mockUseWineryRatingsOverview.mockReturnValue({
       data: sampleOverview,
       isLoading: false,
@@ -112,5 +153,12 @@ describe('WineryRatingsPage (/bodega/puntajes)', () => {
     expect(screen.getByText('reseñas en los últimos 30 días')).toBeInTheDocument();
     expect(screen.getByText('18 total')).toBeInTheDocument();
     expect(screen.getByText('5★: 12 · 4★: 4 · 3★: 2 · 2★: 0 · 1★: 0')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Mejor puntuados' })).toBeInTheDocument();
+    const wineLinks = screen.getAllByRole('link', { name: /Gran Malbec Reserva/i });
+    expect(wineLinks.length).toBeGreaterThanOrEqual(2);
+    expect(wineLinks[0]).toHaveAttribute('href', '/bodega/vinos/101');
+    expect(screen.getByText('catadora')).toBeInTheDocument();
+    expect(screen.getByText('Gran equilibrio.')).toBeInTheDocument();
+    expect(screen.getByText('Gran Malbec Reserva: 9 usuarios · 22 botellas')).toBeInTheDocument();
   });
 });

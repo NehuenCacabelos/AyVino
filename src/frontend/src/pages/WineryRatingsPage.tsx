@@ -3,8 +3,6 @@ import {
   Alert,
   Box,
   Button,
-  Card,
-  CardContent,
   Grid,
   Skeleton,
   Stack,
@@ -19,6 +17,9 @@ import {
   RatingsGaugeCard,
   ReviewsTrendCard,
   RatingsDistributionCard,
+  RatedWinesRankingCard,
+  LatestReviewsCard,
+  CellarsRankingCard,
 } from '../features/winery/components/ratings';
 
 /**
@@ -163,61 +164,21 @@ export default function WineryRatingsPage() {
             </Grid>
           </Grid>
 
+          {/* Fila 2: Rankings (2/3) + Últimas reseñas (1/3) */}
           <Grid container spacing={2.5}>
             <Grid size={{ xs: 12, lg: 8 }}>
-              <Card
-                sx={{
-                  bgcolor: RATINGS_CHART_COLORS.card,
-                  border: `1px solid ${RATINGS_CHART_COLORS.border}`,
-                  borderRadius: 4,
-                }}
-              >
-                <CardContent sx={{ p: 2.5 }}>
-                  <Typography variant="overline" color="text.secondary">
-                    Rankings de vinos
-                  </Typography>
-                  <Typography variant="body2" color="text.primary" sx={{ mt: 1 }}>
-                    {data.topRated.length} mejor puntuados · {data.mostReviewed.length} más reseñados.
-                  </Typography>
-                </CardContent>
-              </Card>
+              <RatedWinesRankingCard
+                topRated={data.topRated}
+                mostReviewed={data.mostReviewed}
+              />
             </Grid>
             <Grid size={{ xs: 12, lg: 4 }}>
-              <Card
-                sx={{
-                  bgcolor: RATINGS_CHART_COLORS.card,
-                  border: `1px solid ${RATINGS_CHART_COLORS.border}`,
-                  borderRadius: 4,
-                }}
-              >
-                <CardContent sx={{ p: 2.5 }}>
-                  <Typography variant="overline" color="text.secondary">
-                    Últimas reseñas
-                  </Typography>
-                  <Typography variant="body2" color="text.primary" sx={{ mt: 1 }}>
-                    {data.latestReviews.length} reseñas recientes de la comunidad.
-                  </Typography>
-                </CardContent>
-              </Card>
+              <LatestReviewsCard latestReviews={data.latestReviews} />
             </Grid>
           </Grid>
 
-          <Card
-            sx={{
-              bgcolor: RATINGS_CHART_COLORS.card,
-              border: `1px solid ${RATINGS_CHART_COLORS.border}`,
-              borderRadius: 4,
-            }}
-          >
-            <CardContent sx={{ p: 2.5 }}>
-              <Typography variant="overline" color="text.secondary">
-                Más elegidos en cavas
-              </Typography>
-              <Typography variant="body2" color="text.primary" sx={{ mt: 1 }}>
-                {data.mostInCellars.length} vinos con presencia registrada en cavas.
-              </Typography>
-            </CardContent>
-          </Card>
+          {/* Fila 3: Más elegidos en cavas (ancho completo) */}
+          <CellarsRankingCard mostInCellars={data.mostInCellars} />
         </Stack>
       )}
     </Stack>

@@ -51,4 +51,32 @@ Los tres gráficos de resumen viven en `src/frontend/src/features/winery/compone
   - Cuando el total es `0`, muestra el estado vacío acorde a la estética `"Cava Nocturna"`.
 - **Responsive**: en `lg` ocupa 3 columnas en una fila (`size={{ xs: 12, md: 6, lg: 4 }}`), en `md` 2 columnas y en móvil 1 columna.
 
+---
+
+## Rankings
+
+- **Componente**: `RatedWinesRankingCard` (`src/frontend/src/features/winery/components/ratings/RatedWinesRankingCard.tsx`).
+- **Pestañas (`Tabs` / `Tab` de MUI)**:
+  - `"Mejor puntuados"` (`topRated`): muestra la nota `"Solo vinos con al menos 5 reseñas"` y, si está vacía, `"Todavía ningún vino alcanzó 5 reseñas. Mirá la pestaña Más reseñados."`.
+  - `"Más reseñados"` (`mostReviewed`): prioriza la cantidad de reseñas como dato principal; si el vino aún no alcanza 5 reseñas, `averageRating` es `null` y se renderiza `"—"`.
+- **Filas**: hasta 10 vinos; cada fila muestra posición en serif (con acento dorado en el podio 1–3), miniatura de 44 px (`imageUrl(imageId, 'bottle')` con fallback `BottleVector` según `wineType`), nombre truncado en una línea, `"tipo · año"`, `<Rating readOnly />`, puntaje/reseñas y `<LinearProgress variant="determinate" />` dorada (`promedio / 5`). Toda la fila enlaza a `/bodega/vinos/{wineId}`.
+
+---
+
+## Últimas reseñas
+
+- **Componente**: `LatestReviewsCard` (`src/frontend/src/features/winery/components/ratings/LatestReviewsCard.tsx`).
+- Lista hasta 10 reseñas recientes con `Avatar` (inicial del usuario sobre fondo bordó), nombre de usuario, enlace al vino + año (`/bodega/vinos/{wineId}`), `Rating` de solo lectura, comentario truncado a 3 líneas (omitido sin texto de relleno cuando `comment` es `null` o vacío) y fecha relativa en español vía `Intl.RelativeTimeFormat`.
+- Sin reseñas, muestra `"Todavía no recibiste reseñas."`.
+
+---
+
+## Más elegidos en cavas
+
+- **Componente**: `CellarsRankingCard` (`src/frontend/src/features/winery/components/ratings/CellarsRankingCard.tsx`).
+- `BarChart` horizontal con barras en bordó (`#9f1239`) y etiquetas externas (`usersCount`), altura proporcional a la cantidad de filas (`Math.max(140, rows * 36 + 48)`), nombres truncados a ~22 caracteres en el eje Y y nombre completo + `"N usuarios · M botellas"` en el tooltip oscuro.
+- **Nota de privacidad**: la vista y el endpoint muestran exclusivamente totales agregados (`usersCount` de usuarios distintos y `bottlesCount` de botellas). El subtítulo explícito `"Usuarios que tienen el vino en su cava. Solo se muestran totales."` aclara al productor esta política; jamás se reciben ni renderizan `userId` o nombres de usuarios dueños de cavas.
+- En pantallas `lg`, la fila 2 distribuye `RatedWinesRankingCard` (8/12) + `LatestReviewsCard` (4/12), y la fila 3 renderiza `CellarsRankingCard` a ancho completo; en pantallas menores se apilan verticalmente.
+
+
 
