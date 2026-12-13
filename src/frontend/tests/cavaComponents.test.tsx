@@ -6,6 +6,7 @@ import { ayvinoTheme } from '../src/theme/ayvinoTheme';
 import VaultHeader from '../src/features/cava/components/VaultHeader';
 import VaultVitals from '../src/features/cava/components/VaultVitals';
 import VaultTabs from '../src/features/cava/components/VaultTabs';
+import VaultLogbookModule from '../src/features/cava/components/VaultLogbookModule';
 import CavaUncorkDialog from '../src/features/cava/components/CavaUncorkDialog';
 import DashboardWineCard from '../src/features/dashboard/components/DashboardWineCard';
 import type { CellarVitals, CellarWine } from '../src/features/cava/types';
@@ -202,5 +203,90 @@ describe('Cava refactored components', () => {
         hasExistingReview: true,
       })
     );
+  });
+
+  it('CavaUncorkDialog allows editing an existing review when clicking Editar reseña', async () => {
+    mockGetMyVintageReview.mockResolvedValue({
+      id: 77,
+      wineVintageId: 101,
+      userId: 1,
+      userName: 'Nehuen',
+      rating: 4.5,
+      comment: 'Comentario previo',
+      createdAt: '2026-10-01T00:00:00Z',
+    });
+
+    const onConfirm = vi.fn();
+    const cellarWine: CellarWine = {
+      id: 'api-item-101',
+      wineId: 42,
+      wineVintageId: 101,
+      name: 'Rutini Malbec',
+      winery: 'Rutini',
+      region: 'Uco',
+      varietal: 'Malbec',
+      vintage: 2019,
+      rating: 90,
+      units: 2,
+      location: '—',
+      agingStatus: 'optimal',
+      agingStatusLabel: 'Ventana Óptima',
+      isJewel: false,
+      bottle: 'red-burgundy',
+    };
+
+    renderWithTheme(
+      <CavaUncorkDialog
+        wine={cellarWine}
+        userName="Nehuen"
+        onClose={vi.fn()}
+        onConfirm={onConfirm}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Editar reseña/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Editar reseña/i }));
+
+    const commentInput = screen.getByLabelText(/Notas de cata \/ comentario/i);
+    fireEvent.change(commentInput, { target: { value: 'Comentario actualizado en cava' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar descorche/i }));
+    expect(onConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        quantity: 1,
+        rating: 4.5,
+        tastingNotes: 'Comentario actualizado en cava',
+        hasExistingReview: true,
+        existingReviewId: 77,
+        isEditingExistingReview: true,
+      })
+    );
+  });
+
+  it('VaultLogbookModule renders clean section with outlined link to profile history tab', () => {
+    renderWithTheme(
+      <VaultLogbookModule
+        profileHistoryPath="/perfil/nehuen?tab=historial"
+        entries={[
+          {
+            id: 'uncork-1',
+            wineName: 'Malbec Rosé (2023)',
+            criticScore: 'TU RESEÑA 4,0 ★',
+            uncorkDate: 'DESCORCHADO EL 12 DE DICIEMBRE, 2026',
+            notes: 'Fresco y frutado.',
+            sight: 'Límpido y brillante',
+            agingRemaining: 'Bodega Norton',
+            ratingValue: 4,
+          },
+        ]}
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: /Historial de descorches/i })).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: /Ver 1 nota registrada/i });
+    expect(link).toHaveAttribute('href', '/perfil/nehuen?tab=historial');
   });
 });

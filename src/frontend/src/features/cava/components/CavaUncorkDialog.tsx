@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
+import EditIcon from '@mui/icons-material/Edit';
 import RemoveIcon from '@mui/icons-material/Remove';
 import WineBarIcon from '@mui/icons-material/WineBar';
 import {
@@ -29,6 +30,8 @@ export interface CavaUncorkConfirmPayload {
   rating: number | null;
   tastingNotes: string;
   hasExistingReview: boolean;
+  existingReviewId?: number;
+  isEditingExistingReview?: boolean;
 }
 
 interface CavaUncorkDialogProps {
@@ -42,10 +45,10 @@ interface CavaUncorkDialogProps {
 /**
  * CavaUncorkDialog Component
  * Modal minimalista de descorche exclusivo para /cava construido con MUI:
+ * - Forma rectangular con puntas sutilmente redondeadas (8px) y ancho cómodo (540px).
  * - Selector de cantidad de botellas a descontar del stock.
  * - Prueba piloto de <Rating precision={0.5} /> de MUI + valor numérico.
- * - Control de reseñas duplicadas: si el usuario ya calificó esta añada, muestra su
- *   reseña existente en modo solo lectura con el formato de WineDetailView.
+ * - Control de reseñas duplicadas con opción explícita "Editar reseña".
  */
 export default function CavaUncorkDialog({
   wine,
@@ -58,6 +61,7 @@ export default function CavaUncorkDialog({
   const [rating, setRating] = useState<number | null>(null);
   const [tastingNotes, setTastingNotes] = useState<string>('');
   const [existingReview, setExistingReview] = useState<ReviewResponseDto | null>(null);
+  const [isEditingReview, setIsEditingReview] = useState<boolean>(false);
   const [isLoadingReview, setIsLoadingReview] = useState<boolean>(false);
 
   const maxUnits = Math.max(1, wine?.units ?? 1);
@@ -97,12 +101,26 @@ export default function CavaUncorkDialog({
     };
   }, [wine, vintageId]);
 
+  const handleStartEditReview = () => {
+    if (!existingReview) return;
+    setRating(existingReview.rating);
+    setTastingNotes(existingReview.comment || '');
+    setIsEditingReview(true);
+  };
+
+  const handleCancelEditReview = () => {
+    setIsEditingReview(false);
+    setRating(null);
+    setTastingNotes('');
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!wine || isSubmitting) return;
 
+    const canSubmitRating = !existingReview || isEditingReview;
     const normalizedRating =
-      !existingReview && rating !== null && rating > 0 ? normalizeRating(rating) : null;
+      canSubmitRating && rating !== null && rating > 0 ? normalizeRating(rating) : null;
 
     await onConfirm({
       wine,
@@ -110,21 +128,26 @@ export default function CavaUncorkDialog({
       rating: normalizedRating,
       tastingNotes: normalizedRating !== null ? tastingNotes.trim() : '',
       hasExistingReview: Boolean(existingReview),
+      existingReviewId: existingReview?.id,
+      isEditingExistingReview: Boolean(existingReview && isEditingReview),
     });
   };
+
+  const showEditableForm = !existingReview || isEditingReview;
 
   return (
     <Dialog
       open={Boolean(wine)}
       onClose={isSubmitting ? undefined : onClose}
-      maxWidth="xs"
+      maxWidth="sm"
       fullWidth
       aria-labelledby="cava-uncork-dialog-title"
       slotProps={{
         paper: {
           sx: {
+            maxWidth: 540,
             bgcolor: '#141417',
-            borderRadius: 3,
+            borderRadius: '8px',
             border: '1px solid rgba(255, 255, 255, 0.1)',
           },
         },
@@ -139,13 +162,14 @@ export default function CavaUncorkDialog({
               alignItems: 'flex-start',
               justifyContent: 'space-between',
               gap: 1.5,
-              pb: 1.5,
+              py: 1.75,
+              px: 3,
               borderBottom: '1px solid',
               borderColor: 'divider',
             }}
           >
             <Box sx={{ minWidth: 0 }}>
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 0.5 }}>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 0.25 }}>
                 <WineBarIcon sx={{ fontSize: 16, color: 'secondary.main' }} />
                 <Typography
                   variant="overline"
@@ -171,13 +195,14 @@ export default function CavaUncorkDialog({
             </IconButton>
           </DialogTitle>
 
-          <DialogContent sx={{ pt: 2.5, pb: 1.5 }}>
-            <Stack spacing={2.5}>
+          <DialogContent sx={{ py: 2, px: 3 }}>
+            <Stack spacing={2}>
               {/* Selector de cantidad de botellas a descontar */}
               <Box
                 sx={{
-                  p: 1.75,
-                  borderRadius: 2,
+                  px: 2,
+                  py: 1.5,
+                  borderRadius: '8px',
                   bgcolor: 'rgba(255, 255, 255, 0.03)',
                   border: '1px solid rgba(255, 255, 255, 0.08)',
                 }}
@@ -201,7 +226,7 @@ export default function CavaUncorkDialog({
                       onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
                       sx={{
                         border: '1px solid rgba(255, 255, 255, 0.14)',
-                        borderRadius: 1.5,
+                        borderRadius: '6px',
                       }}
                     >
                       <RemoveIcon fontSize="small" />
@@ -229,7 +254,7 @@ export default function CavaUncorkDialog({
                       onClick={() => setQuantity((prev) => Math.min(maxUnits, prev + 1))}
                       sx={{
                         border: '1px solid rgba(255, 255, 255, 0.14)',
-                        borderRadius: 1.5,
+                        borderRadius: '6px',
                       }}
                     >
                       <AddIcon fontSize="small" />
@@ -246,61 +271,89 @@ export default function CavaUncorkDialog({
                     Verificando tu historial de reseñas...
                   </Typography>
                 </Stack>
-              ) : existingReview ? (
+              ) : !showEditableForm && existingReview ? (
                 <Box
                   data-testid="existing-review-readonly"
                   sx={{
                     p: 2,
-                    borderRadius: 2,
+                    borderRadius: '8px',
                     bgcolor: 'rgba(255, 255, 255, 0.03)',
-                    border: '1px solid rgba(251, 191, 36, 0.22)',
+                    border: '1px solid rgba(255, 255, 255, 0.1)',
                   }}
                 >
-                  <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', minWidth: 0 }}>
-                    <Avatar
+                  <Stack
+                    direction="row"
+                    spacing={1.5}
+                    sx={{ alignItems: 'flex-start', justifyContent: 'space-between' }}
+                  >
+                    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', minWidth: 0 }}>
+                      <Avatar
+                        sx={{
+                          width: 32,
+                          height: 32,
+                          bgcolor: '#722f37',
+                          color: '#fce7f3',
+                          fontSize: '0.8rem',
+                          fontFamily: 'serif',
+                          fontWeight: 700,
+                        }}
+                      >
+                        {(userName || existingReview.userName || 'T').charAt(0).toUpperCase()}
+                      </Avatar>
+                      <Box sx={{ minWidth: 0 }}>
+                        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                          <Typography sx={{ fontSize: '0.875rem', fontWeight: 600, color: '#f5f5f5' }}>
+                            Tu opinión
+                          </Typography>
+                          {wine.vintage > 0 && (
+                            <Typography sx={{ fontSize: '0.7rem', fontFamily: 'monospace', color: '#a3a3a3' }}>
+                              · Cosecha {wine.vintage}
+                            </Typography>
+                          )}
+                        </Stack>
+                        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 0.25 }}>
+                          <Rating
+                            value={existingReview.rating}
+                            precision={0.5}
+                            readOnly
+                            size="small"
+                            sx={{
+                              color: '#fbbf24',
+                              '& .MuiRating-iconEmpty': { color: 'rgba(255,255,255,0.16)' },
+                            }}
+                          />
+                          <Typography sx={{ fontSize: '0.75rem', fontFamily: 'monospace', fontWeight: 600, color: '#fcd34d' }}>
+                            {formatRating(existingReview.rating)}
+                          </Typography>
+                        </Stack>
+                      </Box>
+                    </Stack>
+
+                    <Button
+                      type="button"
+                      variant="outlined"
+                      size="small"
+                      startIcon={<EditIcon sx={{ fontSize: 14 }} />}
+                      onClick={handleStartEditReview}
+                      disabled={isSubmitting}
                       sx={{
-                        width: 32,
-                        height: 32,
-                        bgcolor: '#722f37',
-                        color: '#fce7f3',
-                        fontSize: '0.8rem',
-                        fontFamily: 'serif',
-                        fontWeight: 700,
+                        flexShrink: 0,
+                        fontSize: '0.75rem',
+                        borderRadius: '6px',
+                        borderColor: 'rgba(255, 255, 255, 0.2)',
+                        color: 'text.primary',
+                        '&:hover': {
+                          borderColor: 'secondary.main',
+                          bgcolor: 'rgba(251, 191, 36, 0.08)',
+                        },
                       }}
                     >
-                      {(userName || existingReview.userName || 'T').charAt(0).toUpperCase()}
-                    </Avatar>
-                    <Box sx={{ minWidth: 0 }}>
-                      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                        <Typography sx={{ fontSize: '0.875rem', fontWeight: 600, color: '#f5f5f5' }}>
-                          Tu opinión
-                        </Typography>
-                        {wine.vintage > 0 && (
-                          <Typography sx={{ fontSize: '0.7rem', fontFamily: 'monospace', color: '#a3a3a3' }}>
-                            · Cosecha {wine.vintage}
-                          </Typography>
-                        )}
-                      </Stack>
-                      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 0.25 }}>
-                        <Rating
-                          value={existingReview.rating}
-                          precision={0.5}
-                          readOnly
-                          size="small"
-                          sx={{
-                            color: '#fbbf24',
-                            '& .MuiRating-iconEmpty': { color: 'rgba(255,255,255,0.16)' },
-                          }}
-                        />
-                        <Typography sx={{ fontSize: '0.75rem', fontFamily: 'monospace', fontWeight: 600, color: '#fcd34d' }}>
-                          {formatRating(existingReview.rating)}
-                        </Typography>
-                      </Stack>
-                    </Box>
+                      Editar reseña
+                    </Button>
                   </Stack>
 
                   {existingReview.comment && (
-                    <Typography sx={{ mt: 1.5, fontSize: '0.875rem', color: '#d4d4d4', lineHeight: 1.6 }}>
+                    <Typography sx={{ mt: 1.25, fontSize: '0.875rem', color: '#d4d4d4', lineHeight: 1.55 }}>
                       {existingReview.comment}
                     </Typography>
                   )}
@@ -321,43 +374,56 @@ export default function CavaUncorkDialog({
                   </Alert>
                 </Box>
               ) : (
-                <Stack spacing={2}>
-                  <Box>
-                    <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary', mb: 1 }}>
-                      Tu puntuación (opcional)
+                <Stack spacing={1.75}>
+                  <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary' }}>
+                      {isEditingReview ? 'Editar tu reseña' : 'Tu puntuación (opcional)'}
                     </Typography>
-                    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-                      <Rating
-                        name="cava-uncork-rating"
-                        value={rating}
-                        precision={0.5}
-                        size="large"
+                    {isEditingReview && (
+                      <Button
+                        type="button"
+                        size="small"
+                        variant="text"
+                        onClick={handleCancelEditReview}
                         disabled={isSubmitting}
-                        onChange={(_, newValue) => setRating(newValue)}
-                        sx={{
-                          color: '#fbbf24',
-                          '& .MuiRating-iconEmpty': { color: 'rgba(255,255,255,0.18)' },
-                        }}
-                      />
-                      <Typography
-                        data-testid="uncork-rating-numeric"
-                        sx={{
-                          fontFamily: '"JetBrains Mono", monospace',
-                          fontSize: '0.9rem',
-                          fontWeight: 700,
-                          color: rating !== null && rating > 0 ? '#fcd34d' : 'text.secondary',
-                        }}
+                        sx={{ fontSize: '0.75rem', color: 'text.secondary' }}
                       >
-                        {rating !== null && rating > 0 ? formatRating(rating) : 'Sin puntaje'}
-                      </Typography>
-                    </Stack>
-                  </Box>
+                        Cancelar edición
+                      </Button>
+                    )}
+                  </Stack>
+
+                  <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+                    <Rating
+                      name="cava-uncork-rating"
+                      value={rating}
+                      precision={0.5}
+                      size="large"
+                      disabled={isSubmitting}
+                      onChange={(_, newValue) => setRating(newValue)}
+                      sx={{
+                        color: '#fbbf24',
+                        '& .MuiRating-iconEmpty': { color: 'rgba(255,255,255,0.18)' },
+                      }}
+                    />
+                    <Typography
+                      data-testid="uncork-rating-numeric"
+                      sx={{
+                        fontFamily: '"JetBrains Mono", monospace',
+                        fontSize: '0.9rem',
+                        fontWeight: 700,
+                        color: rating !== null && rating > 0 ? '#fcd34d' : 'text.secondary',
+                      }}
+                    >
+                      {rating !== null && rating > 0 ? formatRating(rating) : 'Sin puntaje'}
+                    </Typography>
+                  </Stack>
 
                   <TextField
                     label="Notas de cata / comentario"
                     placeholder="Aromas, textura, maridaje o impresiones..."
                     multiline
-                    rows={3}
+                    rows={2}
                     fullWidth
                     value={tastingNotes}
                     onChange={(e) => setTastingNotes(e.target.value)}
@@ -369,7 +435,7 @@ export default function CavaUncorkDialog({
             </Stack>
           </DialogContent>
 
-          <DialogActions sx={{ px: 3, pb: 2.5, pt: 1.5, gap: 1 }}>
+          <DialogActions sx={{ px: 3, pb: 2, pt: 1, gap: 1 }}>
             <Button
               type="button"
               variant="text"
@@ -385,6 +451,7 @@ export default function CavaUncorkDialog({
               color="primary"
               disabled={isSubmitting}
               startIcon={isSubmitting ? <CircularProgress size={16} color="inherit" /> : <WineBarIcon />}
+              sx={{ borderRadius: '6px' }}
             >
               {isSubmitting ? 'Registrando...' : 'Confirmar descorche'}
             </Button>

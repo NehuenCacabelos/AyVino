@@ -24,7 +24,7 @@ import {
 import { apiClient } from '../services/apiClient';
 import { imageUrl } from '../lib/image';
 import { formatRating, normalizeRating } from '../lib/formatRating';
-import { getMyUncorks, type UncorkListItemDto } from '../features/wines';
+import { getMyUncorks, updateReview, type UncorkListItemDto } from '../features/wines';
 import type { DashboardWine } from '../types/wine';
 
 type WineTypeCategory = 'Red' | 'White' | 'Rose' | 'Sparkling' | 'Other';
@@ -63,9 +63,6 @@ export default function CavaPage() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const [tastingLog, setTastingLog] = useState<TastingLogEntry[]>([]);
-  const [tastingsPage, setTastingsPage] = useState<number>(1);
-  const [hasMoreTastings, setHasMoreTastings] = useState<boolean>(false);
-  const [isLoadingMoreTastings, setIsLoadingMoreTastings] = useState<boolean>(false);
   const [sortOption, setSortOption] = useState<WineSortOption>('default');
   const [grapeFilter, setGrapeFilter] = useState<string>('all');
   const [vintageFilter, setVintageFilter] = useState<string>('all');
@@ -206,8 +203,6 @@ export default function CavaPage() {
             };
           });
           setTastingLog(mappedLogs);
-          setHasMoreTastings(uncorks.length >= 10);
-          setTastingsPage(1);
         }
       } catch (err: unknown) {
         let errorMsg = 'No pudimos sincronizar la bitácora de descorches.';
@@ -379,26 +374,80 @@ export default function CavaPage() {
     const remainderCount = remainder.reduce((acc, g) => acc + g.count, 0);
 
     const paletteByType: Record<WineTypeCategory, string[]> = {
-      Red: ['#722F37', '#9f1239', '#be123c', '#881337'],
-      White: ['#a3e635', '#84cc16', '#eab308', '#bef264'],
-      Rose: ['#fb7185', '#f472b6', '#fda4af'],
-      Sparkling: ['#fbbf24', '#fde68a', '#f59e0b'],
-      Other: ['#737373', '#a3a3a3'],
+      Red: ['#8E1B3A', '#6B122A', '#A62C4B', '#722F37'],
+      White: ['#C5B358', '#9CAF50', '#B5A642', '#8F9E5A'],
+      Rose: ['#C47D84', '#B06A72', '#D18F96'],
+      Sparkling: ['#C9A96E', '#D4BA88', '#B69458'],
+      Other: ['#6B6B73', '#84848C'],
+    };
+
+    const RED_GRAPE_KEYWORDS = [
+      'malbec',
+      'cabernet',
+      'merlot',
+      'syrah',
+      'shiraz',
+      'pinot noir',
+      'bonarda',
+      'tempranillo',
+      'tannat',
+      'petit verdot',
+      'sangiovese',
+      'carmenere',
+      'carménère',
+      'garnacha',
+      'grenache',
+      'nebbiolo',
+      'criolla',
+      'ancestral',
+      'aspirant',
+    ];
+
+    const WHITE_GRAPE_KEYWORDS = [
+      'sauvignon blanc',
+      'chardonnay',
+      'torrontés',
+      'torrontes',
+      'pinot grigio',
+      'pinot gris',
+      'riesling',
+      'semillón',
+      'semillon',
+      'viognier',
+      'chenin',
+      'gewürztraminer',
+      'gewurztraminer',
+      'moscato',
+      'albariño',
+      'alvarinho',
+      'pedro ximénez',
+    ];
+
+    const resolveGrapePaletteCategory = (grapeName: string, fallbackType: WineTypeCategory): WineTypeCategory => {
+      const normalized = grapeName.trim().toLowerCase();
+      if (RED_GRAPE_KEYWORDS.some((kw) => normalized.includes(kw))) {
+        return 'Red';
+      }
+      if (WHITE_GRAPE_KEYWORDS.some((kw) => normalized.includes(kw))) {
+        return 'White';
+      }
+      return fallbackType;
     };
 
     const typeUsageCount: Record<string, number> = {};
 
     const varietalSegments: VarietalSegment[] = visibleGrapes.map((g) => {
-      const palette = paletteByType[g.dominantType] || paletteByType.Other;
-      const typeIndex = typeUsageCount[g.dominantType] || 0;
-      typeUsageCount[g.dominantType] = typeIndex + 1;
+      const colorCategory = resolveGrapePaletteCategory(g.name, g.dominantType);
+      const palette = paletteByType[colorCategory] || paletteByType.Other;
+      const typeIndex = typeUsageCount[colorCategory] || 0;
+      typeUsageCount[colorCategory] = typeIndex + 1;
       const color = palette[typeIndex % palette.length];
 
       return {
         name: g.name,
         bottleCount: g.count,
         percentage: Math.round((g.count / declaredBottlesTotal) * 100),
-        wineType: g.dominantType,
+        wineType: colorCategory,
         color,
         opacity: 1,
       };
@@ -531,58 +580,16 @@ export default function CavaPage() {
     setUncorkingWine(w);
   };
 
-  const handleLoadMoreTastings = async () => {
-    if (isLoadingMoreTastings || !hasMoreTastings) return;
-    setIsLoadingMoreTastings(true);
-    try {
-      const nextPage = tastingsPage + 1;
-      const moreUncorks = await getMyUncorks({ pageNumber: nextPage, pageSize: 10 });
-      if (Array.isArray(moreUncorks)) {
-        const mappedLogs: TastingLogEntry[] = moreUncorks.map((item: UncorkListItemDto) => {
-          const dateStr = item.uncorkedAt
-            ? new Date(item.uncorkedAt).toLocaleDateString('es-AR', {
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric',
-              }).toUpperCase()
-            : new Date().toLocaleDateString('es-AR', {
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric',
-              }).toUpperCase();
-
-          return {
-            id: `uncork-${item.id}`,
-            wineName: `${item.wineName}${item.year ? ` (${item.year})` : ''}`,
-            criticScore: item.rating !== null && item.rating !== undefined && item.rating > 0
-              ? `TU RESEÑA ${formatRating(item.rating)} ★`
-              : 'SIN CALIFICACIÓN',
-            uncorkDate: `DESCORCHADO EL ${dateStr}`,
-            notes:
-              item.comment?.trim() ||
-              'Sin notas de cata registradas en la reseña.',
-            sight: 'Límpido y brillante',
-            agingRemaining: item.wineryName || 'Bodega certificada',
-            ratingValue: item.rating ? Math.round(item.rating) : 0,
-          };
-        });
-        setTastingLog((prev) => [...prev, ...mappedLogs]);
-        setTastingsPage(nextPage);
-        setHasMoreTastings(moreUncorks.length >= 10);
-      }
-    } catch (err: unknown) {
-      let errorMsg = 'No pudimos cargar más descorches.';
-      if (axios.isAxiosError(err)) {
-        errorMsg = err.response?.data?.detail || err.response?.data?.message || errorMsg;
-      }
-      showNotification(errorMsg);
-    } finally {
-      setIsLoadingMoreTastings(false);
-    }
-  };
-
   const handleCavaUncorkConfirm = async (payload: CavaUncorkConfirmPayload) => {
-    const { wine, quantity, rating, tastingNotes, hasExistingReview } = payload;
+    const {
+      wine,
+      quantity,
+      rating,
+      tastingNotes,
+      hasExistingReview,
+      existingReviewId,
+      isEditingExistingReview,
+    } = payload;
     const vintageId = wine.wineVintageId ?? Number(wine.id ? wine.id.replace('api-item-', '') : NaN);
     if (isNaN(vintageId) || vintageId <= 0 || !cellarId) {
       showNotification('No se pudo identificar la botella para descorchar.');
@@ -591,14 +598,24 @@ export default function CavaPage() {
 
     setIsUncorking(true);
     try {
-      const normalizedRating = !hasExistingReview && rating !== null ? normalizeRating(rating) : null;
-      const comment = normalizedRating !== null && tastingNotes.trim() ? tastingNotes.trim() : undefined;
+      const normalizedRating = rating !== null ? normalizeRating(rating) : null;
+      const comment = tastingNotes.trim() ? tastingNotes.trim() : null;
+
+      if (hasExistingReview && isEditingExistingReview && existingReviewId && normalizedRating !== null) {
+        await updateReview(existingReviewId, {
+          rating: normalizedRating,
+          comment,
+        });
+      }
+
+      const sendRatingOnUncork = !hasExistingReview ? normalizedRating : null;
+      const sendCommentOnUncork = !hasExistingReview && comment ? comment : undefined;
 
       for (let i = 0; i < quantity; i += 1) {
         const isFirst = i === 0;
         await apiClient.post(`/cellars/${cellarId}/items/${vintageId}/uncork`, {
-          rating: isFirst ? normalizedRating : null,
-          comment: isFirst ? comment : undefined,
+          rating: isFirst ? sendRatingOnUncork : null,
+          comment: isFirst ? sendCommentOnUncork : undefined,
         });
       }
 
@@ -767,14 +784,14 @@ export default function CavaPage() {
         </Box>
 
         {/* Bitácora de Catas / Última Reseña Registrada */}
-        <div className="pt-2">
+        <Box sx={{ pt: 1 }}>
           <VaultLogbookModule
             entries={tastingLog}
-            onLoadMore={handleLoadMoreTastings}
-            hasMore={hasMoreTastings}
-            isLoadingMore={isLoadingMoreTastings}
+            profileHistoryPath={
+              user?.username ? `/perfil/${user.username}?tab=historial` : '/perfil?tab=historial'
+            }
           />
-        </div>
+        </Box>
       </main>
 
       {/* 3. Modales Interactivos */}

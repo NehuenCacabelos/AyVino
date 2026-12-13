@@ -88,19 +88,19 @@ export default function VaultVitals({ vitals, onOldestVintageClick }: VaultVital
                     pt: 0.25,
                   }}
                 >
-                  <Box component="span" sx={{ color: '#ffb2b8', fontWeight: 600 }}>
+                  <Box component="span" sx={{ color: '#d48a94', fontWeight: 600 }}>
                     {vitals.redsCount} Tintos
                   </Box>
                   <Box component="span" sx={{ color: 'text.secondary' }}>·</Box>
-                  <Box component="span" sx={{ color: '#bef264', fontWeight: 600 }}>
+                  <Box component="span" sx={{ color: '#C5B358', fontWeight: 600 }}>
                     {vitals.whitesCount} Blancos
                   </Box>
                   <Box component="span" sx={{ color: 'text.secondary' }}>·</Box>
-                  <Box component="span" sx={{ color: '#fb7185', fontWeight: 600 }}>
+                  <Box component="span" sx={{ color: '#C47D84', fontWeight: 600 }}>
                     {vitals.roseCount} Rosados
                   </Box>
                   <Box component="span" sx={{ color: 'text.secondary' }}>·</Box>
-                  <Box component="span" sx={{ color: '#fde68a', fontWeight: 600 }}>
+                  <Box component="span" sx={{ color: '#C9A96E', fontWeight: 600 }}>
                     {vitals.sparklingCount} Esp.
                   </Box>
                   {vitals.othersCount !== undefined && vitals.othersCount > 0 && (
