@@ -68,7 +68,8 @@ public class WineryCatalogRepository(IDbConnectionFactory connectionFactory) : I
 
         const string sql = """
             SELECT id, wine_id AS WineId, year, alcohol_content AS AlcoholContent,
-                   serving_temperature AS ServingTemperature, aging_advice AS AgingAdvice,
+                   serving_temperature AS ServingTemperature, serving_temperature_max AS ServingTemperatureMax,
+                   aging_advice AS AgingAdvice,
                    image_id AS ImageId, approval_status AS ApprovalStatus,
                    register_date AS RegisterDate, rating_sum AS RatingSum, review_count AS ReviewCount
             FROM wine_vintages
@@ -297,7 +298,8 @@ public class WineryCatalogRepository(IDbConnectionFactory connectionFactory) : I
 
         const string sql = """
             SELECT id, wine_id AS WineId, year, alcohol_content AS AlcoholContent,
-                   serving_temperature AS ServingTemperature, aging_advice AS AgingAdvice,
+                   serving_temperature AS ServingTemperature, serving_temperature_max AS ServingTemperatureMax,
+                   aging_advice AS AgingAdvice,
                    image_id AS ImageId, approval_status AS ApprovalStatus,
                    register_date AS RegisterDate, rating_sum AS RatingSum, review_count AS ReviewCount
             FROM wine_vintages

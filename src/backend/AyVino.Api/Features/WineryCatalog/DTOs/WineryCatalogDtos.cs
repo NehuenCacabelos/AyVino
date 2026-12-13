@@ -26,7 +26,8 @@ public record WineryCatalogVintageDto(
     [property: JsonConverter(typeof(NullableDecimalOnePlaceJsonConverter))] decimal? AverageRating,
     int ReviewCount,
     DateTime RegisterDate,
-    IReadOnlyList<WineryCatalogGrapeDto> Grapes);
+    IReadOnlyList<WineryCatalogGrapeDto> Grapes,
+    int? ServingTemperatureMax = null);
 
 public record WineryCatalogWineDto(
     int Id,

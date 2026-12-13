@@ -91,6 +91,7 @@ public class WineService(
             approvalStatus = ApprovalStatus.Pending;
         }
 
+        WineVintageService.ValidateServingTemperatureRange(dto.FirstVintage.ServingTemperature, dto.FirstVintage.ServingTemperatureMax);
         await ValidateGrapesAsync(dto.FirstVintage.Grapes, ct);
         var grapes = ToWineGrapes(dto.FirstVintage.Grapes);
         var sourceType = dto.WineryId.HasValue ? SourceType.Official : SourceType.Community;

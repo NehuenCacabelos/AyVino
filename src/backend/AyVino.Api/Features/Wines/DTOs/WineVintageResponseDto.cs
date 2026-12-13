@@ -18,4 +18,5 @@ public record WineVintageResponseDto(
     DateTime RegisterDate,
     [property: JsonConverter(typeof(NullableDecimalOnePlaceJsonConverter))] decimal? AverageRating,
     int ReviewCount,
-    IEnumerable<WineGrapeResponseDto> Grapes);
+    IEnumerable<WineGrapeResponseDto> Grapes,
+    int? ServingTemperatureMax = null);

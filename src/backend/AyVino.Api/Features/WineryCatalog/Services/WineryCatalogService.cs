@@ -76,7 +76,8 @@ public class WineryCatalogService(IWineryCatalogRepository repository) : IWinery
                         AverageRating: v.ReviewCount >= WineryCatalogConstants.MinReviewsForAverage ? Math.Round(v.RatingSum / v.ReviewCount, 1) : null,
                         ReviewCount: v.ReviewCount,
                         RegisterDate: v.RegisterDate,
-                        Grapes: grapesByVintage.TryGetValue(v.Id, out var grapesList) ? grapesList : Array.Empty<WineryCatalogGrapeDto>()))
+                        Grapes: grapesByVintage.TryGetValue(v.Id, out var grapesList) ? grapesList : Array.Empty<WineryCatalogGrapeDto>(),
+                        ServingTemperatureMax: v.ServingTemperatureMax))
                     .ToList());
 
         var winesDto = selectedWineRows.Select(w => new WineryCatalogWineDto(
@@ -227,7 +228,8 @@ public class WineryCatalogService(IWineryCatalogRepository repository) : IWinery
                         ApprovalStatus: v.ApprovalStatus.ToString(),
                         AverageRating: v.ReviewCount >= WineryCatalogConstants.MinReviewsForAverage ? Math.Round(v.RatingSum / v.ReviewCount, 1) : null,
                         ReviewCount: v.ReviewCount,
-                        Grapes: grapesByVintage.TryGetValue(v.Id, out var gList) ? gList : Array.Empty<WineryPublicCatalogGrapeDto>()))
+                        Grapes: grapesByVintage.TryGetValue(v.Id, out var gList) ? gList : Array.Empty<WineryPublicCatalogGrapeDto>(),
+                        ServingTemperatureMax: v.ServingTemperatureMax))
                     .ToList());
 
         var winesDto = wineRows.Select(w => new WineryPublicCatalogWineDto(

@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using AyVino.Api.Features.Cellars.DTOs;
 using AyVino.Api.Features.Grapes.DTOs;
 using AyVino.Api.Features.Grapes.Enums;
+using AyVino.Api.Features.Wines.DTOs;
 using AyVino.UnitTests.Validation;
 
 namespace AyVino.UnitTests.Common;
@@ -126,5 +127,45 @@ public class JsonContractTests
         var deserialized = JsonSerializer.Deserialize<AddCellarItemRequestDto>(json, JsonOptions);
         Assert.NotNull(deserialized);
         Assert.Equal(new DateOnly(2026, 5, 20), deserialized.PurchaseDate);
+    }
+
+    [Fact]
+    public void SerializeAndDeserialize_WineVintageDtos_IncludeServingTemperatureMax()
+    {
+        var req = new CreateWineVintageRequestDto(
+            Year: 2022,
+            AlcoholContent: 14.5m,
+            ServingTemperature: 16,
+            AgingAdvice: "10 años",
+            Grapes: null,
+            ServingTemperatureMax: 18);
+
+        var json = JsonSerializer.Serialize(req, JsonOptions);
+        Assert.Contains("\"servingTemperature\":16", json);
+        Assert.Contains("\"servingTemperatureMax\":18", json);
+
+        var parsed = JsonSerializer.Deserialize<CreateWineVintageRequestDto>(json, JsonOptions);
+        Assert.NotNull(parsed);
+        Assert.Equal(16, parsed.ServingTemperature);
+        Assert.Equal(18, parsed.ServingTemperatureMax);
+
+        var resp = new WineVintageResponseDto(
+            Id: 1,
+            WineId: 10,
+            Year: 2022,
+            AlcoholContent: 14.5m,
+            ServingTemperature: 16,
+            AgingAdvice: "10 años",
+            ImageId: null,
+            ApprovalStatus: "Approved",
+            UploadedByUserId: 1,
+            RegisterDate: DateTime.UtcNow,
+            AverageRating: null,
+            ReviewCount: 0,
+            Grapes: [],
+            ServingTemperatureMax: 18);
+
+        var respJson = JsonSerializer.Serialize(resp, JsonOptions);
+        Assert.Contains("\"servingTemperatureMax\":18", respJson);
     }
 }
