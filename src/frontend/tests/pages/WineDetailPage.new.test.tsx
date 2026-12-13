@@ -215,35 +215,88 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     expect(screen.getByText('Servicio')).toBeInTheDocument();
     expect(screen.getByText('Guarda')).toBeInTheDocument();
 
-    // Botón flotante 'Publicar etiqueta' visible
+    // Botón flotante 'Publicar etiqueta' visible e indicadores de campos obligatorios
     expect(screen.getByRole('button', { name: /Publicar etiqueta/i })).toBeInTheDocument();
+    expect(screen.getByText('* Obligatorio')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /Composición Varietal \*/i })).toBeInTheDocument();
   });
 
-  it('valida campos obligatorios mostrando mensaje claro en toast y resaltando campos sin deshabilitar el botón', async () => {
+  it('valida campos obligatorios (incluyendo Uva) mostrando toast y resaltando campos sin deshabilitar el botón', async () => {
     renderComponent();
 
     const publishBtn = screen.getByRole('button', { name: /Publicar etiqueta/i });
     fireEvent.click(publishBtn);
 
-    // Muestra toast con los campos faltantes
+    // Muestra toast con los 4 campos faltantes y resalta Composición Varietal
     await waitFor(() => {
       expect(
-        screen.getByText(/Completá los campos obligatorios: Nombre del vino, Tipo de vino, Año de la primera cosecha/i)
+        screen.getByText(/Completá los campos obligatorios: Nombre del vino, Tipo de vino, Uva, Año de la primera cosecha/i)
       ).toBeInTheDocument();
     });
+    expect(screen.getByTestId('grapes-section-editor').className).toContain('border-rose-500');
 
     expect(wineApi.createWine).not.toHaveBeenCalled();
 
-    // Si completamos nombre, los faltantes se reducen
-    const nameInput = screen.getByPlaceholderText('Ej.: Gran Reserva Malbec');
-    fireEvent.change(nameInput, { target: { value: 'Gran Enemigo' } });
+    // Si completamos nombre, tipo y año pero sin uva, bloquea pidiendo Uva
+    fireEvent.change(screen.getByPlaceholderText('Ej.: Gran Reserva Malbec'), {
+      target: { value: 'Gran Enemigo' },
+    });
+    fireEvent.change(screen.getByLabelText(/Seleccionar tipo de vino/i), {
+      target: { value: 'Red' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('Ej.: 2020'), {
+      target: { value: '2021' },
+    });
 
     fireEvent.click(publishBtn);
 
     await waitFor(() => {
-      expect(
-        screen.getByText(/Completá los campos obligatorios: Tipo de vino, Año de la primera cosecha/i)
-      ).toBeInTheDocument();
+      expect(screen.getByText(/Completá los campos obligatorios: Uva\./i)).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('grapes-section-editor').className).toContain('border-rose-500');
+
+    // Al agregar una uva se limpia el error visual de la sección
+    const grapeSearch = screen.getByRole('combobox', { name: /Buscar uva/i });
+    fireEvent.focus(grapeSearch);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
+    expect(screen.getByTestId('grapes-section-editor').className).not.toContain('border-rose-500');
+  });
+
+  it('bloquea publicación con año fuera de 1800-2100 (ej. 1700) y permite año 2021 con uva al 100%', async () => {
+    renderComponent();
+
+    fireEvent.change(screen.getByPlaceholderText('Ej.: Gran Reserva Malbec'), {
+      target: { value: 'Vino Año 1700' },
+    });
+    fireEvent.change(screen.getByLabelText(/Seleccionar tipo de vino/i), {
+      target: { value: 'Red' },
+    });
+    const yearInput = screen.getByPlaceholderText('Ej.: 2020');
+    fireEvent.change(yearInput, { target: { value: '1700' } });
+
+    const grapeSearch = screen.getByRole('combobox', { name: /Buscar uva/i });
+    fireEvent.focus(grapeSearch);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
+
+    fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
+
+    expect(await screen.findByText('El año debe estar entre 1800 y 2100.')).toBeInTheDocument();
+    expect(wineApi.createWine).not.toHaveBeenCalled();
+
+    // Con porcentaje != 100 también bloquea
+    fireEvent.change(yearInput, { target: { value: '2021' } });
+    fireEvent.change(screen.getByLabelText('Porcentaje de uva'), { target: { value: '60' } });
+    fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
+    expect((await screen.findAllByText(/asegurate de que sumen 100%/i)).length).toBeGreaterThanOrEqual(1);
+    expect(wineApi.createWine).not.toHaveBeenCalled();
+
+    // Con 100% y año 2021 avanza hasta abrir el diálogo de confirmación (pasa validación)
+    fireEvent.change(screen.getByLabelText('Porcentaje de uva'), { target: { value: '100' } });
+    fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
+
+    await waitFor(() => {
+      expect(wineApi.createWine).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -260,6 +313,9 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     fireEvent.change(screen.getByPlaceholderText('Ej.: 2020'), {
       target: { value: '2021' },
     });
+    const grapeSearch = screen.getByRole('combobox', { name: /Buscar uva/i });
+    fireEvent.focus(grapeSearch);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
 
     // 2. Agregar maridaje desde el catálogo
     const addPairingBtn = screen.getByRole('button', { name: 'Agregar' });
@@ -290,6 +346,7 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
             year: 2021,
             servingTemperature: 16,
             servingTemperatureMax: 18,
+            grapes: [{ grapeId: 1, percentage: 100 }],
           },
         })
       );
@@ -324,6 +381,9 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     fireEvent.change(screen.getByPlaceholderText('Ej.: 2020'), {
       target: { value: '2021' },
     });
+    const grapeSearchImg = screen.getByRole('combobox', { name: /Buscar uva/i });
+    fireEvent.focus(grapeSearchImg);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
 
     // Adjuntar foto que fallará
     const fileInput = screen.getByLabelText('Subir foto de botella');
@@ -363,6 +423,9 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     fireEvent.change(screen.getByPlaceholderText('Ej.: 2020'), {
       target: { value: '2021' },
     });
+    const grapeSearchDup = screen.getByRole('combobox', { name: /Buscar uva/i });
+    fireEvent.focus(grapeSearchDup);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
 
     const publishBtn = screen.getByRole('button', { name: /Publicar etiqueta/i });
     fireEvent.click(publishBtn);
@@ -404,6 +467,9 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     fireEvent.change(screen.getByPlaceholderText('Ej.: 2020'), {
       target: { value: '2021' },
     });
+    const grapeSearchAdd = screen.getByRole('combobox', { name: /Buscar uva/i });
+    fireEvent.focus(grapeSearchAdd);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
 
     const publishBtn = screen.getByRole('button', { name: /Publicar etiqueta/i });
     fireEvent.click(publishBtn);
@@ -449,6 +515,9 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     fireEvent.change(screen.getByPlaceholderText('Ej.: 2020'), {
       target: { value: '2021' },
     });
+    const grapeSearchDouble = screen.getByRole('combobox', { name: /Buscar uva/i });
+    fireEvent.focus(grapeSearchDouble);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
 
     const publishBtn = screen.getByRole('button', { name: /Publicar etiqueta/i });
     fireEvent.click(publishBtn);

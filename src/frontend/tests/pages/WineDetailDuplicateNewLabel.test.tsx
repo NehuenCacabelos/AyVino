@@ -177,6 +177,9 @@ describe('Bloque 6 - Modal de Confirmación de Etiqueta Existente y Nueva Varied
     fireEvent.change(screen.getByPlaceholderText('Ej.: 2020'), {
       target: { value: '2021' },
     });
+    const g1 = await screen.findByPlaceholderText(/Buscar uva/i);
+    fireEvent.focus(g1);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
 
     fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
@@ -222,6 +225,9 @@ describe('Bloque 6 - Modal de Confirmación de Etiqueta Existente y Nueva Varied
     fireEvent.change(screen.getByPlaceholderText('Ej.: 2020'), {
       target: { value: '2021' },
     });
+    const g2 = await screen.findByPlaceholderText(/Buscar uva/i);
+    fireEvent.focus(g2);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
 
     fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
@@ -283,6 +289,9 @@ describe('Bloque 6 - Modal de Confirmación de Etiqueta Existente y Nueva Varied
     fireEvent.change(screen.getByPlaceholderText('Ej.: 2020'), {
       target: { value: '2021' },
     });
+    const g3 = await screen.findByPlaceholderText(/Buscar uva/i);
+    fireEvent.focus(g3);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
 
     fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
@@ -424,6 +433,9 @@ describe('Bloque 6 - Modal de Confirmación de Etiqueta Existente y Nueva Varied
 
     const yearInput = screen.getByPlaceholderText('Ej.: 2020');
     fireEvent.change(yearInput, { target: { value: '2021' } });
+    const g6 = await screen.findByPlaceholderText(/Buscar uva/i);
+    fireEvent.focus(g6);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
 
     fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
@@ -486,6 +498,9 @@ describe('Bloque 6 - Modal de Confirmación de Etiqueta Existente y Nueva Varied
     fireEvent.change(screen.getByPlaceholderText('Ej.: 2020'), {
       target: { value: '2021' },
     });
+    const g7 = await screen.findByPlaceholderText(/Buscar uva/i);
+    fireEvent.focus(g7);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
 
     fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));

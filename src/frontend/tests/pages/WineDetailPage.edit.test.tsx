@@ -230,6 +230,36 @@ describe('Modo Editar Vino (Paso 2)', () => {
     expect(wineApi.updateWine).not.toHaveBeenCalled();
   });
 
+  it('en edición de vino existente NO exige uvas al guardar cambios parciales', async () => {
+    renderComponent();
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Enzo Bianchi Gran Corte' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: /Editar vino/i }));
+
+    // En edición no se muestra "* Obligatorio" ni asterisco en Composición Varietal
+    expect(screen.queryByText('* Obligatorio')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2, name: /Composición Varietal \*/i })).not.toBeInTheDocument();
+
+    // Quitar todas las uvas y guardar cambio de nombre
+    const removeButtons = screen.getAllByLabelText('Quitar uva');
+    removeButtons.forEach((btn) => fireEvent.click(btn));
+
+    const nameInput = await screen.findByDisplayValue('Enzo Bianchi Gran Corte');
+    fireEvent.change(nameInput, { target: { value: 'Enzo Bianchi Sin Uvas Editado' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Guardar edición/i }));
+
+    await waitFor(() => {
+      expect(wineApi.updateWine).toHaveBeenCalledWith(
+        101,
+        expect.objectContaining({ name: 'Enzo Bianchi Sin Uvas Editado' })
+      );
+    });
+  });
+
   it('permite agregar y quitar maridajes abriendo el panel flotante de catálogo', async () => {
     renderComponent();
 

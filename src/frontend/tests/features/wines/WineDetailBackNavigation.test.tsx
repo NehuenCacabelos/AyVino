@@ -193,6 +193,9 @@ describe('Bloque 6 - Botón "← Volver" y navegación con replace en alta', () 
     fireEvent.change(screen.getByPlaceholderText('Ej.: 2020'), {
       target: { value: '2022' },
     });
+    const searchInput = screen.getByRole('combobox', { name: /Buscar uva/i });
+    fireEvent.focus(searchInput);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
 
     fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
@@ -238,6 +241,9 @@ describe('Bloque 6 - Botón "← Volver" y navegación con replace en alta', () 
     fireEvent.change(screen.getByPlaceholderText('Ej.: 2020'), {
       target: { value: '2022' },
     });
+    const searchInput = screen.getByRole('combobox', { name: /Buscar uva/i });
+    fireEvent.focus(searchInput);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
 
     fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));

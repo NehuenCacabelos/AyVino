@@ -166,6 +166,9 @@ describe('Bloque 4 - Campos técnicos estructurados (Graduación, Servicio y Gua
     fireEvent.change(screen.getByPlaceholderText('Ej.: 2020'), {
       target: { value: '2022' },
     });
+    const searchInput1 = screen.getByRole('combobox', { name: /Buscar uva/i });
+    fireEvent.focus(searchInput1);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
     fireEvent.change(screen.getByLabelText(/Graduación alcohólica/i), {
       target: { value: '14,5' },
     });
@@ -203,6 +206,9 @@ describe('Bloque 4 - Campos técnicos estructurados (Graduación, Servicio y Gua
     fireEvent.change(screen.getByPlaceholderText('Ej.: 2020'), {
       target: { value: '2025' },
     });
+    const searchInput2 = screen.getByRole('combobox', { name: /Buscar uva/i });
+    fireEvent.focus(searchInput2);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
     fireEvent.change(screen.getByLabelText(/Temperatura máxima de servicio/i), {
       target: { value: '' },
     });

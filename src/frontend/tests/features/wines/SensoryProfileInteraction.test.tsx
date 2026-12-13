@@ -260,6 +260,9 @@ describe('SensoryProfileInteraction', () => {
     fireEvent.change(screen.getByPlaceholderText(/ej\.: 2020/i), {
       target: { value: '2022' },
     });
+    const searchInput = screen.getByRole('combobox', { name: /buscar uva/i });
+    fireEvent.focus(searchInput);
+    fireEvent.click(await screen.findByRole('option', { name: /malbec/i }));
 
     // Ajustamos perfil sensorial manual
     const bodySlider = screen.getByLabelText(/ajustar cuerpo/i);
@@ -330,6 +333,10 @@ describe('SensoryProfileInteraction', () => {
     fireEvent.change(screen.getByPlaceholderText(/ej\.: 2020/i), {
       target: { value: '2022' },
     });
+    // 2b. Seleccionar una uva al 100% y luego intentar publicar (faltan Crianza y Persistencia)
+    const searchInput = screen.getByRole('combobox', { name: /buscar uva/i });
+    fireEvent.focus(searchInput);
+    fireEvent.click(await screen.findByRole('option', { name: /malbec/i }));
     fireEvent.click(screen.getByRole('button', { name: /publicar etiqueta/i }));
     expect(await screen.findByText('Perfil sensorial incompleto')).toBeInTheDocument();
 
@@ -337,15 +344,11 @@ describe('SensoryProfileInteraction', () => {
     fireEvent.click(screen.getByRole('button', { name: /completar ahora/i }));
     expect(
       await screen.findByText(
-        /Falta cargar: Cuerpo, Taninos, Acidez, Fruta, Crianza, Persistencia\. Es opcional, pero completar el perfil hace que la ficha del vino sea más precisa para quienes la consultan\./i
+        /Falta cargar: Crianza, Persistencia\. Es opcional, pero completar el perfil hace que la ficha del vino sea más precisa para quienes la consultan\./i
       )
     ).toBeInTheDocument();
 
-    // 4. Completar uvas + Crianza + Persistencia -> Alert desaparece automáticamente
-    const searchInput = screen.getByRole('combobox', { name: /buscar uva/i });
-    fireEvent.focus(searchInput);
-    const malbecOption = await screen.findByRole('option', { name: /malbec/i });
-    fireEvent.click(malbecOption);
+    // 4. Completar Crianza + Persistencia -> Alert desaparece automáticamente
     await waitFor(
       () => {
         expect(screen.getByText('Calculado desde las uvas: 4,3')).toBeInTheDocument();
@@ -405,6 +408,9 @@ describe('SensoryProfileInteraction', () => {
     fireEvent.change(screen.getByPlaceholderText(/ej\.: 2020/i), {
       target: { value: '2022' },
     });
+    const searchInput = screen.getByRole('combobox', { name: /buscar uva/i });
+    fireEvent.focus(searchInput);
+    fireEvent.click(await screen.findByRole('option', { name: /malbec/i }));
 
     fireEvent.click(screen.getByRole('button', { name: /publicar etiqueta/i }));
 

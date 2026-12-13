@@ -396,6 +396,10 @@ export default function WineDetailView({
   const outletCtx = useOutletContext<AppOutletContext | null>();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const sensorySectionRef = useRef<HTMLDivElement>(null);
+  const typeSelectRef = useRef<HTMLSelectElement>(null);
+  const yearInputRef = useRef<HTMLInputElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const grapesSectionRef = useRef<HTMLDivElement>(null);
   const isSubmittingRef = useRef<boolean>(false);
   const [isPublished, setIsPublished] = useState<boolean>(false);
   const [isIncompleteSensoryDialogOpen, setIsIncompleteSensoryDialogOpen] = useState<boolean>(false);
@@ -451,6 +455,7 @@ export default function WineDetailView({
     name?: boolean;
     type?: boolean;
     year?: boolean;
+    grapes?: boolean;
   }>({});
   const [confirmAddVintage, setConfirmAddVintage] = useState<{
     existingWineId: number;
@@ -607,12 +612,18 @@ export default function WineDetailView({
     const currentBlend = activeVintageDraft.blend;
     const newRow = createNewBlendRow('', currentBlend.length, `blend-${selectedVintageYear}`);
     updateActiveVintageDraft({ blend: [...currentBlend, newRow] });
+    if (validationErrors.grapes) {
+      setValidationErrors((prev) => ({ ...prev, grapes: false }));
+    }
   };
 
   const handleUpdateGrape = (rowId: string, patch: Partial<BlendRow>) => {
     const currentBlend = activeVintageDraft.blend;
     const updated = currentBlend.map((row) => (row.id === rowId ? { ...row, ...patch } : row));
     updateActiveVintageDraft({ blend: updated });
+    if (validationErrors.grapes) {
+      setValidationErrors((prev) => ({ ...prev, grapes: false }));
+    }
   };
 
   const handleRemoveGrape = (rowId: string) => {
@@ -634,6 +645,9 @@ export default function WineDetailView({
     const newRow = createNewBlendRow(grape.id, currentBlend.length, `blend-${selectedVintageYear}`);
     updateActiveVintageDraft({ blend: [...currentBlend, newRow] });
     setGrapeSearch('');
+    if (validationErrors.grapes) {
+      setValidationErrors((prev) => ({ ...prev, grapes: false }));
+    }
   };
 
   const blendTotal = calculateTotalPercentage(activeVintageDraft.blend);
@@ -988,32 +1002,54 @@ export default function WineDetailView({
     if (isSubmittingRef.current || isSaving) return;
     const confirmNewLabel = options?.confirmNewLabel ?? false;
 
-    // Validación de campos obligatorios
+    // Validación de campos obligatorios en alta
     const missing: string[] = [];
-    if (!draftName.trim()) missing.push('Nombre del vino');
-    if (!draftType) missing.push('Tipo de vino');
+    const missingName = !draftName.trim();
+    const missingType = !draftType;
+    const missingGrapes = activeVintageDraft.blend.length === 0;
     const yearNum = parseYear(activeVintageDraft.year) ?? Number(activeVintageDraft.year);
-    if (!yearNum || isNaN(yearNum)) missing.push('Año de la primera cosecha');
+    const missingYear = !yearNum || isNaN(yearNum);
+
+    if (missingName) missing.push('Nombre del vino');
+    if (missingType) missing.push('Tipo de vino');
+    if (missingGrapes) missing.push('Uva');
+    if (missingYear) missing.push('Año de la primera cosecha');
 
     if (missing.length > 0) {
       setValidationErrors({
-        name: !draftName.trim(),
-        type: !draftType,
-        year: !yearNum || isNaN(yearNum),
+        name: missingName,
+        type: missingType,
+        year: missingYear,
+        grapes: missingGrapes,
       });
+      const firstErrorEl: HTMLElement | null = missingType
+        ? typeSelectRef.current
+        : missingYear
+          ? yearInputRef.current
+          : missingName
+            ? nameInputRef.current
+            : grapesSectionRef.current;
+      firstErrorEl?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
       showToast(`Completá los campos obligatorios: ${missing.join(', ')}.`);
       return;
     }
 
-    setValidationErrors({});
-
-    // Validar blend si tiene uvas cargadas
-    if (activeVintageDraft.blend.length > 0) {
-      if (!blendValidation.isValid) {
-        showToast(blendValidation.errorMessage || 'Verificá el porcentaje de las uvas.');
-        return;
-      }
+    if (yearNum < 1800 || yearNum > 2100) {
+      setValidationErrors({ year: true });
+      yearInputRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      showToast('El año debe estar entre 1800 y 2100.');
+      return;
     }
+
+    // Validar blend (en alta la suma exacta del 100% es obligatoria)
+    if (!blendValidation.isValid) {
+      setValidationErrors({ grapes: true });
+      grapesSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      showToast(blendValidation.errorMessage || 'Verificá el porcentaje de las uvas.');
+      return;
+    }
+
+    setValidationErrors({});
 
     // Validar graduación, servicio y guarda antes de publicar
     const technical = resolveVintageTechnicalPayload(activeVintageDraft, draftType);
@@ -2026,36 +2062,46 @@ export default function WineDetailView({
             
             {/* Header del Vino */}
             <header className="space-y-2">
+              {isNewMode && (
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  * Obligatorio
+                </Typography>
+              )}
               <div className="flex items-center gap-2 text-xs font-mono tracking-widest text-rose-300 uppercase font-semibold">
                 {isEditing ? (
-                  <select
-                    value={draftType}
-                    onChange={(e) => {
-                      setDraftType(e.target.value as EditorialWine['type']);
-                      if (validationErrors.type) {
-                        setValidationErrors((prev) => ({ ...prev, type: false }));
-                      }
-                    }}
-                    className={`bg-[#121015] border ${
-                      validationErrors.type ? 'border-rose-500 ring-1 ring-rose-500' : 'border-neutral-700'
-                    } text-rose-300 text-xs font-mono uppercase tracking-widest px-2 py-1 rounded focus:border-rose-500 focus:outline-none cursor-pointer`}
-                    aria-label="Seleccionar tipo de vino"
-                  >
-                    <option value="">Elegí un tipo</option>
-                    {REAL_WINE_TYPES.map((t) => (
-                      <option key={t.value} value={t.value}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
+                  <span className="inline-flex items-center gap-1">
+                    <select
+                      ref={typeSelectRef}
+                      value={draftType}
+                      onChange={(e) => {
+                        setDraftType(e.target.value as EditorialWine['type']);
+                        if (validationErrors.type) {
+                          setValidationErrors((prev) => ({ ...prev, type: false }));
+                        }
+                      }}
+                      className={`bg-[#121015] border ${
+                        validationErrors.type ? 'border-rose-500 ring-1 ring-rose-500' : 'border-neutral-700'
+                      } text-rose-300 text-xs font-mono uppercase tracking-widest px-2 py-1 rounded focus:border-rose-500 focus:outline-none cursor-pointer`}
+                      aria-label="Seleccionar tipo de vino"
+                    >
+                      <option value="">Elegí un tipo</option>
+                      {REAL_WINE_TYPES.map((t) => (
+                        <option key={t.value} value={t.value}>
+                          {t.label}
+                        </option>
+                      ))}
+                    </select>
+                    {isNewMode && <span className="text-rose-400" aria-hidden="true">*</span>}
+                  </span>
                 ) : (
                   <span>{getWineTypeLabel(wine.type || 'Red', isRealWine)}</span>
                 )}
                 <span className="text-neutral-600" aria-hidden="true">·</span>
                 {isEditing ? (
                   <span className="text-neutral-400 font-normal flex items-center gap-1.5">
-                    <span>Cosecha</span>
+                    <span>Cosecha{isNewMode ? ' *' : ''}</span>
                     <input
+                      ref={yearInputRef}
                       type="number"
                       value={activeVintageDraft.year ?? ''}
                       onChange={(e) => {
@@ -2080,21 +2126,29 @@ export default function WineDetailView({
               </div>
 
               {isEditing ? (
-                <input
-                  type="text"
-                  value={draftName}
-                  onChange={(e) => {
-                    setDraftName(e.target.value);
-                    if (validationErrors.name) {
-                      setValidationErrors((prev) => ({ ...prev, name: false }));
-                    }
-                  }}
-                  placeholder="Ej.: Gran Reserva Malbec"
-                  className={`w-full text-3xl lg:text-4xl font-serif font-bold tracking-tight text-neutral-100 leading-tight bg-neutral-900/60 border ${
-                    validationErrors.name ? 'border-rose-500 ring-1 ring-rose-500' : 'border-neutral-700'
-                  } rounded p-2 focus:border-rose-500 focus:outline-none placeholder:text-neutral-600`}
-                  aria-label="Nombre del vino"
-                />
+                <div className="space-y-1">
+                  {isNewMode && (
+                    <span className="block text-[11px] font-mono uppercase tracking-wider text-neutral-400">
+                      Nombre del vino <span className="text-rose-400" aria-hidden="true">*</span>
+                    </span>
+                  )}
+                  <input
+                    ref={nameInputRef}
+                    type="text"
+                    value={draftName}
+                    onChange={(e) => {
+                      setDraftName(e.target.value);
+                      if (validationErrors.name) {
+                        setValidationErrors((prev) => ({ ...prev, name: false }));
+                      }
+                    }}
+                    placeholder="Ej.: Gran Reserva Malbec"
+                    className={`w-full text-3xl lg:text-4xl font-serif font-bold tracking-tight text-neutral-100 leading-tight bg-neutral-900/60 border ${
+                      validationErrors.name ? 'border-rose-500 ring-1 ring-rose-500' : 'border-neutral-700'
+                    } rounded p-2 focus:border-rose-500 focus:outline-none placeholder:text-neutral-600`}
+                    aria-label="Nombre del vino"
+                  />
+                </div>
               ) : (
                 <h1 className="text-3xl lg:text-4xl font-serif font-bold tracking-tight text-neutral-100 leading-tight">
                   {wine.name}
@@ -2396,10 +2450,10 @@ export default function WineDetailView({
             </div>
 
             {/* Composición Varietal */}
-            <div className="space-y-3">
+            <div ref={grapesSectionRef} className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-medium tracking-wider uppercase text-neutral-400 font-mono">
-                  Composición Varietal
+                  Composición Varietal{isNewMode ? ' *' : ''}
                 </h2>
                 <span className="text-xs font-mono text-neutral-500">
                   Añada {isEditing ? activeVintageDraft.year : activeVintage.year}
@@ -2408,7 +2462,12 @@ export default function WineDetailView({
 
               {isEditing ? (
                 /* Editor de Blend en Modo Edición */
-                <div className="space-y-3 bg-neutral-900/40 border border-neutral-800/80 p-4 rounded-lg">
+                <div
+                  data-testid="grapes-section-editor"
+                  className={`space-y-3 bg-neutral-900/40 border ${
+                    validationErrors.grapes ? 'border-rose-500 ring-1 ring-rose-500' : 'border-neutral-800/80'
+                  } p-4 rounded-lg`}
+                >
                   <div className="space-y-2">
                     {/* Buscador de uvas (Combobox con listbox y selección directa) */}
                     <VarietalGrapeCombobox
