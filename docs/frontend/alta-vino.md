@@ -7,8 +7,9 @@ Documentación viva de la plantilla de alta de vino de bodega (`WineryNewWinePag
 Cuando `isNewMode` es `true`, la etiqueta aún no existe en la plataforma ni posee interacciones comunitarias. Para evitar controles sin sentido o confusión visual, no se renderizan los siguientes bloques (a diferencia de deshabilitarlos):
 
 1. **Calificación en la tira de especificaciones técnicas**: se oculta el bloque de `Calificación` ("Sin calificar" / promedio). Se mantienen `Graduación`, `Servicio` y `Guarda`.
-2. **Botones de acción principales**: se oculta el bloque completo que agrupa `Guardar en cava`, `Escribir reseña` / `Editar reseña` y `Compartir ficha`. Se mantiene el selector de añadas disponibles.
-3. **Sección de reseñas (`#reviews-editorial-section`)**: se oculta toda la sección "Reseñas de la comunidad" (resumen de calificaciones, filtros y listado de reseñas).
+2. **Botones de acción principales**: se oculta el bloque completo que agrupa `Guardar en cava`, `Escribir reseña` / `Editar reseña` y `Compartir ficha`.
+3. **Selector de añadas disponibles**: se oculta la sección completa (`Añadas disponibles`, chips de añada y botón `+ Añada`) porque el alta publica una única cosecha (el campo `Año de cosecha` se mantiene y las añadas adicionales se agregan luego desde la ficha).
+4. **Sección de reseñas (`#reviews-editorial-section`)**: se oculta toda la sección "Reseñas de la comunidad" (resumen de calificaciones, filtros y listado de reseñas).
 
 Fuera de `isNewMode` (vista pública, vista de dueño y edición de un vino existente), todos estos elementos conservan su comportamiento habitual.
 
@@ -44,8 +45,10 @@ En edición y alta (`WineDetailView.tsx`), la tira de especificaciones técnicas
    - En edición y alta, la lista muestra `"Sin cargar"` cuando `value === null`, y los controles deslizantes utilizan `@mui/material/Slider` (`min={1}`, `max={5}`, `step={0.1}`), posicionados atenuados en el mínimo hasta ser modificados manualmente.
    - En lectura de vinos reales sin dato se mantiene `"—"` / `"Pendiente de cata"`.
 3. **Fruta calculada desde las uvas**: `fruit` muestra la leyenda `"Calculado desde las uvas: X,X"` igual que `body`, `tannins` y `acidity`. La acción `"Restablecer"` retorna al valor calculado en esos 4 ejes y a `"Sin cargar"` en `Crianza` y `Persistencia`. La fruta calculada no se persiste como manual salvo que la bodega modifique el slider.
-4. **Aviso suave y confirmación al publicar (solo alta)**:
-   - Mientras existan ejes pendientes (`getPendingSensoryAxes`), en edición/alta se muestra un `Alert` (`severity="info"`) listando los ejes faltantes como recomendación opcional.
-   - En `isNewMode`, al presionar `"Publicar etiqueta"` con ejes pendientes, se abre un `Dialog` de MUI (`"Perfil sensorial incompleto"`) con `"Completar ahora"` (cierra y desplaza al bloque sensorial) y `"Publicar igual"` (continúa la publicación normal). Si los 6 ejes tienen valor, publica directamente.
+4. **Aviso en tres pasos y confirmación al publicar (solo alta)**:
+   - **Al abrir el alta**: no se muestra el `Alert` de ejes faltantes; en su lugar se muestra una línea fija (`Typography` `variant="caption"`, `color="text.secondary"`): `"Cuerpo, taninos, acidez y fruta se calculan al elegir las uvas. Crianza y persistencia las completás vos."`.
+   - **Al publicar con ejes pendientes**: en `isNewMode`, al presionar `"Publicar etiqueta"` se abre el `Dialog` de MUI (`"Perfil sensorial incompleto"`) con `"Completar ahora"` y `"Publicar igual"`. Si los 6 ejes tienen valor, publica directamente.
+   - **Tras elegir `"Completar ahora"`**: se activa `showSensoryPendingAlert` (`true`), se cierra el diálogo, se desplaza al bloque sensorial y se muestra el `Alert` (`severity="info"`) con la lista de ejes pendientes; este `Alert` se oculta automáticamente en render cuando no quedan ejes pendientes.
+   - **En edición de vino existente**: se mantiene el `Alert` mientras haya ejes pendientes y no se muestra la línea fija ni el `Dialog` de confirmación.
 
 

@@ -385,4 +385,47 @@ describe('Modo Editar Vino (Paso 2)', () => {
     expect(percentageInputs).toHaveLength(3);
     expect(percentageInputs[2]).toHaveValue(0);
   });
+
+  it('handleAddVintageChip en edición ignora años vacíos (no genera año 1), calcula máximo + 1 e inicializa sin valores inventados', async () => {
+    renderComponent();
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Enzo Bianchi Gran Corte' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Editar vino/i }));
+
+    // En edición sí existe "Añadas disponibles" y el chip "Añada"
+    expect(screen.getByText('Añadas disponibles')).toBeInTheDocument();
+    const addVintageBtn = screen.getByRole('button', { name: 'Añada' });
+    expect(addVintageBtn).toBeInTheDocument();
+
+    // 1. Con año existente 2020, agrega 2021 sin valores inventados
+    fireEvent.click(addVintageBtn);
+    expect(screen.getByRole('button', { name: '2021' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Graduación alcohólica/i)).toHaveValue('');
+    expect(screen.getByText('Sugerido según el tipo de vino. Podés modificarlo.')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('14.0% Vol.')).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue('16°C – 18°C')).not.toBeInTheDocument();
+  });
+
+  it('handleAddVintageChip con año vacío no genera año 1 y usa 2024 por defecto', async () => {
+    renderComponent();
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Enzo Bianchi Gran Corte' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Editar vino/i }));
+
+    // Vaciar el año de la añada actual antes de agregar una nueva
+    const yearInput = screen.getByLabelText('Año de cosecha');
+    fireEvent.change(yearInput, { target: { value: '' } });
+
+    const addVintageBtn = screen.getByRole('button', { name: 'Añada' });
+    fireEvent.click(addVintageBtn);
+
+    expect(screen.queryByRole('button', { name: '1' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '2024' })).toBeInTheDocument();
+  });
 });

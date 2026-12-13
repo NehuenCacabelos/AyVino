@@ -280,7 +280,18 @@ describe('SensoryProfileInteraction', () => {
     });
   });
 
-  it('muestra Alert con lista de pendientes y el radar con ejes null se dibuja en 0 sin romperse', async () => {
+  it('en alta: al abrir muestra línea fija sin Alert, tras "Completar ahora" muestra Alert y al completar todo desaparece', async () => {
+    vi.mocked(sensoryApi.previewSensory).mockResolvedValue({
+      axes: [
+        { key: 'body', value: 4.0, source: 'Calculated', calculatedValue: 4.0 },
+        { key: 'tannins', value: 4.0, source: 'Calculated', calculatedValue: 4.0 },
+        { key: 'acidity', value: 3.0, source: 'Calculated', calculatedValue: 3.0 },
+        { key: 'fruit', value: 4.3, source: 'Calculated', calculatedValue: 4.3 },
+        { key: 'oak', value: null, source: 'None', calculatedValue: null },
+        { key: 'persistence', value: null, source: 'None', calculatedValue: null },
+      ],
+    });
+
     const emptyWine: EditorialWine = {
       ...mockWine,
       id: '',
@@ -294,11 +305,13 @@ describe('SensoryProfileInteraction', () => {
       </MemoryRouter>
     );
 
+    // 1. Al abrir el alta NO aparece el Alert y SÍ aparece la línea fija explicativa
     expect(
       screen.getByText(
-        /Falta cargar: Cuerpo, Taninos, Acidez, Fruta, Crianza, Persistencia\. Es opcional, pero completar el perfil hace que la ficha del vino sea más precisa para quienes la consultan\./i
+        'Cuerpo, taninos, acidez y fruta se calculan al elegir las uvas. Crianza y persistencia las completás vos.'
       )
     ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
     // En alta sin datos todos los ejes muestran "Sin cargar"
     expect(screen.getAllByText('Sin cargar')).toHaveLength(6);
@@ -309,6 +322,62 @@ describe('SensoryProfileInteraction', () => {
     const dataPolygon = polygons[polygons.length - 1];
     expect(dataPolygon.getAttribute('points')).not.toContain('NaN');
     expect(dataPolygon.getAttribute('points')).toBe('145.0,87.5 145.0,87.5 145.0,87.5 145.0,87.5 145.0,87.5 145.0,87.5');
+
+    // 2. Completar obligatorios e intentar publicar -> abre Dialog
+    fireEvent.change(screen.getByPlaceholderText(/ej\.: gran reserva malbec/i), {
+      target: { value: 'Malbec Nuevo' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/ej\.: 2020/i), {
+      target: { value: '2022' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /publicar etiqueta/i }));
+    expect(await screen.findByText('Perfil sensorial incompleto')).toBeInTheDocument();
+
+    // 3. Elegir "Completar ahora" -> aparece el Alert con pendientes
+    fireEvent.click(screen.getByRole('button', { name: /completar ahora/i }));
+    expect(
+      await screen.findByText(
+        /Falta cargar: Cuerpo, Taninos, Acidez, Fruta, Crianza, Persistencia\. Es opcional, pero completar el perfil hace que la ficha del vino sea más precisa para quienes la consultan\./i
+      )
+    ).toBeInTheDocument();
+
+    // 4. Completar uvas + Crianza + Persistencia -> Alert desaparece automáticamente
+    const searchInput = screen.getByRole('combobox', { name: /buscar uva/i });
+    fireEvent.focus(searchInput);
+    const malbecOption = await screen.findByRole('option', { name: /malbec/i });
+    fireEvent.click(malbecOption);
+    await waitFor(
+      () => {
+        expect(screen.getByText('Calculado desde las uvas: 4,3')).toBeInTheDocument();
+      },
+      { timeout: 1500 }
+    );
+    fireEvent.change(screen.getByLabelText(/ajustar crianza/i), { target: { value: '3.5' } });
+    fireEvent.change(screen.getByLabelText(/ajustar persistencia/i), { target: { value: '4.2' } });
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('en edición de vino existente: el Alert aparece mientras haya pendientes y no muestra la línea fija', async () => {
+    render(
+      <MemoryRouter>
+        <WineDetailView
+          wine={mockWine}
+          isRealWine={true}
+          ownerMode={true}
+          rawVintages={mockRawVintages}
+        />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /editar vino/i }));
+
+    expect(await screen.findByText(/Falta cargar:/i)).toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        'Cuerpo, taninos, acidez y fruta se calculan al elegir las uvas. Crianza y persistencia las completás vos.'
+      )
+    ).not.toBeInTheDocument();
   });
 
   it('muestra Dialog de confirmación en alta con pendientes y soporta "Completar ahora" y "Publicar igual"', async () => {
@@ -412,7 +481,7 @@ describe('SensoryProfileInteraction', () => {
     fireEvent.change(screen.getByLabelText(/ajustar crianza/i), { target: { value: '3.5' } });
     fireEvent.change(screen.getByLabelText(/ajustar persistencia/i), { target: { value: '4.2' } });
 
-    // No debe haber Alert de pendientes
+    // No debe haber Alert de pendientes ni línea fija ocultando campos
     expect(screen.queryByText(/Falta cargar:/i)).not.toBeInTheDocument();
 
     // Publicar debe ir directo sin Dialog

@@ -300,4 +300,36 @@ describe('Bloque 4 - Campos técnicos estructurados (Graduación, Servicio y Gua
       );
     });
   });
+
+  it('renderiza Graduación, Servicio y Guarda en la misma fila con sus anchos fijos definidos', () => {
+    renderNewWine();
+
+    const row = screen.getByTestId('technical-fields-row');
+    expect(row).toBeInTheDocument();
+
+    const alcoholInput = screen.getByLabelText(/Graduación alcohólica/i);
+    const minInput = screen.getByLabelText(/Temperatura mínima de servicio/i);
+    const maxInput = screen.getByLabelText(/Temperatura máxima de servicio/i);
+    const agingAmountInput = screen.getByLabelText(/Tiempo de guarda/i);
+    const agingUnitInput = screen.getByLabelText(/Unidad de guarda/i);
+
+    expect(row).toContainElement(alcoholInput);
+    expect(row).toContainElement(minInput);
+    expect(row).toContainElement(maxInput);
+    expect(row).toContainElement(agingAmountInput);
+    expect(row).toContainElement(agingUnitInput);
+
+    // Verificar anchos aplicados por MUI sx en JSDOM
+    const alcoholFieldRoot = alcoholInput.closest('.MuiTextField-root') as HTMLElement;
+    const minFieldRoot = minInput.closest('.MuiTextField-root') as HTMLElement;
+    const maxFieldRoot = maxInput.closest('.MuiTextField-root') as HTMLElement;
+    const agingFieldRoot = agingAmountInput.closest('.MuiTextField-root') as HTMLElement;
+    const agingSelectRoot = agingUnitInput.closest('.MuiInputBase-root') as HTMLElement;
+
+    expect(getComputedStyle(alcoholFieldRoot).width).toBe('110px');
+    expect(getComputedStyle(minFieldRoot).width).toBe('80px');
+    expect(getComputedStyle(maxFieldRoot).width).toBe('80px');
+    expect(getComputedStyle(agingFieldRoot).width).toBe('80px');
+    expect(getComputedStyle(agingSelectRoot).width).toBe('110px');
+  });
 });

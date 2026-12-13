@@ -398,6 +398,7 @@ export default function WineDetailView({
   const isSubmittingRef = useRef<boolean>(false);
   const [isPublished, setIsPublished] = useState<boolean>(false);
   const [isIncompleteSensoryDialogOpen, setIsIncompleteSensoryDialogOpen] = useState<boolean>(false);
+  const [showSensoryPendingAlert, setShowSensoryPendingAlert] = useState<boolean>(false);
 
   // Estados de vista
   const [selectedVintageYear, setSelectedVintageYear] = useState<number>(() => {
@@ -716,7 +717,9 @@ export default function WineDetailView({
 
   // Manejo de Añadas en Edición (+ Añada)
   const handleAddVintageChip = () => {
-    const existingYears = Object.values(vintageDrafts).map((d) => d.year);
+    const existingYears = Object.values(vintageDrafts)
+      .map((d) => Number(d.year))
+      .filter((y) => Number.isFinite(y) && y > 0);
     const nextYear = existingYears.length > 0 ? Math.max(...existingYears) + 1 : 2024;
     const newKey = String(nextYear);
 
@@ -1934,57 +1937,59 @@ export default function WineDetailView({
               </div>
             )}
 
-            {/* Selector de Añadas Disponibles */}
-            <div className="space-y-2 pt-2">
-              <span className="text-xs tracking-widest text-neutral-400 uppercase font-medium block">
-                Añadas disponibles
-              </span>
-              <div className={`flex flex-wrap gap-2${isEditing ? ' items-center' : ''}`}>
-                {(isEditing ? Object.values(vintageDrafts) : wine.vintages).map((vintage) => {
-                  const isSelected = vintage.year === selectedVintageYear;
-                  return (
-                    <button
-                      key={vintage.id}
-                      type="button"
-                      onClick={() => setSelectedVintageYear(vintage.year)}
-                      className={`rounded-sm px-3 py-1.5 text-xs font-mono transition-colors cursor-pointer ${
-                        isSelected
-                          ? 'bg-neutral-800 border border-neutral-600 text-white'
-                          : 'border border-neutral-800 hover:border-neutral-700 text-neutral-400'
-                      }`}
-                    >
-                      <span>{vintage.year ? vintage.year : 'Sin año'}</span>
-                    </button>
-                  );
-                })}
+            {/* Selector de Añadas Disponibles (oculto en alta porque se publica una única cosecha) */}
+            {!isNewMode && (
+              <div className="space-y-2 pt-2">
+                <span className="text-xs tracking-widest text-neutral-400 uppercase font-medium block">
+                  Añadas disponibles
+                </span>
+                <div className={`flex flex-wrap gap-2${isEditing ? ' items-center' : ''}`}>
+                  {(isEditing ? Object.values(vintageDrafts) : wine.vintages).map((vintage) => {
+                    const isSelected = vintage.year === selectedVintageYear;
+                    return (
+                      <button
+                        key={vintage.id}
+                        type="button"
+                        onClick={() => setSelectedVintageYear(vintage.year)}
+                        className={`rounded-sm px-3 py-1.5 text-xs font-mono transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-neutral-800 border border-neutral-600 text-white'
+                            : 'border border-neutral-800 hover:border-neutral-700 text-neutral-400'
+                        }`}
+                      >
+                        <span>{vintage.year ? vintage.year : 'Sin año'}</span>
+                      </button>
+                    );
+                  })}
 
-                {/* Chip "+ Añada" en modo edición */}
-                {isEditing && (
-                  <button
-                    type="button"
-                    onClick={handleAddVintageChip}
-                    className="rounded-sm px-3 py-1.5 text-xs font-mono border border-dashed border-rose-500/60 text-rose-300 hover:bg-rose-950/40 transition-colors cursor-pointer flex items-center gap-1"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>Añada</span>
-                  </button>
+                  {/* Chip "+ Añada" en modo edición */}
+                  {isEditing && (
+                    <button
+                      type="button"
+                      onClick={handleAddVintageChip}
+                      className="rounded-sm px-3 py-1.5 text-xs font-mono border border-dashed border-rose-500/60 text-rose-300 hover:bg-rose-950/40 transition-colors cursor-pointer flex items-center gap-1"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Añada</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Botón para eliminar la añada activa en ownerMode */}
+                {ownerMode && isRealWine && (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setIsDeleteVintageOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-rose-900/60 bg-rose-950/40 text-rose-300 hover:bg-rose-900/60 text-xs font-mono transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Eliminar añada</span>
+                    </button>
+                  </div>
                 )}
               </div>
-
-              {/* Botón para eliminar la añada activa en ownerMode */}
-              {ownerMode && isRealWine && !isNewMode && (
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setIsDeleteVintageOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-rose-900/60 bg-rose-950/40 text-rose-300 hover:bg-rose-900/60 text-xs font-mono transition-colors cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Eliminar añada</span>
-                  </button>
-                </div>
-              )}
-            </div>
+            )}
           </aside>
 
           {/* ========================================================= */}
@@ -2113,7 +2118,7 @@ export default function WineDetailView({
             </header>
 
             {/* Tira de Especificaciones Técnicas */}
-            <div className="flex flex-wrap items-center gap-x-8 gap-y-4 py-3 border-y border-neutral-800/80">
+            <div className="flex flex-wrap items-start gap-x-8 gap-y-4 py-3 border-y border-neutral-800/80">
               {!isNewMode && (
                 <div className="flex flex-col gap-0.5">
                   <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
@@ -2137,46 +2142,56 @@ export default function WineDetailView({
                 </div>
               )}
 
-              {/* Graduación */}
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
-                  Graduación
-                </span>
-                {isEditing ? (
-                  <TextField
-                    size="small"
-                    variant="outlined"
-                    value={activeVintageDraft.alcoholInput}
-                    onChange={(e) => updateActiveVintageDraft({ alcoholInput: e.target.value })}
-                    placeholder="14,5"
-                    error={Boolean(activeTechnicalState.alcoholValidation.error)}
-                    helperText={activeTechnicalState.alcoholValidation.error ?? undefined}
-                    slotProps={{
-                      htmlInput: {
-                        inputMode: 'decimal',
-                        'aria-label': 'Graduación alcohólica',
-                      },
-                      input: {
-                        endAdornment: <InputAdornment position="end">% vol.</InputAdornment>,
-                      },
-                    }}
-                    sx={{ ...TECHNICAL_FIELD_SX, width: '148px' }}
-                  />
-                ) : (
-                  <span className="text-base font-semibold text-neutral-100 font-mono whitespace-nowrap">
-                    {activeVintage.alcoholContent}
-                  </span>
-                )}
-              </div>
+              {isEditing ? (
+                <Stack
+                  direction="row"
+                  spacing={2}
+                  data-testid="technical-fields-row"
+                  sx={{
+                    alignItems: 'flex-start',
+                    flexWrap: { xs: 'wrap', md: 'nowrap' },
+                  }}
+                >
+                  {/* Graduación */}
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, width: '110px' }}>
+                    <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
+                      Graduación
+                    </span>
+                    <TextField
+                      size="small"
+                      variant="outlined"
+                      value={activeVintageDraft.alcoholInput}
+                      onChange={(e) => updateActiveVintageDraft({ alcoholInput: e.target.value })}
+                      placeholder="14,5"
+                      error={Boolean(activeTechnicalState.alcoholValidation.error)}
+                      helperText={activeTechnicalState.alcoholValidation.error ?? undefined}
+                      slotProps={{
+                        htmlInput: {
+                          inputMode: 'decimal',
+                          'aria-label': 'Graduación alcohólica',
+                        },
+                        input: {
+                          endAdornment: <InputAdornment position="end">% vol.</InputAdornment>,
+                        },
+                      }}
+                      sx={{
+                        ...TECHNICAL_FIELD_SX,
+                        width: '110px',
+                        '& .MuiOutlinedInput-root': {
+                          ...TECHNICAL_FIELD_SX['& .MuiOutlinedInput-root'],
+                          px: 1,
+                        },
+                        '& .MuiInputBase-input': { px: 0.25 },
+                      }}
+                    />
+                  </Box>
 
-              {/* Servicio */}
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
-                  Servicio
-                </span>
-                {isEditing ? (
-                  <Box>
-                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                  {/* Servicio */}
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, maxWidth: '182px' }}>
+                    <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
+                      Servicio
+                    </span>
+                    <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
                       <TextField
                         size="small"
                         variant="outlined"
@@ -2200,7 +2215,15 @@ export default function WineDetailView({
                             endAdornment: <InputAdornment position="end">°C</InputAdornment>,
                           },
                         }}
-                        sx={{ ...TECHNICAL_FIELD_SX, width: '104px' }}
+                        sx={{
+                          ...TECHNICAL_FIELD_SX,
+                          width: '80px',
+                          '& .MuiOutlinedInput-root': {
+                            ...TECHNICAL_FIELD_SX['& .MuiOutlinedInput-root'],
+                            px: 0.75,
+                          },
+                          '& .MuiInputBase-input': { px: 0.25 },
+                        }}
                       />
                       <Typography sx={{ color: '#737373', fontFamily: 'monospace', fontSize: '0.875rem' }}>
                         –
@@ -2228,7 +2251,15 @@ export default function WineDetailView({
                             endAdornment: <InputAdornment position="end">°C</InputAdornment>,
                           },
                         }}
-                        sx={{ ...TECHNICAL_FIELD_SX, width: '104px' }}
+                        sx={{
+                          ...TECHNICAL_FIELD_SX,
+                          width: '80px',
+                          '& .MuiOutlinedInput-root': {
+                            ...TECHNICAL_FIELD_SX['& .MuiOutlinedInput-root'],
+                            px: 0.75,
+                          },
+                          '& .MuiInputBase-input': { px: 0.25 },
+                        }}
                       />
                     </Stack>
                     {(activeTechnicalState.servingValidation.minError ||
@@ -2246,21 +2277,13 @@ export default function WineDetailView({
                         </FormHelperText>
                       )}
                   </Box>
-                ) : (
-                  <span className="text-base font-semibold text-neutral-100 font-mono whitespace-nowrap">
-                    {activeVintage.servingTemperature}
-                  </span>
-                )}
-              </div>
 
-              {/* Guarda */}
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
-                  Guarda
-                </span>
-                {isEditing ? (
-                  <Box>
-                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                  {/* Guarda */}
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, maxWidth: '198px' }}>
+                    <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
+                      Guarda
+                    </span>
+                    <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
                       <TextField
                         size="small"
                         variant="outlined"
@@ -2274,7 +2297,7 @@ export default function WineDetailView({
                             'aria-label': 'Tiempo de guarda',
                           },
                         }}
-                        sx={{ ...TECHNICAL_FIELD_SX, width: '92px' }}
+                        sx={{ ...TECHNICAL_FIELD_SX, width: '80px' }}
                       />
                       <Select
                         size="small"
@@ -2300,7 +2323,7 @@ export default function WineDetailView({
                           fontWeight: 600,
                           color: '#f5f5f5',
                           bgcolor: 'rgba(23, 23, 23, 0.6)',
-                          minWidth: '104px',
+                          width: '110px',
                           '& .MuiOutlinedInput-notchedOutline': { borderColor: '#404040' },
                           '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#737373' },
                           '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: '#f43f5e' },
@@ -2328,12 +2351,40 @@ export default function WineDetailView({
                         </FormHelperText>
                       )}
                   </Box>
-                ) : (
-                  <span className="text-base font-semibold text-neutral-100 font-mono whitespace-nowrap">
-                    {getConciseAging(activeVintage.agingAdvice)}
-                  </span>
-                )}
-              </div>
+                </Stack>
+              ) : (
+                <>
+                  {/* Graduación (lectura) */}
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
+                      Graduación
+                    </span>
+                    <span className="text-base font-semibold text-neutral-100 font-mono whitespace-nowrap">
+                      {activeVintage.alcoholContent}
+                    </span>
+                  </div>
+
+                  {/* Servicio (lectura) */}
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
+                      Servicio
+                    </span>
+                    <span className="text-base font-semibold text-neutral-100 font-mono whitespace-nowrap">
+                      {activeVintage.servingTemperature}
+                    </span>
+                  </div>
+
+                  {/* Guarda (lectura) */}
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
+                      Guarda
+                    </span>
+                    <span className="text-base font-semibold text-neutral-100 font-mono whitespace-nowrap">
+                      {getConciseAging(activeVintage.agingAdvice)}
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Composición Varietal */}
@@ -2508,7 +2559,15 @@ export default function WineDetailView({
                 </span>
               </div>
 
-              {(isEditing || isNewMode) && pendingSensoryAxes.length > 0 && (
+              {isNewMode && (
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  Cuerpo, taninos, acidez y fruta se calculan al elegir las uvas. Crianza y persistencia las completás vos.
+                </Typography>
+              )}
+
+              {(isEditing || isNewMode) &&
+                pendingSensoryAxes.length > 0 &&
+                (!isNewMode || showSensoryPendingAlert) && (
                 <Alert
                   severity="info"
                   variant="outlined"
@@ -3599,6 +3658,7 @@ export default function WineDetailView({
                 variant="outlined"
                 onClick={() => {
                   setIsIncompleteSensoryDialogOpen(false);
+                  setShowSensoryPendingAlert(true);
                   sensorySectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
                 }}
                 sx={{ color: '#e5e5e5', borderColor: 'rgba(255,255,255,0.2)' }}

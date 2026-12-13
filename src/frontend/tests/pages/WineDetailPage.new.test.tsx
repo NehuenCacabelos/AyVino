@@ -188,8 +188,10 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     expect(agingInput).toHaveValue('');
     expect(agingInput).toHaveAttribute('placeholder', 'Ej.: 10');
 
-    // Chip de añada en borrador sin año muestra 'Sin año'
-    expect(screen.getByRole('button', { name: 'Sin año' })).toBeInTheDocument();
+    // Bloque "Añadas disponibles" y chip "Añada" NO se renderizan en el alta
+    expect(screen.queryByText('Añadas disponibles')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sin año' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Añada' })).not.toBeInTheDocument();
 
     // Composición varietal vacía con texto guía
     expect(screen.getByText('Agregá la primera uva')).toBeInTheDocument();
