@@ -1703,59 +1703,56 @@ export default function WineDetailView({
             </div>
 
             {/* Botones de Acción Principales */}
-            <div className="space-y-2">
-              {(!isWineryViewer || canReview) && (
-                <div
-                  className={
-                    !isWineryViewer && canReview
-                      ? 'grid grid-cols-1 sm:grid-cols-2 gap-2'
-                      : 'grid grid-cols-1 gap-2'
-                  }
+            {!isNewMode && (
+              <div className="space-y-2">
+                {(!isWineryViewer || canReview) && (
+                  <div
+                    className={
+                      !isWineryViewer && canReview
+                        ? 'grid grid-cols-1 sm:grid-cols-2 gap-2'
+                        : 'grid grid-cols-1 gap-2'
+                    }
+                  >
+                    {!isWineryViewer && (
+                      <button
+                        type="button"
+                        onClick={handleSaveToCellar}
+                        disabled={ownerMode ? true : undefined}
+                        title={ownerMode ? 'No podés guardar tus propios vinos en tu cava personal' : undefined}
+                        className={
+                          ownerMode
+                            ? 'h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm bg-neutral-800/40 border border-neutral-700/40 text-neutral-500 flex items-center justify-center gap-2 w-full cursor-not-allowed opacity-60'
+                            : 'h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm bg-rose-900/40 border border-rose-700/60 text-rose-100 hover:bg-rose-800/50 flex items-center justify-center gap-2 w-full cursor-pointer'
+                        }
+                      >
+                        <BookmarkPlus className="w-4 h-4 text-rose-200" />
+                        <span>Guardar en cava</span>
+                      </button>
+                    )}
+
+                    {canReview && (
+                      <button
+                        type="button"
+                        onClick={handleOpenReviewForm}
+                        className="h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm border border-neutral-700/60 bg-transparent hover:bg-neutral-800/40 text-neutral-300 flex items-center justify-center gap-2 w-full cursor-pointer"
+                      >
+                        <Edit3 className="w-4 h-4 text-neutral-400" />
+                        <span>{existingReview ? 'Editar reseña' : 'Escribir reseña'}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleShare}
+                  className="h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm border border-neutral-700/60 bg-transparent hover:bg-neutral-800/40 text-neutral-300 flex items-center justify-center gap-2 w-full cursor-pointer"
                 >
-                  {!isWineryViewer && (
-                    <button
-                      type="button"
-                      onClick={handleSaveToCellar}
-                      disabled={ownerMode || isNewMode ? true : undefined}
-                      title={ownerMode ? 'No podés guardar tus propios vinos en tu cava personal' : undefined}
-                      className={
-                        ownerMode || isNewMode
-                          ? 'h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm bg-neutral-800/40 border border-neutral-700/40 text-neutral-500 flex items-center justify-center gap-2 w-full cursor-not-allowed opacity-60'
-                          : 'h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm bg-rose-900/40 border border-rose-700/60 text-rose-100 hover:bg-rose-800/50 flex items-center justify-center gap-2 w-full cursor-pointer'
-                      }
-                    >
-                      <BookmarkPlus className="w-4 h-4 text-rose-200" />
-                      <span>Guardar en cava</span>
-                    </button>
-                  )}
-
-                  {canReview && (
-                    <button
-                      type="button"
-                      onClick={handleOpenReviewForm}
-                      disabled={isNewMode}
-                      className={
-                        isNewMode
-                          ? 'h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm border border-neutral-700/60 bg-transparent hover:bg-neutral-800/40 text-neutral-300 flex items-center justify-center gap-2 w-full cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
-                          : 'h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm border border-neutral-700/60 bg-transparent hover:bg-neutral-800/40 text-neutral-300 flex items-center justify-center gap-2 w-full cursor-pointer'
-                      }
-                    >
-                      <Edit3 className="w-4 h-4 text-neutral-400" />
-                      <span>{existingReview ? 'Editar reseña' : 'Escribir reseña'}</span>
-                    </button>
-                  )}
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={handleShare}
-                className="h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm border border-neutral-700/60 bg-transparent hover:bg-neutral-800/40 text-neutral-300 flex items-center justify-center gap-2 w-full cursor-pointer"
-              >
-                <Share2 className="w-3.5 h-3.5 text-neutral-400" />
-                <span>Compartir ficha</span>
-              </button>
-            </div>
+                  <Share2 className="w-3.5 h-3.5 text-neutral-400" />
+                  <span>Compartir ficha</span>
+                </button>
+              </div>
+            )}
 
             {/* Selector de Añadas Disponibles */}
             <div className="space-y-2 pt-2">
@@ -1937,26 +1934,28 @@ export default function WineDetailView({
 
             {/* Tira de Especificaciones Técnicas */}
             <div className="flex flex-wrap items-center gap-x-8 gap-y-4 py-3 border-y border-neutral-800/80">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
-                  Calificación
-                </span>
-                <div className="flex items-center gap-1.5 whitespace-nowrap">
-                  {averageRating ? (
-                    <>
-                      <span className="text-base font-semibold text-neutral-100 font-mono">
-                        {formatRating(parseFloat(averageRating))}
-                      </span>
-                      <span className="text-amber-400 text-sm">★</span>
-                      <span className="text-xs font-mono text-neutral-500">
-                        ({reviews.length})
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-sm font-mono text-neutral-500">Sin calificar</span>
-                  )}
+              {!isNewMode && (
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
+                    Calificación
+                  </span>
+                  <div className="flex items-center gap-1.5 whitespace-nowrap">
+                    {averageRating ? (
+                      <>
+                        <span className="text-base font-semibold text-neutral-100 font-mono">
+                          {formatRating(parseFloat(averageRating))}
+                        </span>
+                        <span className="text-amber-400 text-sm">★</span>
+                        <span className="text-xs font-mono text-neutral-500">
+                          ({reviews.length})
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-sm font-mono text-neutral-500">Sin calificar</span>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Graduación */}
               <div className="flex flex-col gap-0.5">
@@ -2509,6 +2508,7 @@ export default function WineDetailView({
         </section>
 
         {/* 3. SECCIÓN ANCHO COMPLETO: Reseñas de la Comunidad (2 Columnas Equilibradas) */}
+        {!isNewMode && (
         <section id="reviews-editorial-section" className="border-t border-neutral-800/80 pt-12 mt-10 w-full">
           <Typography
             component="h2"
@@ -3076,6 +3076,7 @@ export default function WineDetailView({
             </div>
           </div>
         </section>
+        )}
 
         {/* Modal de resolución de etiqueta existente o nueva variedad */}
         {confirmAddVintage && (

@@ -200,9 +200,17 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     const zeroScores = screen.getAllByText('0.0');
     expect(zeroScores.length).toBeGreaterThanOrEqual(5);
 
-    // Botones deshabilitados que dependen de vino existente
-    expect(screen.getByRole('button', { name: /Guardar en cava/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Escribir reseña/i })).toBeDisabled();
+    // En modo alta no se renderizan elementos exclusivos de vinos ya publicados
+    expect(screen.queryByText('Calificación')).not.toBeInTheDocument();
+    expect(screen.queryByText('Reseñas de la comunidad')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Guardar en cava/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Escribir reseña/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Compartir ficha/i })).not.toBeInTheDocument();
+
+    // Graduación, Servicio y Guarda sí se mantienen
+    expect(screen.getByText('Graduación')).toBeInTheDocument();
+    expect(screen.getByText('Servicio')).toBeInTheDocument();
+    expect(screen.getByText('Guarda')).toBeInTheDocument();
 
     // Botón flotante 'Publicar etiqueta' visible
     expect(screen.getByRole('button', { name: /Publicar etiqueta/i })).toBeInTheDocument();

@@ -336,4 +336,17 @@ describe('Bloque U10 - Ficha del vino: Guardar en cava y Enlaces a bodega', () =
       expect(result.wineryId).toBeUndefined();
     });
   });
+
+  describe('10.4 Elementos visibles fuera de isNewMode (vista pública)', () => {
+    it('muestra Calificación, Reseñas de la comunidad, Guardar en cava, Escribir reseña y Compartir ficha', async () => {
+      renderWithRoute('/vinos/105');
+
+      expect(await screen.findByText('Altamira Paraje Malbec')).toBeInTheDocument();
+      expect(screen.getByText('Calificación')).toBeInTheDocument();
+      expect(screen.getByText('Reseñas de la comunidad')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /guardar en cava/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /escribir reseña/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /compartir ficha/i })).toBeInTheDocument();
+    });
+  });
 });
