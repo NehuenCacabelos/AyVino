@@ -99,4 +99,65 @@ describe('WineryQuickActions', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('1 para revisar')).toBeInTheDocument();
   });
+
+  it('oculta la card "Vinos con datos pendientes" cuando incompleteCount es 0 o no se pasa', () => {
+    const { container, rerender } = render(
+      <MemoryRouter>
+        <WineryQuickActions wineryId={42} isApproved={true} />
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByText('Vinos con datos pendientes')).not.toBeInTheDocument();
+    expect(screen.queryByText(/para completar/i)).not.toBeInTheDocument();
+    expect(container.querySelector('.grid')?.className).toContain('md:grid-cols-3');
+
+    rerender(
+      <MemoryRouter>
+        <WineryQuickActions wineryId={42} isApproved={true} incompleteCount={0} />
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByText('Vinos con datos pendientes')).not.toBeInTheDocument();
+    expect(container.querySelector('.grid')?.className).toContain('md:grid-cols-3');
+  });
+
+  it('muestra la 4ta card "Vinos con datos pendientes" con badge, enlace y "{n} para completar" cuando incompleteCount > 0', () => {
+    const { container, rerender } = render(
+      <MemoryRouter>
+        <WineryQuickActions wineryId={42} isApproved={true} incompleteCount={4} />
+      </MemoryRouter>
+    );
+
+    const pendingLink = screen.getByRole('link', {
+      name: 'Vinos con datos pendientes, 4 para completar',
+    });
+    expect(pendingLink).toHaveAttribute('href', '/bodega/vinos?datos=incompletos');
+    expect(screen.getByText('Vinos con datos pendientes')).toBeInTheDocument();
+    expect(screen.getByText('4')).toBeInTheDocument();
+    expect(screen.getByText('4 para completar')).toBeInTheDocument();
+
+    const gridEl = container.querySelector('.grid');
+    expect(gridEl?.className).toContain('md:grid-cols-2');
+    expect(gridEl?.className).toContain('lg:grid-cols-4');
+
+    rerender(
+      <MemoryRouter>
+        <WineryQuickActions wineryId={42} isApproved={true} incompleteCount={1} />
+      </MemoryRouter>
+    );
+    expect(
+      screen.getByRole('link', {
+        name: 'Vinos con datos pendientes, 1 para completar',
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByText('1 para completar')).toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <WineryQuickActions wineryId={42} isApproved={true} incompleteCount={150} />
+      </MemoryRouter>
+    );
+    expect(screen.getByText('99+')).toBeInTheDocument();
+    expect(screen.getByText('150 para completar')).toBeInTheDocument();
+  });
 });

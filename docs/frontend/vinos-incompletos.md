@@ -54,3 +54,12 @@ Al presionar `"Publicar etiqueta"` en el alta (`isNewMode`) luego de superar los
   - Si `datos=incompletos` es el único filtro activo, hay etiquetas en el catálogo y ninguna está incompleta, se muestra `"Todos tus vinos tienen sus datos completos."` junto al botón `"Quitar filtro"`. Si hay otros filtros combinados sin coincidencias, se conserva el estado vacío estándar.
 
 
+
+## Card del dashboard
+
+- **Componente (`WineryQuickActions.tsx`) y página (`WineryDashboardPage.tsx`)**:
+  - Recibe `incompleteCount={catalog?.totals.labelsIncomplete}`.
+  - Cuando `incompleteCount > 0`, agrega una 4ta card `"Vinos con datos pendientes"` (insignia `"Catálogo"`, ícono `ClipboardList` en tono ámbar, MUI `Badge` con `max={99}`, pie `"{n} para completar"`, `aria-label` con la cantidad y enlace directo a `/bodega/vinos?datos=incompletos`).
+  - La grilla pasa de 3 columnas (`md:grid-cols-3`) a `grid-cols-1 md:grid-cols-2 lg:grid-cols-4` con clases completas estáticas de Tailwind.
+  - Si `incompleteCount` es `0` o `undefined`, la card no se renderiza y el bloque conserva sus 3 accesos originales.
+  - **Alcance del contador**: `totals.labelsIncomplete` proviene de `GET /api/wineries/me/catalog`, por lo que refleja las etiquetas incompletas calculadas dentro del tope operativo de las primeras 200 etiquetas devueltas por el catálogo de bodega.

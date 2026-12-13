@@ -231,8 +231,12 @@ export default function WineryDashboardPage() {
         isLoading={isLoadingPublic || isCatalogLoading}
       />
 
-      {/* 3. Accesos Rápidos Operativos (3 columnas) */}
-      <WineryQuickActions wineryId={winery?.id} isApproved={isApproved} />
+      {/* 3. Accesos Rápidos Operativos */}
+      <WineryQuickActions
+        wineryId={winery?.id}
+        isApproved={isApproved}
+        incompleteCount={catalog?.totals.labelsIncomplete}
+      />
 
       {/* 4. Checklist Institucional */}
       {winery && (
