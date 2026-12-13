@@ -1,13 +1,20 @@
 /**
- * Utilidades puras de conversión bidireccional para los campos técnicos
- * de una cosecha de vino entre los tipos de API y el formato editorial de la plantilla.
+ * Utilidades puras de conversión bidireccional y validación para los campos técnicos
+ * de una cosecha de vino entre los tipos de API y la ficha editorial.
  */
+
+export type AgingUnit = 'months' | 'years';
+
+export interface ParsedAging {
+  amount: number;
+  unit: AgingUnit;
+}
 
 export function formatAlcohol(value: number | null | undefined): string {
   if (value == null || isNaN(value)) {
-    return '14.0% Vol.';
+    return '—';
   }
-  return `${value}% Vol.`;
+  return `${String(value).replace('.', ',')} % vol.`;
 }
 
 export function parseAlcohol(text: string | null | undefined): number | null {
@@ -18,11 +25,48 @@ export function parseAlcohol(text: string | null | undefined): number | null {
   return isNaN(parsed) ? null : parsed;
 }
 
-export function formatServingTemperature(value: number | null | undefined): string {
-  if (value == null || isNaN(value)) {
-    return '16°C – 18°C';
+export function validateAlcoholInput(raw: string): {
+  isValid: boolean;
+  value: number | null;
+  error: string | null;
+} {
+  const trimmed = raw.trim();
+  if (trimmed === '') {
+    return { isValid: true, value: null, error: null };
   }
-  return `${value}°C`;
+
+  const normalized = trimmed.replace(',', '.');
+  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) {
+    return {
+      isValid: false,
+      value: null,
+      error: 'Ingresá entre 0 y 99,99 (máx. 2 decimales).',
+    };
+  }
+
+  const num = Number(normalized);
+  if (Number.isNaN(num) || num < 0 || num > 99.99) {
+    return {
+      isValid: false,
+      value: null,
+      error: 'Debe estar entre 0 y 99,99 % vol.',
+    };
+  }
+
+  return { isValid: true, value: num, error: null };
+}
+
+export function formatServingTemperature(
+  min: number | null | undefined,
+  max?: number | null | undefined
+): string {
+  if (min == null || isNaN(min)) {
+    return '—';
+  }
+  if (max != null && !isNaN(max) && max !== min) {
+    return `${min}–${max} °C`;
+  }
+  return `${min} °C`;
 }
 
 export function parseServingTemperature(text: string | null | undefined): number | null {
@@ -31,6 +75,51 @@ export function parseServingTemperature(text: string | null | undefined): number
   if (!match) return null;
   const parsed = parseInt(match[1], 10);
   return isNaN(parsed) ? null : parsed;
+}
+
+export function formatCanonicalAging(amount: number, unit: AgingUnit): string {
+  if (unit === 'months') {
+    return amount === 1 ? '1 mes' : `${amount} meses`;
+  }
+  return amount === 1 ? '1 año' : `${amount} años`;
+}
+
+export function parseCanonicalAging(text: string | null | undefined): ParsedAging | null {
+  if (!text) return null;
+  const trimmed = text.trim();
+  const match = trimmed.match(/^(\d+)\s+(mes|meses|año|años)$/i);
+  if (!match) return null;
+
+  const amount = Number(match[1]);
+  if (!Number.isInteger(amount) || amount < 1 || amount > 99) {
+    return null;
+  }
+
+  const rawUnit = match[2].toLowerCase();
+  const unit: AgingUnit = rawUnit.startsWith('mes') ? 'months' : 'years';
+  return { amount, unit };
+}
+
+export function validateAgingAmountInput(raw: string): {
+  isValid: boolean;
+  value: number | null;
+  error: string | null;
+} {
+  const trimmed = raw.trim();
+  if (trimmed === '') {
+    return { isValid: true, value: null, error: null };
+  }
+
+  if (!/^\d+$/.test(trimmed)) {
+    return { isValid: false, value: null, error: 'Usá un entero entre 1 y 99.' };
+  }
+
+  const amount = Number(trimmed);
+  if (amount < 1 || amount > 99) {
+    return { isValid: false, value: null, error: 'Debe estar entre 1 y 99.' };
+  }
+
+  return { isValid: true, value: amount, error: null };
 }
 
 export function formatYear(value: number | null | undefined): string {

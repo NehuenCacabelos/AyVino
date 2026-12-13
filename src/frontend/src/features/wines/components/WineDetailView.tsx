@@ -27,6 +27,8 @@ import {
   Button,
   Chip,
   Divider,
+  FormHelperText,
+  InputAdornment,
   LinearProgress,
   MenuItem,
   Rating,
@@ -86,10 +88,20 @@ import {
   type BlendRow,
 } from '../../winery/utils/grapeBlendUtils';
 import {
+  formatCanonicalAging,
   parseAlcohol,
+  parseCanonicalAging,
   parseServingTemperature,
   parseYear,
+  validateAgingAmountInput,
+  validateAlcoholInput,
+  type AgingUnit,
 } from '../utils/vintageFormatUtils';
+import {
+  resolveServingTemperatureDraft,
+  validateServingTemperature,
+  type ServingTemperatureOverride,
+} from '../utils/servingTemperatureUtils';
 import type {
   WineResponseDto,
   WineVintageResponseDto,
@@ -251,7 +263,10 @@ function WineSensoryRadarChart({ attributes }: { attributes: SensoryAttribute[] 
   );
 }
 
-function getConciseAging(advice: string): string {
+function getConciseAging(advice: string | null | undefined): string {
+  if (!advice || !advice.trim() || advice.trim() === '—') {
+    return '—';
+  }
   const match = advice.match(/^(\d+(?:\s*(?:a|-)\s*\d+)?\+?\s*años?)/i);
   if (match) {
     return match[1];
@@ -259,19 +274,79 @@ function getConciseAging(advice: string): string {
   return advice.split('.')[0]?.split(' en ')[0]?.trim() || advice;
 }
 
+const TECHNICAL_FIELD_SX = {
+  '& .MuiOutlinedInput-root': {
+    fontFamily: 'monospace',
+    fontSize: '0.875rem',
+    fontWeight: 600,
+    color: '#f5f5f5',
+    bgcolor: 'rgba(23, 23, 23, 0.6)',
+    '& fieldset': { borderColor: '#404040' },
+    '&:hover fieldset': { borderColor: '#737373' },
+    '&.Mui-focused fieldset': { borderColor: '#f43f5e' },
+    '&.Mui-error fieldset': { borderColor: '#fb7185' },
+  },
+  '& .MuiInputAdornment-root, & .MuiInputAdornment-root .MuiTypography-root': {
+    color: '#a3a3a3',
+    fontFamily: 'monospace',
+    fontSize: '0.75rem',
+  },
+  '& .MuiFormHelperText-root': {
+    mx: 0,
+    fontSize: '0.7rem',
+    fontFamily: 'monospace',
+  },
+} as const;
+
 export interface EditableVintageDraft {
   id: string; // id o draft-xxx
   isNew?: boolean;
   year: number;
-  alcoholContent: string;
-  servingTemperature: string;
-  agingAdvice: string;
+  alcoholInput: string;
+  servingOverride: ServingTemperatureOverride | null;
+  agingAmount: string;
+  agingUnit: AgingUnit;
+  legacyAgingAdvice: string | null;
   blend: BlendRow[];
   imageFile?: File | null;
   imageRemoved?: boolean;
   previewUrl?: string | null;
   sensory?: Partial<Record<SensoryAxisKey, number | null>>;
   sensoryModified?: boolean;
+}
+
+function createEmptyVintageDraft(id: string, year: number, isNew = true): EditableVintageDraft {
+  return {
+    id,
+    isNew,
+    year,
+    alcoholInput: '',
+    servingOverride: null,
+    agingAmount: '',
+    agingUnit: 'years',
+    legacyAgingAdvice: null,
+    blend: [],
+  };
+}
+
+function resolveVintageTechnicalPayload(draft: EditableVintageDraft, wineType: string) {
+  const alcoholValidation = validateAlcoholInput(draft.alcoholInput);
+  const effectiveServing = resolveServingTemperatureDraft(draft.servingOverride, wineType);
+  const servingValidation = validateServingTemperature(effectiveServing.min, effectiveServing.max);
+  const agingValidation = validateAgingAmountInput(draft.agingAmount);
+  const resolvedAgingAdvice =
+    agingValidation.value != null
+      ? formatCanonicalAging(agingValidation.value, draft.agingUnit)
+      : draft.legacyAgingAdvice;
+
+  return {
+    alcoholValidation,
+    effectiveServing,
+    servingValidation,
+    agingValidation,
+    resolvedAgingAdvice,
+    isValid: alcoholValidation.isValid && servingValidation.isValid && agingValidation.isValid,
+  };
 }
 
 export interface WineDetailViewProps {
@@ -408,15 +483,7 @@ export default function WineDetailView({
   const [vintageDrafts, setVintageDrafts] = useState<Record<string, EditableVintageDraft>>(() => {
     const initial: Record<string, EditableVintageDraft> = {};
     if (isNewMode) {
-      initial.new = {
-        id: 'draft-new',
-        isNew: true,
-        year: '' as unknown as number,
-        alcoholContent: '',
-        servingTemperature: '',
-        agingAdvice: '',
-        blend: [],
-      };
+      initial.new = createEmptyVintageDraft('draft-new', '' as unknown as number, true);
     }
     return initial;
   });
@@ -425,7 +492,7 @@ export default function WineDetailView({
   const initVintageDrafts = () => {
     const drafts: Record<string, EditableVintageDraft> = {};
     wine.vintages.forEach((v) => {
-      // Buscar uvas desde rawVintages o por coincidencia de nombre
+      // Buscar uvas y datos estructurados desde rawVintages o campos estructurados del editorial
       const rawV = rawVintages?.find((rv) => String(rv.id) === v.id);
       let blend: BlendRow[] = [];
       if (rawV?.grapes && rawV.grapes.length > 0) {
@@ -445,12 +512,46 @@ export default function WineDetailView({
         });
       }
 
+      const structuredAlcohol = rawV?.alcoholContent ?? v.alcoholValue;
+      const fallbackAlcohol =
+        structuredAlcohol === undefined && v.alcoholContent && v.alcoholContent !== '—'
+          ? parseAlcohol(v.alcoholContent)
+          : structuredAlcohol;
+      const alcoholInput =
+        fallbackAlcohol != null ? String(fallbackAlcohol).replace('.', ',') : '';
+
+      const structuredMin = rawV?.servingTemperature ?? v.servingTemperatureMin;
+      const structuredMax = rawV?.servingTemperatureMax ?? v.servingTemperatureMax;
+      const fallbackMin =
+        structuredMin === undefined && v.servingTemperature && v.servingTemperature !== '—'
+          ? parseServingTemperature(v.servingTemperature)
+          : structuredMin;
+      const servingOverride: ServingTemperatureOverride | null =
+        fallbackMin != null
+          ? { min: String(fallbackMin), max: structuredMax != null ? String(structuredMax) : '' }
+          : null;
+
+      const rawAging =
+        rawV?.agingAdvice ??
+        (v.rawAgingAdvice !== undefined
+          ? v.rawAgingAdvice
+          : v.agingAdvice && v.agingAdvice !== '—'
+            ? v.agingAdvice
+            : null);
+      const parsedAging = parseCanonicalAging(rawAging);
+      const agingAmount = parsedAging ? String(parsedAging.amount) : '';
+      const agingUnit: AgingUnit = parsedAging ? parsedAging.unit : 'years';
+      const legacyAgingAdvice =
+        !parsedAging && rawAging && rawAging.trim().length > 0 ? rawAging.trim() : null;
+
       drafts[String(v.year)] = {
         id: v.id,
         year: v.year,
-        alcoholContent: v.alcoholContent,
-        servingTemperature: v.servingTemperature,
-        agingAdvice: v.agingAdvice,
+        alcoholInput,
+        servingOverride,
+        agingAmount,
+        agingUnit,
+        legacyAgingAdvice,
         blend,
         imageFile: null,
         imageRemoved: false,
@@ -460,15 +561,7 @@ export default function WineDetailView({
 
     if (Object.keys(drafts).length === 0) {
       const defaultYear = isNewMode ? ('' as unknown as number) : 2020;
-      drafts[String(defaultYear || 'new')] = {
-        id: 'draft-0',
-        isNew: true,
-        year: defaultYear,
-        alcoholContent: isNewMode ? '' : '14.0% Vol.',
-        servingTemperature: isNewMode ? '' : '16°C – 18°C',
-        agingAdvice: '',
-        blend: [],
-      };
+      drafts[String(defaultYear || 'new')] = createEmptyVintageDraft('draft-0', defaultYear, true);
     }
 
     setVintageDrafts(drafts);
@@ -507,28 +600,25 @@ export default function WineDetailView({
     return keys.length > 0 ? keys[0] : 'new';
   }, [vintageDrafts, effectiveSelectedYear]);
 
-  const activeVintageDraft = vintageDrafts[activeVintageDraftKey] || {
-    id: 'draft-new',
-    isNew: true,
-    year: effectiveSelectedYear,
-    alcoholContent: isNewMode ? '' : '14.0% Vol.',
-    servingTemperature: isNewMode ? '' : '16°C – 18°C',
-    agingAdvice: '',
-    blend: [],
-  };
+  const activeVintageDraft = useMemo(
+    () =>
+      vintageDrafts[activeVintageDraftKey] ||
+      createEmptyVintageDraft('draft-new', effectiveSelectedYear, true),
+    [vintageDrafts, activeVintageDraftKey, effectiveSelectedYear]
+  );
+
+  // Estado técnico derivado en el render (sin useState ni useEffect)
+  const activeTechnicalState = useMemo(
+    () => resolveVintageTechnicalPayload(activeVintageDraft, draftType),
+    [activeVintageDraft, draftType]
+  );
 
   // Actualizar un campo de la cosecha activa en edición
   const updateActiveVintageDraft = (patch: Partial<EditableVintageDraft>) => {
     setVintageDrafts((prev) => {
-      const current = prev[activeVintageDraftKey] || {
-        id: 'draft-new',
-        isNew: true,
-        year: effectiveSelectedYear,
-        alcoholContent: isNewMode ? '' : '14.0% Vol.',
-        servingTemperature: isNewMode ? '' : '16°C – 18°C',
-        agingAdvice: '',
-        blend: [],
-      };
+      const current =
+        prev[activeVintageDraftKey] ||
+        createEmptyVintageDraft('draft-new', effectiveSelectedYear, true);
       const updated = { ...current, ...patch };
       // Si cambia el año, reindexar la clave
       if (patch.year !== undefined && patch.year !== current.year) {
@@ -551,9 +641,9 @@ export default function WineDetailView({
       id: '0',
       wineId: wine.id,
       year: effectiveSelectedYear,
-      alcoholContent: '14.0% Vol.',
-      servingTemperature: '16°C – 18°C',
-      agingAdvice: '',
+      alcoholContent: '—',
+      servingTemperature: '—',
+      agingAdvice: '—',
       grapes: [],
     };
   }, [wine, effectiveSelectedYear]);
@@ -568,6 +658,10 @@ export default function WineDetailView({
         draftType ||
         draftDescription.trim() ||
         activeVintageDraft.year ||
+        activeVintageDraft.alcoholInput.trim() ||
+        activeVintageDraft.servingOverride !== null ||
+        activeVintageDraft.agingAmount.trim() ||
+        activeVintageDraft.legacyAgingAdvice ||
         activeVintageDraft.blend.length > 0 ||
         activeVintageDraft.imageFile ||
         draftPairings.length > 0
@@ -577,6 +671,13 @@ export default function WineDetailView({
     if (draftType !== wine.type) return true;
     if (draftDescription !== wine.description) return true;
     if (draftPairings.length !== wine.pairings.length) return true;
+    if (
+      activeVintageDraft.alcoholInput.trim() ||
+      activeVintageDraft.servingOverride !== null ||
+      activeVintageDraft.agingAmount.trim()
+    ) {
+      return true;
+    }
     return true;
   }, [isEditing, isNewMode, isPublished, draftName, draftType, draftDescription, activeVintageDraft, draftPairings, wine]);
 
@@ -700,15 +801,7 @@ export default function WineDetailView({
     const nextYear = existingYears.length > 0 ? Math.max(...existingYears) + 1 : 2024;
     const newKey = String(nextYear);
 
-    const newDraft: EditableVintageDraft = {
-      id: `draft-new-${Date.now()}`,
-      isNew: true,
-      year: nextYear,
-      alcoholContent: '14.0% Vol.',
-      servingTemperature: '16°C – 18°C',
-      agingAdvice: '',
-      blend: [],
-    };
+    const newDraft = createEmptyVintageDraft(`draft-new-${Date.now()}`, nextYear, true);
 
     setVintageDrafts((prev) => ({
       ...prev,
@@ -755,6 +848,21 @@ export default function WineDetailView({
       }
     }
 
+    // Validar campos técnicos (graduación, servicio, guarda) en todas las cosechas del borrador
+    for (const draft of Object.values(vintageDrafts)) {
+      const resolved = resolveVintageTechnicalPayload(draft, draftType);
+      if (!resolved.isValid) {
+        const msg =
+          resolved.alcoholValidation.error ||
+          resolved.servingValidation.minError ||
+          resolved.servingValidation.maxError ||
+          resolved.agingValidation.error ||
+          'Verificá los datos técnicos de la cosecha.';
+        showToast(msg);
+        return;
+      }
+    }
+
     setIsSaving(true);
     const numericWineId = Number(wine.id);
     const savedSteps: string[] = [];
@@ -793,8 +901,11 @@ export default function WineDetailView({
             percentage: b.percentage as number,
           }));
 
-        const alcoholNum = parseAlcohol(draft.alcoholContent);
-        const tempNum = parseServingTemperature(draft.servingTemperature);
+        const technical = resolveVintageTechnicalPayload(draft, draftType);
+        const alcoholNum = technical.alcoholValidation.value;
+        const tempMin = technical.servingValidation.minNum;
+        const tempMax = technical.servingValidation.maxNum;
+        const resolvedAging = technical.resolvedAgingAdvice;
         const yearNum = parseYear(draft.year) ?? draft.year;
 
         if (draft.isNew) {
@@ -802,8 +913,9 @@ export default function WineDetailView({
             const createdV = await createWineVintage(numericWineId, {
               year: yearNum,
               ...(alcoholNum != null ? { alcoholContent: alcoholNum } : {}),
-              ...(tempNum != null ? { servingTemperature: tempNum } : {}),
-              ...(draft.agingAdvice?.trim() ? { agingAdvice: draft.agingAdvice.trim() } : {}),
+              ...(tempMin != null ? { servingTemperature: tempMin } : {}),
+              ...(tempMax != null ? { servingTemperatureMax: tempMax } : {}),
+              ...(resolvedAging ? { agingAdvice: resolvedAging } : {}),
               ...(grapesPayload.length > 0 ? { grapes: grapesPayload } : {}),
             });
             savedSteps.push(`cosecha ${yearNum}`);
@@ -852,8 +964,9 @@ export default function WineDetailView({
               await updateWineVintage(numericWineId, targetVintageId, {
                 year: yearNum,
                 alcoholContent: alcoholNum,
-                servingTemperature: tempNum,
-                agingAdvice: draft.agingAdvice?.trim() || null,
+                servingTemperature: tempMin,
+                servingTemperatureMax: tempMax,
+                agingAdvice: resolvedAging ?? null,
                 grapes: grapesPayload.length > 0 ? grapesPayload : null,
               });
               savedSteps.push(`cosecha ${yearNum}`);
@@ -976,6 +1089,19 @@ export default function WineDetailView({
       }
     }
 
+    // Validar graduación, servicio y guarda antes de publicar
+    const technical = resolveVintageTechnicalPayload(activeVintageDraft, draftType);
+    if (!technical.isValid) {
+      const msg =
+        technical.alcoholValidation.error ||
+        technical.servingValidation.minError ||
+        technical.servingValidation.maxError ||
+        technical.agingValidation.error ||
+        'Verificá los datos técnicos de la cosecha.';
+      showToast(msg);
+      return;
+    }
+
     isSubmittingRef.current = true;
     setIsSaving(true);
 
@@ -987,8 +1113,10 @@ export default function WineDetailView({
           percentage: b.percentage as number,
         }));
 
-      const alcoholNum = parseAlcohol(activeVintageDraft.alcoholContent);
-      const tempNum = parseServingTemperature(activeVintageDraft.servingTemperature);
+      const alcoholNum = technical.alcoholValidation.value;
+      const tempMin = technical.servingValidation.minNum;
+      const tempMax = technical.servingValidation.maxNum;
+      const resolvedAging = technical.resolvedAgingAdvice;
       const targetWineryId = rawWine?.wineryId ?? (wine.winery ? Number(wine.winery.id) : user?.id);
 
       const payload: CreateWineRequestDto = {
@@ -1001,8 +1129,9 @@ export default function WineDetailView({
         firstVintage: {
           year: yearNum,
           ...(alcoholNum != null ? { alcoholContent: alcoholNum } : {}),
-          ...(tempNum != null ? { servingTemperature: tempNum } : {}),
-          ...(activeVintageDraft.agingAdvice?.trim() ? { agingAdvice: activeVintageDraft.agingAdvice.trim() } : {}),
+          ...(tempMin != null ? { servingTemperature: tempMin } : {}),
+          ...(tempMax != null ? { servingTemperatureMax: tempMax } : {}),
+          ...(resolvedAging ? { agingAdvice: resolvedAging } : {}),
           ...(validGrapes.length > 0 ? { grapes: validGrapes } : {}),
         },
       };
@@ -1133,14 +1262,29 @@ export default function WineDetailView({
           percentage: b.percentage as number,
         }));
 
-      const alcoholNum = parseAlcohol(activeVintageDraft.alcoholContent);
-      const tempNum = parseServingTemperature(activeVintageDraft.servingTemperature);
+      const technical = resolveVintageTechnicalPayload(activeVintageDraft, draftType);
+      if (!technical.isValid) {
+        const msg =
+          technical.alcoholValidation.error ||
+          technical.servingValidation.minError ||
+          technical.servingValidation.maxError ||
+          technical.agingValidation.error ||
+          'Verificá los datos técnicos de la cosecha.';
+        showToast(msg);
+        return;
+      }
+
+      const alcoholNum = technical.alcoholValidation.value;
+      const tempMin = technical.servingValidation.minNum;
+      const tempMax = technical.servingValidation.maxNum;
+      const resolvedAging = technical.resolvedAgingAdvice;
 
       const vintagePayload: CreateWineVintageRequestDto = {
         year: confirmAddVintage.year,
         alcoholContent: alcoholNum,
-        servingTemperature: tempNum,
-        agingAdvice: activeVintageDraft.agingAdvice?.trim() || null,
+        servingTemperature: tempMin,
+        servingTemperatureMax: tempMax,
+        agingAdvice: resolvedAging ?? null,
         grapes: validGrapes.length > 0 ? validGrapes : null,
       };
 
@@ -1963,13 +2107,24 @@ export default function WineDetailView({
                   Graduación
                 </span>
                 {isEditing ? (
-                  <input
-                    type="text"
-                    value={activeVintageDraft.alcoholContent}
-                    onChange={(e) => updateActiveVintageDraft({ alcoholContent: e.target.value })}
-                    placeholder="14.5% Vol."
-                    className="w-28 text-base font-semibold text-neutral-100 font-mono bg-neutral-900/60 border border-neutral-700 rounded px-2 py-0.5 focus:border-rose-500 focus:outline-none"
-                    aria-label="Graduación alcohólica"
+                  <TextField
+                    size="small"
+                    variant="outlined"
+                    value={activeVintageDraft.alcoholInput}
+                    onChange={(e) => updateActiveVintageDraft({ alcoholInput: e.target.value })}
+                    placeholder="14,5"
+                    error={Boolean(activeTechnicalState.alcoholValidation.error)}
+                    helperText={activeTechnicalState.alcoholValidation.error ?? undefined}
+                    slotProps={{
+                      htmlInput: {
+                        inputMode: 'decimal',
+                        'aria-label': 'Graduación alcohólica',
+                      },
+                      input: {
+                        endAdornment: <InputAdornment position="end">% vol.</InputAdornment>,
+                      },
+                    }}
+                    sx={{ ...TECHNICAL_FIELD_SX, width: '148px' }}
                   />
                 ) : (
                   <span className="text-base font-semibold text-neutral-100 font-mono whitespace-nowrap">
@@ -1984,14 +2139,77 @@ export default function WineDetailView({
                   Servicio
                 </span>
                 {isEditing ? (
-                  <input
-                    type="text"
-                    value={activeVintageDraft.servingTemperature}
-                    onChange={(e) => updateActiveVintageDraft({ servingTemperature: e.target.value })}
-                    placeholder="16°C – 18°C"
-                    className="w-28 text-base font-semibold text-neutral-100 font-mono bg-neutral-900/60 border border-neutral-700 rounded px-2 py-0.5 focus:border-rose-500 focus:outline-none"
-                    aria-label="Temperatura de servicio"
-                  />
+                  <Box>
+                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                      <TextField
+                        size="small"
+                        variant="outlined"
+                        value={activeTechnicalState.effectiveServing.min}
+                        onChange={(e) =>
+                          updateActiveVintageDraft({
+                            servingOverride: {
+                              min: e.target.value,
+                              max: activeTechnicalState.effectiveServing.max,
+                            },
+                          })
+                        }
+                        placeholder="Mín."
+                        error={Boolean(activeTechnicalState.servingValidation.minError)}
+                        slotProps={{
+                          htmlInput: {
+                            inputMode: 'numeric',
+                            'aria-label': 'Temperatura mínima de servicio',
+                          },
+                          input: {
+                            endAdornment: <InputAdornment position="end">°C</InputAdornment>,
+                          },
+                        }}
+                        sx={{ ...TECHNICAL_FIELD_SX, width: '104px' }}
+                      />
+                      <Typography sx={{ color: '#737373', fontFamily: 'monospace', fontSize: '0.875rem' }}>
+                        –
+                      </Typography>
+                      <TextField
+                        size="small"
+                        variant="outlined"
+                        value={activeTechnicalState.effectiveServing.max}
+                        onChange={(e) =>
+                          updateActiveVintageDraft({
+                            servingOverride: {
+                              min: activeTechnicalState.effectiveServing.min,
+                              max: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="Máx."
+                        error={Boolean(activeTechnicalState.servingValidation.maxError)}
+                        slotProps={{
+                          htmlInput: {
+                            inputMode: 'numeric',
+                            'aria-label': 'Temperatura máxima de servicio',
+                          },
+                          input: {
+                            endAdornment: <InputAdornment position="end">°C</InputAdornment>,
+                          },
+                        }}
+                        sx={{ ...TECHNICAL_FIELD_SX, width: '104px' }}
+                      />
+                    </Stack>
+                    {(activeTechnicalState.servingValidation.minError ||
+                      activeTechnicalState.servingValidation.maxError) && (
+                      <FormHelperText error sx={{ mx: 0, fontFamily: 'monospace', fontSize: '0.7rem' }}>
+                        {activeTechnicalState.servingValidation.minError ||
+                          activeTechnicalState.servingValidation.maxError}
+                      </FormHelperText>
+                    )}
+                    {!activeTechnicalState.servingValidation.minError &&
+                      !activeTechnicalState.servingValidation.maxError &&
+                      activeTechnicalState.effectiveServing.isSuggested && (
+                        <FormHelperText sx={{ mx: 0, color: '#a3a3a3', fontFamily: 'monospace', fontSize: '0.7rem' }}>
+                          Sugerido según el tipo de vino. Podés modificarlo.
+                        </FormHelperText>
+                      )}
+                  </Box>
                 ) : (
                   <span className="text-base font-semibold text-neutral-100 font-mono whitespace-nowrap">
                     {activeVintage.servingTemperature}
@@ -2005,14 +2223,75 @@ export default function WineDetailView({
                   Guarda
                 </span>
                 {isEditing ? (
-                  <input
-                    type="text"
-                    value={activeVintageDraft.agingAdvice}
-                    onChange={(e) => updateActiveVintageDraft({ agingAdvice: e.target.value })}
-                    placeholder="10 a 15 años."
-                    className="w-36 text-base font-semibold text-neutral-100 font-mono bg-neutral-900/60 border border-neutral-700 rounded px-2 py-0.5 focus:border-rose-500 focus:outline-none"
-                    aria-label="Consejo de guarda"
-                  />
+                  <Box>
+                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                      <TextField
+                        size="small"
+                        variant="outlined"
+                        value={activeVintageDraft.agingAmount}
+                        onChange={(e) => updateActiveVintageDraft({ agingAmount: e.target.value })}
+                        placeholder="Ej.: 10"
+                        error={Boolean(activeTechnicalState.agingValidation.error)}
+                        slotProps={{
+                          htmlInput: {
+                            inputMode: 'numeric',
+                            'aria-label': 'Tiempo de guarda',
+                          },
+                        }}
+                        sx={{ ...TECHNICAL_FIELD_SX, width: '92px' }}
+                      />
+                      <Select
+                        size="small"
+                        value={activeVintageDraft.agingUnit}
+                        onChange={(e) =>
+                          updateActiveVintageDraft({ agingUnit: e.target.value as AgingUnit })
+                        }
+                        inputProps={{ 'aria-label': 'Unidad de guarda' }}
+                        MenuProps={{
+                          slotProps: {
+                            paper: {
+                              sx: {
+                                bgcolor: '#141418',
+                                border: '1px solid rgba(255,255,255,0.12)',
+                                color: '#e5e5e5',
+                              },
+                            },
+                          },
+                        }}
+                        sx={{
+                          fontFamily: 'monospace',
+                          fontSize: '0.875rem',
+                          fontWeight: 600,
+                          color: '#f5f5f5',
+                          bgcolor: 'rgba(23, 23, 23, 0.6)',
+                          minWidth: '104px',
+                          '& .MuiOutlinedInput-notchedOutline': { borderColor: '#404040' },
+                          '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#737373' },
+                          '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: '#f43f5e' },
+                          '& .MuiSelect-icon': { color: '#a3a3a3' },
+                        }}
+                      >
+                        <MenuItem value="years" sx={{ fontFamily: 'monospace', fontSize: '0.85rem' }}>
+                          Años
+                        </MenuItem>
+                        <MenuItem value="months" sx={{ fontFamily: 'monospace', fontSize: '0.85rem' }}>
+                          Meses
+                        </MenuItem>
+                      </Select>
+                    </Stack>
+                    {activeTechnicalState.agingValidation.error && (
+                      <FormHelperText error sx={{ mx: 0, fontFamily: 'monospace', fontSize: '0.7rem' }}>
+                        {activeTechnicalState.agingValidation.error}
+                      </FormHelperText>
+                    )}
+                    {!activeTechnicalState.agingValidation.error &&
+                      !activeVintageDraft.agingAmount.trim() &&
+                      activeVintageDraft.legacyAgingAdvice && (
+                        <FormHelperText sx={{ mx: 0, color: '#a3a3a3', fontFamily: 'monospace', fontSize: '0.7rem' }}>
+                          Texto anterior: {activeVintageDraft.legacyAgingAdvice}
+                        </FormHelperText>
+                      )}
+                  </Box>
                 ) : (
                   <span className="text-base font-semibold text-neutral-100 font-mono whitespace-nowrap">
                     {getConciseAging(activeVintage.agingAdvice)}

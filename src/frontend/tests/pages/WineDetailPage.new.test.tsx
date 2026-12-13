@@ -174,18 +174,19 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     expect(yearInput).toBeInTheDocument();
     expect(yearInput).toHaveValue(null);
 
-    // Textos guía (placeholders) de aspectos técnicos en vino nuevo (no precargados)
+    // Controles técnicos estructurados vacíos en vino nuevo (sin valores inventados)
     const alcoholInput = screen.getByLabelText(/Graduación alcohólica/i);
     expect(alcoholInput).toHaveValue('');
-    expect(alcoholInput).toHaveAttribute('placeholder', '14.5% Vol.');
+    expect(alcoholInput).toHaveAttribute('placeholder', '14,5');
 
-    const tempInput = screen.getByLabelText(/Temperatura de servicio/i);
-    expect(tempInput).toHaveValue('');
-    expect(tempInput).toHaveAttribute('placeholder', '16°C – 18°C');
+    const tempMinInput = screen.getByLabelText(/Temperatura mínima de servicio/i);
+    const tempMaxInput = screen.getByLabelText(/Temperatura máxima de servicio/i);
+    expect(tempMinInput).toHaveValue('');
+    expect(tempMaxInput).toHaveValue('');
 
-    const agingInput = screen.getByLabelText(/Consejo de guarda/i);
+    const agingInput = screen.getByLabelText(/Tiempo de guarda/i);
     expect(agingInput).toHaveValue('');
-    expect(agingInput).toHaveAttribute('placeholder', '10 a 15 años.');
+    expect(agingInput).toHaveAttribute('placeholder', 'Ej.: 10');
 
     // Chip de añada en borrador sin año muestra 'Sin año'
     expect(screen.getByRole('button', { name: 'Sin año' })).toBeInTheDocument();
@@ -284,12 +285,13 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
           wineryId: 10,
           firstVintage: {
             year: 2021,
+            servingTemperature: 16,
+            servingTemperatureMax: 18,
           },
         })
       );
       const callArg = vi.mocked(wineApi.createWine).mock.calls[0][0];
       expect(callArg.firstVintage).not.toHaveProperty('alcoholContent');
-      expect(callArg.firstVintage).not.toHaveProperty('servingTemperature');
       expect(callArg.firstVintage).not.toHaveProperty('agingAdvice');
     });
 

@@ -47,6 +47,7 @@ export interface WineVintageResponseDto {
   year: number | null;
   alcoholContent: number | null;
   servingTemperature: number | null;
+  servingTemperatureMax?: number | null;
   agingAdvice: string | null;
   imageId?: string | null;
   imageUrl?: string | null;
@@ -73,6 +74,7 @@ export interface CreateWineVintageRequestDto {
   year?: number | null;
   alcoholContent?: number | null;
   servingTemperature?: number | null;
+  servingTemperatureMax?: number | null;
   agingAdvice?: string | null;
   imageUrl?: string | null;
   grapes?: WineGrapeRequestDto[] | null;
@@ -131,6 +133,7 @@ export interface UpdateWineVintageRequestDto {
   year?: number | null;
   alcoholContent?: number | null;
   servingTemperature?: number | null;
+  servingTemperatureMax?: number | null;
   agingAdvice?: string | null;
   imageUrl?: string | null;
   grapes?: WineGrapeRequestDto[] | null;
