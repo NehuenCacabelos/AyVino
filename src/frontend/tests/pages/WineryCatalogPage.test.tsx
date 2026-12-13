@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import WineryCatalogPage from '@/pages/WineryCatalogPage';
 import * as wineryModule from '@/features/winery';
@@ -129,7 +129,7 @@ describe('WineryCatalogPage', () => {
     vi.mocked(wineryModule.useWineryCatalog).mockReturnValue(mockUseCatalog);
   });
 
-  it('renders catalogue title, ribbon totals, and list of wines', () => {
+  it('renders catalogue title, ribbon totals, DashboardWineCard hacia /bodega/vinos/:id y sin toggle grilla/lista ni acciones bloqueadas', () => {
     render(
       <MemoryRouter>
         <WineryCatalogPage />
@@ -137,9 +137,25 @@ describe('WineryCatalogPage', () => {
     );
 
     expect(screen.getByRole('heading', { level: 1, name: /Mi catálogo/i })).toBeInTheDocument();
-    expect(screen.getByText('Enzo Bianchi Gran Corte')).toBeInTheDocument();
-    expect(screen.getByText('Famiglia Bianchi Torrontés')).toBeInTheDocument();
-    expect(screen.getByText('2 añadas: 2018 a 2020')).toBeInTheDocument();
+    expect(screen.getAllByTestId('dashboard-card-image-container')).toHaveLength(2);
+    const approvedLink = screen.getByRole('link', { name: /Enzo Bianchi Gran Corte/i });
+    const pendingLink = screen.getByRole('link', { name: /Famiglia Bianchi Torrontés/i });
+    expect(approvedLink).toHaveAttribute('href', '/bodega/vinos/101');
+    expect(pendingLink).toHaveAttribute('href', '/bodega/vinos/102');
+
+    // Solo el vino con añada pendiente muestra estado; el aprobado no
+    expect(within(approvedLink).queryByTestId('dashboard-card-status-chips')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^\d+\s+publicadas?$/i)).not.toBeInTheDocument();
+    expect(within(pendingLink).getByText('1 en revisión')).toBeInTheDocument();
+
+    // No existen toggle grilla/lista, "Ficha técnica", "Agregar añada", favorito ni "Añadir a Cava"
+    expect(screen.queryByRole('group', { name: /alternar vista/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /vista en cuadrícula/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /vista en lista/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Ficha técnica/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Agregar añada/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /favoritos/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /añadir a cava/i })).not.toBeInTheDocument();
   });
 
   it('allows real-time filtering by search text', () => {
@@ -241,5 +257,43 @@ describe('WineryCatalogPage', () => {
     );
 
     expect(mockNavigate).toHaveBeenCalledWith('/bodega/vinos/nuevo', { replace: true });
+  });
+
+  it('soporta ordenamiento y paginación de 12 etiquetas por página', () => {
+    const manyWines = Array.from({ length: 14 }, (_, idx) => ({
+      ...mockCatalog.wines[0],
+      id: 300 + idx,
+      name: `Vino ${String(idx + 1).padStart(2, '0')}`,
+    }));
+
+    vi.mocked(wineryModule.useWineryCatalog).mockReturnValue({
+      ...mockUseCatalog,
+      catalog: {
+        ...mockCatalog,
+        wines: manyWines,
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <WineryCatalogPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Página 1 de 2 (14 etiquetas)')).toBeInTheDocument();
+    expect(screen.getByText('Vino 01')).toBeInTheDocument();
+    expect(screen.queryByText('Vino 13')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /página siguiente/i }));
+    expect(screen.getByText('Página 2 de 2 (14 etiquetas)')).toBeInTheDocument();
+    expect(screen.getByText('Vino 13')).toBeInTheDocument();
+    expect(screen.getByText('Vino 14')).toBeInTheDocument();
+
+    // Cambiar orden a Z-A vuelve a página 1
+    fireEvent.change(screen.getByLabelText(/Ordenar etiquetas/i), {
+      target: { value: 'name_desc' },
+    });
+    expect(screen.getByText('Página 1 de 2 (14 etiquetas)')).toBeInTheDocument();
+    expect(screen.getByText('Vino 14')).toBeInTheDocument();
   });
 });

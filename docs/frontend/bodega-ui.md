@@ -27,4 +27,16 @@ Documentación viva de los ajustes de interfaz en el área de bodega (`/bodega/*
   - `getWineTypeSpanish` centralizada en `catalogUtils.ts` y reutilizada por `WineryCatalogCard.tsx` y `publicCatalogAdapter.ts`.
 - **`adaptWineryPublicCatalogWineToDashboardWine` (`publicCatalogAdapter.ts`)**: cuando el vino no tiene uvas cargadas, utiliza el tipo de vino en español vía `getWineTypeSpanish` (en lugar de inventar `"Malbec"` o `"Blancos"`).
 
+## Cards de catálogo en bodega
+
+- **Unificación visual con `DashboardWineCard`**: tanto `WineryRecentWines` (`/bodega/dashboard`, hasta 8 etiquetas) como `WineryCatalogPage` (`/bodega/vinos`, paginación `PAGE_SIZE = 12`) renderizan `DashboardWineCard` con `to="/bodega/vinos/${wine.id}"`, `hideQuickActions` y `statusChips={getAttentionStatusChips(...)}`, dentro de `<Box component="ul">` con `gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(4, 1fr)' }` y `gap: 2.5` (`20px`), idéntico a `/dashboard#catalogo`. En estado de carga utilizan `WineCardSkeleton`.
+- **Eliminación del toggle grilla/lista y acciones antiguas**: en `WineryCatalogToolbar` y `WineryCatalogPage` se retiraron el alternador vista cuadrícula/lista (`viewMode`), la vista en lista y botones como `"Ficha técnica"` y `"Agregar añada"`.
+- **Archivos eliminados por quedar sin uso**:
+  - `src/frontend/src/features/winery/components/WineryCatalogCard.tsx`
+  - `src/frontend/src/features/winery/components/WineryPublicCatalogCard.tsx`
+- **Conservados por seguir en uso o indicación**:
+  - `WineryCatalogBottleSilhouette.tsx` se mantiene porque es importado por `WineryClaimCandidateCard.tsx` y `WineryVintageCard.tsx`.
+  - `getVintageYearsRange` y `getMainGrape` en `catalogUtils.ts` se conservan sin eliminar.
+
+
 

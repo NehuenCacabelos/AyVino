@@ -1,27 +1,37 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import Box from '@mui/material/Box';
 import { Wine, Plus, ArrowRight } from 'lucide-react';
 import type { WineryPublicCatalogWineDto } from '../types';
-import WineryPublicCatalogCard from './WineryPublicCatalogCard';
+import { DashboardWineCard, WineCardSkeleton } from '../../dashboard';
+import { adaptWineryPublicCatalogWineToDashboardWine } from '../utils/publicCatalogAdapter';
+import { getAttentionStatusChips } from '../utils/catalogUtils';
 
 export interface WineryRecentWinesProps {
   wines: WineryPublicCatalogWineDto[];
   isLoading: boolean;
   totalCount?: number;
   onOpenCreateModal?: () => void;
+  wineryName?: string;
+  wineryId?: number;
+  regionName?: string;
+  wineryStatus?: string;
 }
 
 /**
  * WineryRecentWines Component
- * Sección que resume las últimas etiquetas registradas por la bodega usando WineryPublicCatalogCard.
- * Muestra hasta 8 etiquetas en una grilla responsive idéntica a la del catálogo público.
+ * Sección que resume las últimas etiquetas registradas por la bodega usando DashboardWineCard.
+ * Muestra hasta 8 etiquetas en una grilla responsive idéntica a la del catálogo de usuario.
  */
 export default function WineryRecentWines({
   wines,
   isLoading,
   totalCount,
   onOpenCreateModal,
+  wineryName,
+  wineryId,
+  regionName,
+  wineryStatus,
 }: WineryRecentWinesProps) {
-  const navigate = useNavigate();
 
   // Asegurar que cada vino cumpla el contrato de WineryPublicCatalogWineDto (en caso de datos legacy)
   const safeWines: WineryPublicCatalogWineDto[] = (wines || []).map((w) => ({
@@ -34,7 +44,7 @@ export default function WineryRecentWines({
   const totalLabels = totalCount ?? safeWines.length;
 
   return (
-    <div className="space-y-6 w-full">
+    <div className="space-y-6 w-full max-w-[1280px] mx-auto">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="font-serif text-lg font-semibold text-neutral-100 tracking-tight">
@@ -48,18 +58,25 @@ export default function WineryRecentWines({
 
       {isLoading ? (
         /* Skeletons de Carga */
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-          {Array.from({ length: 8 }).map((_, idx) => (
-            <div
-              key={`skeleton-${idx}`}
-              className="h-80 rounded-2xl bg-[#121015] border border-white/5 animate-pulse flex flex-col p-4 space-y-4"
-            >
-              <div className="w-full h-44 bg-zinc-900/60 rounded-xl" />
-              <div className="h-5 w-3/4 bg-zinc-900 rounded" />
-              <div className="h-3 w-1/2 bg-zinc-900/50 rounded" />
-            </div>
+        <Box
+          component="ul"
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: {
+              xs: '1fr',
+              sm: 'repeat(2, 1fr)',
+              lg: 'repeat(4, 1fr)',
+            },
+            gap: 2.5,
+            m: 0,
+            p: 0,
+            listStyle: 'none',
+          }}
+        >
+          {['sk-1', 'sk-2', 'sk-3', 'sk-4', 'sk-5', 'sk-6', 'sk-7', 'sk-8'].map((slotKey) => (
+            <WineCardSkeleton key={slotKey} />
           ))}
-        </div>
+        </Box>
       ) : previewWines.length === 0 ? (
         /* Empty State */
         <div className="rounded-2xl bg-[#121015] border border-white/10 p-8 sm:p-10 text-center shadow-lg space-y-4">
@@ -101,16 +118,36 @@ export default function WineryRecentWines({
       ) : (
         /* Grilla de Vinos Recientes */
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+          <Box
+            component="ul"
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: {
+                xs: '1fr',
+                sm: 'repeat(2, 1fr)',
+                lg: 'repeat(4, 1fr)',
+              },
+              gap: 2.5,
+              m: 0,
+              p: 0,
+              listStyle: 'none',
+            }}
+          >
             {previewWines.map((wine) => (
-              <WineryPublicCatalogCard
+              <DashboardWineCard
                 key={wine.id}
-                wine={wine}
-                onSelectWine={() => navigate(`/bodega/vinos/${wine.id}`)}
-                isPreview={true}
+                wine={adaptWineryPublicCatalogWineToDashboardWine(
+                  wine,
+                  wineryName,
+                  wineryId,
+                  regionName
+                )}
+                to={`/bodega/vinos/${wine.id}`}
+                hideQuickActions
+                statusChips={getAttentionStatusChips(wine.vintages, wineryStatus)}
               />
             ))}
-          </div>
+          </Box>
 
           {/* "Ver todas (n)" debajo de la grilla, alineado a la derecha, solo si hay etiquetas */}
           <div className="flex justify-end pt-2">

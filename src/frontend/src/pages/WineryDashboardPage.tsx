@@ -239,12 +239,16 @@ export default function WineryDashboardPage() {
         <WineryChecklistCard winery={winery} winesCount={winesCount} />
       )}
 
-      {/* 5. Etiquetas Registradas (ancho completo con cards de catálogo público) */}
+      {/* 5. Etiquetas Registradas (ancho completo con cards de catálogo de usuario) */}
       <WineryRecentWines
         wines={publicWines}
         isLoading={isCatalogLoading}
         totalCount={winesCount}
         onOpenCreateModal={() => navigate('/bodega/vinos/nuevo')}
+        wineryName={winery?.name}
+        wineryId={winery?.id}
+        regionName={locationName ?? undefined}
+        wineryStatus={winery?.status}
       />
     </div>
   );

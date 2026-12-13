@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
+import Box from '@mui/material/Box';
 import {
   Plus,
   Clock,
@@ -8,16 +9,18 @@ import {
   ChevronRight,
   Info,
 } from 'lucide-react';
+import { DashboardWineCard, WineCardSkeleton } from '../features/dashboard';
 import {
   useWinery,
   useWineryCatalog,
   WineryCatalogRibbon,
   WineryCatalogToolbar,
-  WineryCatalogCard,
   WineryCatalogEmptyState,
   filterAndSortCatalogWines,
+  toPublicCatalogWine,
+  adaptWineryPublicCatalogWineToDashboardWine,
+  getAttentionStatusChips,
   type CatalogSortOption,
-  type WineryCatalogWineDto,
 } from '../features/winery';
 
 const PAGE_SIZE = 12;
@@ -35,7 +38,6 @@ export default function WineryCatalogPage() {
   const [year, setYear] = useState('All');
   const [vintageStatus, setVintageStatus] = useState('All');
   const [sortBy, setSortBy] = useState<CatalogSortOption>('name_asc');
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
   // Paginación
   const [currentPage, setCurrentPage] = useState(1);
@@ -124,9 +126,9 @@ export default function WineryCatalogPage() {
     return filteredWines.slice(startIndex, startIndex + PAGE_SIZE);
   }, [filteredWines, safeCurrentPage]);
 
-  const handleAddVintage = (wine: WineryCatalogWineDto) => {
-    navigate(`/bodega/vinos/${wine.id}`);
-  };
+  const regionName = winery?.location
+    ? `${winery.location.regionName}, ${winery.location.stateName}`
+    : undefined;
 
   const isWineryPending = catalog?.wineryStatus === 'Pending' || winery?.status === 'Pending';
   const isWineryRejected = catalog?.wineryStatus === 'Rejected' || winery?.status === 'Rejected';
@@ -136,11 +138,25 @@ export default function WineryCatalogPage() {
       <div className="space-y-6 animate-pulse">
         <div className="h-20 bg-[#121015] rounded-2xl border border-white/5" />
         <div className="h-32 bg-[#121015] rounded-2xl border border-white/5" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="h-72 bg-[#121015] rounded-2xl border border-white/5" />
+        <Box
+          component="ul"
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: {
+              xs: '1fr',
+              sm: 'repeat(2, 1fr)',
+              lg: 'repeat(4, 1fr)',
+            },
+            gap: 2.5,
+            m: 0,
+            p: 0,
+            listStyle: 'none',
+          }}
+        >
+          {['sk-1', 'sk-2', 'sk-3', 'sk-4', 'sk-5', 'sk-6', 'sk-7', 'sk-8'].map((slotKey) => (
+            <WineCardSkeleton key={slotKey} />
           ))}
-        </div>
+        </Box>
       </div>
     );
   }
@@ -260,8 +276,6 @@ export default function WineryCatalogPage() {
           setSortBy(val);
           setCurrentPage(1);
         }}
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
         onResetFilters={handleResetFilters}
         hasActiveFilters={hasActiveFilters}
         availableGrapes={availableGrapes}
@@ -269,7 +283,7 @@ export default function WineryCatalogPage() {
         isWineryPending={isWineryPending}
       />
 
-      {/* Contenido: Grilla/Lista de Vinos o Estado Vacío */}
+      {/* Contenido: Grilla de Vinos o Estado Vacío */}
       {filteredWines.length === 0 ? (
         <WineryCatalogEmptyState
           isFiltered={hasActiveFilters}
@@ -279,31 +293,39 @@ export default function WineryCatalogPage() {
         />
       ) : (
         <div className="space-y-6">
-          {viewMode === 'grid' ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {paginatedWines.map((wine) => (
-                <WineryCatalogCard
+          <Box
+            component="ul"
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: {
+                xs: '1fr',
+                sm: 'repeat(2, 1fr)',
+                lg: 'repeat(4, 1fr)',
+              },
+              gap: 2.5,
+              m: 0,
+              p: 0,
+              listStyle: 'none',
+            }}
+          >
+            {paginatedWines.map((wine) => {
+              const dashboardWine = adaptWineryPublicCatalogWineToDashboardWine(
+                toPublicCatalogWine(wine),
+                winery?.name,
+                winery?.id,
+                regionName
+              );
+              return (
+                <DashboardWineCard
                   key={wine.id}
-                  wine={wine}
-                  wineryStatus={catalog?.wineryStatus}
-                  viewMode="grid"
-                  onAddVintage={handleAddVintage}
+                  wine={dashboardWine}
+                  to={`/bodega/vinos/${wine.id}`}
+                  hideQuickActions
+                  statusChips={getAttentionStatusChips(wine.vintages, catalog?.wineryStatus)}
                 />
-              ))}
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {paginatedWines.map((wine) => (
-                <WineryCatalogCard
-                  key={wine.id}
-                  wine={wine}
-                  wineryStatus={catalog?.wineryStatus}
-                  viewMode="list"
-                  onAddVintage={handleAddVintage}
-                />
-              ))}
-            </div>
-          )}
+              );
+            })}
+          </Box>
 
           {/* Barra de Paginación */}
           {totalPages > 1 && (
