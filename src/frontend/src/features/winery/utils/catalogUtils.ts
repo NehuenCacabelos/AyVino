@@ -10,12 +10,15 @@ export type CatalogSortOption =
   | 'rating_desc'
   | 'year_desc';
 
+export type CatalogDataStatus = 'All' | 'Incomplete';
+
 export interface CatalogFilterCriteria {
   searchQuery?: string;
   wineType?: string;
   grape?: string;
   year?: string;
   vintageStatus?: string;
+  dataStatus?: CatalogDataStatus;
   sortBy?: CatalogSortOption;
   wineryStatus?: string;
 }
@@ -202,6 +205,7 @@ export function filterAndSortCatalogWines(
     grape = 'All',
     year = 'All',
     vintageStatus = 'All',
+    dataStatus = 'All',
     sortBy = 'name_asc',
     wineryStatus,
   } = criteria;
@@ -249,6 +253,11 @@ export function filterAndSortCatalogWines(
         return s === vintageStatus.toLowerCase();
       });
       if (!hasStatus) return false;
+    }
+
+    // Filtro por completitud de datos (etiquetas con faltantes en wine o alguna cosecha activa)
+    if (dataStatus === 'Incomplete' && wine.isComplete !== false) {
+      return false;
     }
 
     return true;

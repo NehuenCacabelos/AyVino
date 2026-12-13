@@ -10,6 +10,7 @@ describe('WineryCatalogRibbon', () => {
     vintagesApproved: 18,
     vintagesPending: 5,
     vintagesRejected: 2,
+    labelsIncomplete: 3,
   };
 
   it('cuando la bodega esta pendiente oculta la cuarta card y no muestra Borradores, Publicadas ni Rechazadas', () => {

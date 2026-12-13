@@ -20,6 +20,7 @@ import {
   toPublicCatalogWine,
   adaptWineryPublicCatalogWineToDashboardWine,
   getAttentionStatusChips,
+  type CatalogDataStatus,
   type CatalogSortOption,
 } from '../features/winery';
 
@@ -114,6 +115,10 @@ export default function WineryCatalogPage() {
       ? rawStatus
       : 'All';
 
+  const rawDataStatus = searchParams.get('datos');
+  const dataStatus: CatalogDataStatus =
+    rawDataStatus === 'incompletos' ? 'Incomplete' : 'All';
+
   const rawSort = searchParams.get('orden') as CatalogSortOption | null;
   const sortBy: CatalogSortOption =
     rawSort && VALID_SORT_OPTIONS.has(rawSort) ? rawSort : 'name_asc';
@@ -142,12 +147,16 @@ export default function WineryCatalogPage() {
   );
 
   // Indicador de filtros activos
-  const hasActiveFilters =
+  const hasOtherFilters =
     searchQuery.trim() !== '' ||
     wineType !== 'All' ||
     grape !== 'All' ||
     year !== 'All' ||
-    vintageStatus !== 'All' ||
+    vintageStatus !== 'All';
+
+  const hasActiveFilters =
+    hasOtherFilters ||
+    dataStatus !== 'All' ||
     sortBy !== 'name_asc';
 
   // Handler para restablecer filtros en URL limpia
@@ -159,6 +168,7 @@ export default function WineryCatalogPage() {
         uva: null,
         anio: null,
         estado: null,
+        datos: null,
         orden: null,
       },
       { resetPage: true }
@@ -174,10 +184,11 @@ export default function WineryCatalogPage() {
       grape,
       year,
       vintageStatus,
+      dataStatus,
       sortBy,
       wineryStatus,
     });
-  }, [wines, wineryStatus, searchQuery, wineType, grape, year, vintageStatus, sortBy]);
+  }, [wines, wineryStatus, searchQuery, wineType, grape, year, vintageStatus, dataStatus, sortBy]);
 
   // Paginación derivada (Inmutable)
   const totalPages = Math.max(1, Math.ceil(filteredWines.length / PAGE_SIZE));
@@ -328,6 +339,13 @@ export default function WineryCatalogPage() {
         onVintageStatusChange={(val) => {
           updateCatalogParams({ estado: val === 'All' ? null : val }, { resetPage: true });
         }}
+        dataStatus={dataStatus}
+        onDataStatusChange={(val) => {
+          updateCatalogParams(
+            { datos: val === 'Incomplete' ? 'incompletos' : null },
+            { resetPage: true }
+          );
+        }}
         sortBy={sortBy}
         onSortByChange={(val) => {
           updateCatalogParams({ orden: val === 'name_asc' ? null : val }, { resetPage: true });
@@ -343,6 +361,12 @@ export default function WineryCatalogPage() {
       {filteredWines.length === 0 ? (
         <WineryCatalogEmptyState
           isFiltered={hasActiveFilters}
+          isAllDataCompleteEmpty={
+            dataStatus === 'Incomplete' && !hasOtherFilters && (wines?.length ?? 0) > 0
+          }
+          onClearDataStatusFilter={() => {
+            updateCatalogParams({ datos: null }, { resetPage: true });
+          }}
           onResetFilters={handleResetFilters}
           onCreateWine={() => navigate('/bodega/vinos/nuevo')}
           canCreateWine={!isWineryRejected}

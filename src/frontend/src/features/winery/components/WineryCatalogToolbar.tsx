@@ -1,5 +1,5 @@
 import { Search, X, RotateCcw } from 'lucide-react';
-import type { CatalogSortOption } from '../utils/catalogUtils';
+import type { CatalogDataStatus, CatalogSortOption } from '../utils/catalogUtils';
 
 export interface WineryCatalogToolbarProps {
   searchQuery: string;
@@ -12,6 +12,8 @@ export interface WineryCatalogToolbarProps {
   onYearChange: (value: string) => void;
   vintageStatus: string;
   onVintageStatusChange: (value: string) => void;
+  dataStatus?: CatalogDataStatus;
+  onDataStatusChange?: (value: CatalogDataStatus) => void;
   sortBy: CatalogSortOption;
   onSortByChange: (value: CatalogSortOption) => void;
   onResetFilters: () => void;
@@ -48,6 +50,8 @@ export default function WineryCatalogToolbar({
   onYearChange,
   vintageStatus,
   onVintageStatusChange,
+  dataStatus = 'All',
+  onDataStatusChange,
   sortBy,
   onSortByChange,
   onResetFilters,
@@ -166,6 +170,17 @@ export default function WineryCatalogToolbar({
               <option value="Rejected">Rechazadas</option>
             </>
           )}
+        </select>
+
+        {/* Filtro: Completitud de datos */}
+        <select
+          value={dataStatus}
+          onChange={(e) => onDataStatusChange?.(e.target.value as CatalogDataStatus)}
+          className="px-3 py-1.5 rounded-xl bg-[#0a0a0c] border border-white/10 text-neutral-300 focus:outline-none focus:border-rose-500/50 cursor-pointer text-xs"
+          aria-label="Filtrar por completitud de datos"
+        >
+          <option value="All">Todos</option>
+          <option value="Incomplete">Con datos pendientes</option>
         </select>
 
         {/* Botón Restablecer Filtros */}

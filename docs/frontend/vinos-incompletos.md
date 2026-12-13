@@ -37,3 +37,20 @@ Al presionar `"Publicar etiqueta"` en el alta (`isNewMode`) luego de superar los
   - `"Publicar igual"` confirma la publicación con `skipIncompleteDataCheck: true`.
   - Si no falta ningún dato opcional, publica directamente sin diálogo. En edición (`!isNewMode`) este diálogo nunca se abre.
 
+## Filtro de datos pendientes
+
+- **Tipos (`features/winery/types/catalog.ts`)**:
+  - `WineryCatalogVintageDto.missingData: string[]`
+  - `WineryCatalogWineDto.missingData: string[]` y `isComplete: boolean`
+  - `WineryCatalogTotalsDto.labelsIncomplete: number`
+- **Filtrado puro (`features/winery/utils/catalogUtils.ts`)**:
+  - `CatalogFilterCriteria` incorpora `dataStatus?: 'All' | 'Incomplete'`.
+  - Cuando `dataStatus === 'Incomplete'`, `filterAndSortCatalogWines` conserva únicamente etiquetas con `isComplete === false`, combinándose de forma acumulativa con búsqueda, tipo, uva, año, estado de añada y orden.
+- **Toolbar y URL (`WineryCatalogToolbar.tsx` y `WineryCatalogPage.tsx`)**:
+  - Nuevo `<select>` con `aria-label="Filtrar por completitud de datos"` y opciones `"Todos"` (`All`) y `"Con datos pendientes"` (`Incomplete`).
+  - Sincronizado con `URLSearchParams` mediante el parámetro `datos=incompletos` usando `{ replace: true }`. Cualquier otro valor o ausencia equivale a `All` y omite `datos` de la URL.
+  - Al cambiar `datos` se reinicia `pagina` a `1`; `hasActiveFilters` y `"Restablecer"` incluyen este filtro.
+- **Estado vacío positivo (`WineryCatalogEmptyState.tsx`)**:
+  - Si `datos=incompletos` es el único filtro activo, hay etiquetas en el catálogo y ninguna está incompleta, se muestra `"Todos tus vinos tienen sus datos completos."` junto al botón `"Quitar filtro"`. Si hay otros filtros combinados sin coincidencias, se conserva el estado vacío estándar.
+
+

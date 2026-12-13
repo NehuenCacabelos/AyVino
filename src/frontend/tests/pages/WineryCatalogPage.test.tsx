@@ -61,6 +61,7 @@ describe('WineryCatalogPage', () => {
       vintagesApproved: 2,
       vintagesPending: 1,
       vintagesRejected: 0,
+      labelsIncomplete: 1,
     },
     hasMore: false,
     wines: [
@@ -72,6 +73,8 @@ describe('WineryCatalogPage', () => {
         sourceType: 'Official',
         averageRating: 4.8,
         reviewCount: 50,
+        missingData: [],
+        isComplete: true,
         vintages: [
           {
             id: 201,
@@ -80,6 +83,7 @@ describe('WineryCatalogPage', () => {
             averageRating: 4.8,
             reviewCount: 30,
             registerDate: '2026-01-01',
+            missingData: [],
             grapes: [{ grapeId: 1, grapeName: 'Malbec', percentage: 70 }],
           },
           {
@@ -89,6 +93,7 @@ describe('WineryCatalogPage', () => {
             averageRating: 4.7,
             reviewCount: 20,
             registerDate: '2026-01-01',
+            missingData: [],
             grapes: [{ grapeId: 2, grapeName: 'Cabernet Sauvignon', percentage: 30 }],
           },
         ],
@@ -101,6 +106,8 @@ describe('WineryCatalogPage', () => {
         sourceType: 'Official',
         averageRating: 4.3,
         reviewCount: 20,
+        missingData: ['image', 'oak'],
+        isComplete: false,
         vintages: [
           {
             id: 203,
@@ -109,6 +116,7 @@ describe('WineryCatalogPage', () => {
             averageRating: 4.3,
             reviewCount: 20,
             registerDate: '2026-01-01',
+            missingData: ['image', 'oak'],
             grapes: [{ grapeId: 3, grapeName: 'Torrontés', percentage: 100 }],
           },
         ],
@@ -390,5 +398,121 @@ describe('WineryCatalogPage', () => {
     });
     expect(screen.getByText('Página 1 de 2 (14 etiquetas)')).toBeInTheDocument();
     expect(screen.getByText('Vino 14')).toBeInTheDocument();
+  });
+
+  it('aplica ?datos=incompletos al montar sin valor por defecto y soporta cambio desde la toolbar', () => {
+    const manyWines = Array.from({ length: 14 }, (_, idx) => ({
+      ...mockCatalog.wines[0],
+      id: 700 + idx,
+      name: `Etiqueta ${String(idx + 1).padStart(2, '0')}`,
+      isComplete: idx !== 13,
+      missingData: idx === 13 ? ['description'] : [],
+    }));
+
+    vi.mocked(wineryModule.useWineryCatalog).mockReturnValue({
+      ...mockUseCatalog,
+      catalog: {
+        ...mockCatalog,
+        totals: { ...mockCatalog.totals, labels: 14, labelsIncomplete: 1 },
+        wines: manyWines,
+      },
+    });
+
+    let currentSearch = '';
+    function SearchSpy() {
+      const location = useLocation();
+      currentSearch = location.search;
+      return null;
+    }
+
+    // 1. Al montar en página 2 y cambiar Datos -> Con datos pendientes, resetea a página 1 y actualiza URL
+    render(
+      <MemoryRouter initialEntries={['/bodega/vinos?pagina=2']}>
+        <SearchSpy />
+        <WineryCatalogPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Página 2 de 2 (14 etiquetas)')).toBeInTheDocument();
+    const dataSelect = screen.getByLabelText('Filtrar por completitud de datos');
+    expect(dataSelect).toHaveValue('All');
+
+    fireEvent.change(dataSelect, { target: { value: 'Incomplete' } });
+    expect(currentSearch).toBe('?datos=incompletos');
+    expect(screen.getByText('Etiqueta 14')).toBeInTheDocument();
+    expect(screen.queryByText('Etiqueta 01')).not.toBeInTheDocument();
+
+    // 2. Volver a Todos quita el parámetro de la URL
+    fireEvent.change(dataSelect, { target: { value: 'All' } });
+    expect(currentSearch).toBe('');
+    expect(screen.getByText('Etiqueta 01')).toBeInTheDocument();
+  });
+
+  it('al montar con ?datos=incompletos filtra inmediatamente e ignora valores inválidos de datos', () => {
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/bodega/vinos?datos=incompletos']}>
+        <WineryCatalogPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByLabelText('Filtrar por completitud de datos')).toHaveValue('Incomplete');
+    expect(screen.getByText('Famiglia Bianchi Torrontés')).toBeInTheDocument();
+    expect(screen.queryByText('Enzo Bianchi Gran Corte')).not.toBeInTheDocument();
+    unmount();
+
+    render(
+      <MemoryRouter initialEntries={['/bodega/vinos?datos=valor_invalido']}>
+        <WineryCatalogPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByLabelText('Filtrar por completitud de datos')).toHaveValue('All');
+    expect(screen.getByText('Enzo Bianchi Gran Corte')).toBeInTheDocument();
+    expect(screen.getByText('Famiglia Bianchi Torrontés')).toBeInTheDocument();
+  });
+
+  it('muestra estado vacío positivo cuando datos=incompletos está activo sin resultados y todos están completos', () => {
+    vi.mocked(wineryModule.useWineryCatalog).mockReturnValue({
+      ...mockUseCatalog,
+      catalog: {
+        ...mockCatalog,
+        totals: { ...mockCatalog.totals, labelsIncomplete: 0 },
+        wines: [mockCatalog.wines[0]],
+      },
+    });
+
+    let currentSearch = '';
+    function SearchSpy() {
+      const location = useLocation();
+      currentSearch = location.search;
+      return null;
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/bodega/vinos?datos=incompletos']}>
+        <SearchSpy />
+        <WineryCatalogPage />
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.getByText('Todos tus vinos tienen sus datos completos.')
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Quitar filtro/i }));
+    expect(currentSearch).toBe('');
+    expect(screen.getByText('Enzo Bianchi Gran Corte')).toBeInTheDocument();
+  });
+
+  it('muestra estado vacío estándar si datos=incompletos coincide con otro filtro sin resultados', () => {
+    render(
+      <MemoryRouter initialEntries={['/bodega/vinos?datos=incompletos&tipo=Red']}>
+        <WineryCatalogPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('No se encontraron etiquetas')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Todos tus vinos tienen sus datos completos.')
+    ).not.toBeInTheDocument();
   });
 });

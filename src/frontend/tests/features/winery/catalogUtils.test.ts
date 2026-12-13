@@ -189,6 +189,8 @@ describe('catalogUtils', () => {
         sourceType: 'Official',
         averageRating: 4.2,
         reviewCount: 10,
+        missingData: [],
+        isComplete: true,
         vintages: [
           {
             id: 10,
@@ -196,6 +198,7 @@ describe('catalogUtils', () => {
             approvalStatus: 'Approved',
             reviewCount: 5,
             registerDate: '',
+            missingData: [],
             grapes: [{ grapeId: 1, grapeName: 'Malbec', percentage: 100 }],
           },
         ],
@@ -207,6 +210,8 @@ describe('catalogUtils', () => {
         sourceType: 'Official',
         averageRating: 4.8,
         reviewCount: 20,
+        missingData: ['oak', 'persistence'],
+        isComplete: false,
         vintages: [
           {
             id: 20,
@@ -214,6 +219,7 @@ describe('catalogUtils', () => {
             approvalStatus: 'Pending',
             reviewCount: 0,
             registerDate: '',
+            missingData: ['oak', 'persistence'],
             grapes: [{ grapeId: 2, grapeName: 'Chardonnay', percentage: 100 }],
           },
         ],
@@ -247,6 +253,47 @@ describe('catalogUtils', () => {
       const result = filterAndSortCatalogWines(sampleWines, { sortBy: 'year_desc' });
       expect(result[0].name).toBe('Altos Chardonnay'); // 2022 vs 2018
       expect(result[1].name).toBe('Zuelo Malbec');
+    });
+
+    it('filtra etiquetas con datos pendientes y lo combina con tipo y uva', () => {
+      const extraIncompleteRed: WineryCatalogWineDto = {
+        id: 3,
+        name: 'Reserva Malbec Pendiente',
+        wineType: 'Red',
+        sourceType: 'Official',
+        averageRating: 4.4,
+        reviewCount: 4,
+        missingData: ['image'],
+        isComplete: false,
+        vintages: [
+          {
+            id: 30,
+            year: 2021,
+            approvalStatus: 'Approved',
+            reviewCount: 4,
+            registerDate: '',
+            missingData: ['image'],
+            grapes: [{ grapeId: 1, grapeName: 'Malbec', percentage: 100 }],
+          },
+        ],
+      };
+
+      const winesWithBoth = [...sampleWines, extraIncompleteRed];
+
+      const onlyIncomplete = filterAndSortCatalogWines(winesWithBoth, {
+        dataStatus: 'Incomplete',
+      });
+      expect(onlyIncomplete.map((w) => w.name)).toEqual([
+        'Altos Chardonnay',
+        'Reserva Malbec Pendiente',
+      ]);
+
+      const incompleteRedMalbec = filterAndSortCatalogWines(winesWithBoth, {
+        dataStatus: 'Incomplete',
+        wineType: 'Red',
+        grape: 'Malbec',
+      });
+      expect(incompleteRedMalbec.map((w) => w.name)).toEqual(['Reserva Malbec Pendiente']);
     });
   });
 });
