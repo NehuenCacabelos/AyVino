@@ -189,8 +189,10 @@ describe('Modo Editar Vino (Paso 2)', () => {
 
     fireEvent.change(typeSelect, { target: { value: 'Orange' } });
 
-    // Perfil sensorial se recalcula en vivo con los atributos de White/Orange (Cuerpo 3.2, etc.)
-    expect(screen.getByText('3.2')).toBeInTheDocument();
+    // No inventa valores de fallback por tipo al cambiar a Orange; los ejes sin datos quedan en "Sin cargar"
+    expect(typeSelect).toHaveValue('Orange');
+    expect(screen.queryByText('3.2')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Sin cargar').length).toBeGreaterThanOrEqual(1);
   });
 
   it('gestiona uvas en el corte: agrega con 0 visible y valida que sumen 100%', async () => {

@@ -32,3 +32,20 @@ En edición y alta (`WineDetailView.tsx`), la tira de especificaciones técnicas
    - Al editar una cosecha existente con texto libre antiguo que no coincide con el formato canónico, el campo arranca vacío mostrando `"Texto anterior: …"` debajo; si no se carga un nuevo valor, al guardar se conserva el texto anterior sin perder información.
 4. **Modo lectura**: los valores nulos se renderizan como `"—"` (sin valores inventados por defecto). Formatos de lectura: `14,5 % vol.`, `16 °C` o `16–18 °C`, y guarda resumida vía `getConciseAging`.
 
+## Perfil sensorial
+
+1. **Sin valores inventados**: `buildSensoryAttributes` (`sensoryUtils.ts`) elimina el fallback por tipo para vinos reales, edición y alta. La prioridad es:
+   - Manual (`source: 'Winery'`, solo en edición/alta)
+   - Calculado (`preview` en edición/alta o respuesta del servidor con `source != 'None'` en lectura)
+   - Sin dato (`value: null`, `source: 'None'`)
+   - `getTypeSensoryFallback` queda restringido exclusivamente a vinos editoriales de demostración.
+2. **Radar y controles MUI**:
+   - Los ejes en `null` se dibujan en el centro (`0`) del radar SVG sin generar valores artificiales.
+   - En edición y alta, la lista muestra `"Sin cargar"` cuando `value === null`, y los controles deslizantes utilizan `@mui/material/Slider` (`min={1}`, `max={5}`, `step={0.1}`), posicionados atenuados en el mínimo hasta ser modificados manualmente.
+   - En lectura de vinos reales sin dato se mantiene `"—"` / `"Pendiente de cata"`.
+3. **Fruta calculada desde las uvas**: `fruit` muestra la leyenda `"Calculado desde las uvas: X,X"` igual que `body`, `tannins` y `acidity`. La acción `"Restablecer"` retorna al valor calculado en esos 4 ejes y a `"Sin cargar"` en `Crianza` y `Persistencia`. La fruta calculada no se persiste como manual salvo que la bodega modifique el slider.
+4. **Aviso suave y confirmación al publicar (solo alta)**:
+   - Mientras existan ejes pendientes (`getPendingSensoryAxes`), en edición/alta se muestra un `Alert` (`severity="info"`) listando los ejes faltantes como recomendación opcional.
+   - En `isNewMode`, al presionar `"Publicar etiqueta"` con ejes pendientes, se abre un `Dialog` de MUI (`"Perfil sensorial incompleto"`) con `"Completar ahora"` (cierra y desplaza al bloque sensorial) y `"Publicar igual"` (continúa la publicación normal). Si los 6 ejes tienen valor, publica directamente.
+
+

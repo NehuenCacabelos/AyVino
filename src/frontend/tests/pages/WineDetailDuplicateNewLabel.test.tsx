@@ -179,6 +179,7 @@ describe('Bloque 6 - Modal de Confirmación de Etiqueta Existente y Nueva Varied
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
 
     // Diálogo modal aparece con título y mensaje
     expect(await screen.findByText('Etiqueta existente')).toBeInTheDocument();
@@ -223,6 +224,7 @@ describe('Bloque 6 - Modal de Confirmación de Etiqueta Existente y Nueva Varied
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
 
     const addVintageBtn = await screen.findByRole('button', { name: /Agregar cosecha/i });
     fireEvent.click(addVintageBtn);
@@ -283,6 +285,7 @@ describe('Bloque 6 - Modal de Confirmación de Etiqueta Existente y Nueva Varied
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
 
     const newLabelBtn = await screen.findByRole('button', { name: /Crear etiqueta nueva/i });
     fireEvent.click(newLabelBtn);
@@ -334,6 +337,7 @@ describe('Bloque 6 - Modal de Confirmación de Etiqueta Existente y Nueva Varied
     fireEvent.click(option);
 
     fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
 
     // Aparece sugerencia "Parece una variedad distinta"
     expect(await screen.findByText(/Parece una variedad distinta/i)).toBeInTheDocument();
@@ -381,6 +385,7 @@ describe('Bloque 6 - Modal de Confirmación de Etiqueta Existente y Nueva Varied
     fireEvent.click(option);
 
     fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
 
     // NO debe aparecer sugerencia de variedad distinta
     expect(await screen.findByText('Etiqueta existente')).toBeInTheDocument();
@@ -421,6 +426,7 @@ describe('Bloque 6 - Modal de Confirmación de Etiqueta Existente y Nueva Varied
     fireEvent.change(yearInput, { target: { value: '2021' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
 
     expect(await screen.findByText('Etiqueta existente')).toBeInTheDocument();
 
@@ -482,6 +488,7 @@ describe('Bloque 6 - Modal de Confirmación de Etiqueta Existente y Nueva Varied
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
 
     const newLabelBtn = await screen.findByRole('button', { name: /Crear etiqueta nueva/i });
     fireEvent.click(newLabelBtn);

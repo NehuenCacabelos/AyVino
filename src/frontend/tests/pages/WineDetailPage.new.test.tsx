@@ -197,9 +197,9 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     // Bodega en solo lectura
     expect(screen.getAllByText('Bodega Catena Zapata').length).toBeGreaterThanOrEqual(1);
 
-    // Perfil sensorial todo en 0.0
-    const zeroScores = screen.getAllByText('0.0');
-    expect(zeroScores.length).toBeGreaterThanOrEqual(5);
+    // Perfil sensorial sin datos iniciales muestra "Sin cargar" en los 6 ejes
+    const unloadedLabels = screen.getAllByText('Sin cargar');
+    expect(unloadedLabels).toHaveLength(6);
 
     // En modo alta no se renderizan elementos exclusivos de vinos ya publicados
     expect(screen.queryByText('Calificación')).not.toBeInTheDocument();
@@ -272,9 +272,10 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     const dummyFile = new File(['dummy-content'], 'botella.png', { type: 'image/png' });
     fireEvent.change(fileInput, { target: { files: [dummyFile] } });
 
-    // 4. Clic en publicar
+    // 4. Clic en publicar y confirmar publicación con perfil sensorial pendiente
     const publishBtn = screen.getByRole('button', { name: /Publicar etiqueta/i });
     fireEvent.click(publishBtn);
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
 
     // Verificaciones de orden y llamadas de API
     await waitFor(() => {
@@ -329,6 +330,7 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
 
     const publishBtn = screen.getByRole('button', { name: /Publicar etiqueta/i });
     fireEvent.click(publishBtn);
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
 
     // Navega igual al vino creado
     expect(await screen.findByText('Detalle Vino Creado')).toBeInTheDocument();
@@ -362,6 +364,7 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
 
     const publishBtn = screen.getByRole('button', { name: /Publicar etiqueta/i });
     fireEvent.click(publishBtn);
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/Ya registraste este vino con la cosecha 2021/i)).toBeInTheDocument();
@@ -402,6 +405,7 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
 
     const publishBtn = screen.getByRole('button', { name: /Publicar etiqueta/i });
     fireEvent.click(publishBtn);
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
 
     // Diálogo modal aparece
     expect(
@@ -446,6 +450,7 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
 
     const publishBtn = screen.getByRole('button', { name: /Publicar etiqueta/i });
     fireEvent.click(publishBtn);
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
 
     // Botón entra en estado cargando
     expect(await screen.findByText(/Publicando etiqueta.../i)).toBeInTheDocument();

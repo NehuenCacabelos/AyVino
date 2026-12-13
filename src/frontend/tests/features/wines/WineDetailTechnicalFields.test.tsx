@@ -174,6 +174,7 @@ describe('Bloque 4 - Campos técnicos estructurados (Graduación, Servicio y Gua
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
 
     await waitFor(() => {
       expect(wineApi.createWine).toHaveBeenCalledWith(
@@ -215,6 +216,7 @@ describe('Bloque 4 - Campos técnicos estructurados (Graduación, Servicio y Gua
     fireEvent.click(monthsOption);
 
     fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
 
     await waitFor(() => {
       expect(wineApi.createWine).toHaveBeenCalledWith(
