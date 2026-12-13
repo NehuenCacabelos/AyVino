@@ -56,7 +56,7 @@ describe('WineryNavbar Component', () => {
       </MemoryRouter>
     );
 
-  it('renderiza la marca AyVino. y los 4 enlaces institucionales, y NO muestra "Oficial" con estado Approved', () => {
+  it('renderiza la marca AyVino. y los 3 enlaces institucionales, sin "Reclamar vinos", "Maridaje" ni "Oficial" con estado Approved', () => {
     renderComponent();
 
     expect(screen.getByText('AyVino')).toBeInTheDocument();
@@ -68,14 +68,12 @@ describe('WineryNavbar Component', () => {
       'href',
       '/bodega/vinos'
     );
-    expect(screen.getByRole('link', { name: /^reclamar vinos$/i })).toHaveAttribute(
-      'href',
-      '/bodega/reclamar'
-    );
     expect(screen.getByRole('link', { name: /^mi perfil$/i })).toHaveAttribute(
       'href',
       '/bodega/perfil'
     );
+    expect(screen.queryByRole('link', { name: /^reclamar vinos$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^maridaje$/i })).not.toBeInTheDocument();
 
     // En estado Approved, el badge de escritorio ya no debe mostrar "Oficial"
     expect(screen.queryByText('Oficial')).not.toBeInTheDocument();
@@ -124,7 +122,7 @@ describe('WineryNavbar Component', () => {
     expect(screen.queryByRole('link', { name: /explorar como usuario/i })).not.toBeInTheDocument();
   });
 
-  it('el menú móvil no contiene "Explorar catálogo" ni "Explorar como usuario"', async () => {
+  it('el menú móvil no contiene "Explorar catálogo", "Explorar como usuario", "Reclamar vinos" ni "Maridaje"', async () => {
     renderComponent();
 
     const mobileToggle = screen.getByRole('button', { name: /abrir navegación móvil/i });
@@ -136,6 +134,8 @@ describe('WineryNavbar Component', () => {
 
     expect(screen.queryByText('Explorar catálogo')).not.toBeInTheDocument();
     expect(screen.queryByText('Explorar como usuario')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^reclamar vinos$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^maridaje$/i })).not.toBeInTheDocument();
   });
 
   it('ejecuta el cierre de sesión al hacer clic en Cerrar sesión', async () => {

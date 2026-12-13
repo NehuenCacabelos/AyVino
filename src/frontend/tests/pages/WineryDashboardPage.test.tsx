@@ -105,7 +105,7 @@ describe('WineryDashboardPage (/bodega/dashboard)', () => {
       </MemoryRouter>
     );
 
-  it('renderiza la cabecera del panel con nombre de bodega y saludo de usuario sin insignia oficial ni ver vidriera', async () => {
+  it('renderiza la cabecera del panel con nombre de bodega sin "Administrado por", insignia oficial ni ver vidriera', async () => {
     renderComponent();
 
     await waitFor(() => {
@@ -113,7 +113,8 @@ describe('WineryDashboardPage (/bodega/dashboard)', () => {
       expect(screen.queryByText('Bodega Oficial')).not.toBeInTheDocument();
       expect(screen.queryByText('Ver vidriera')).not.toBeInTheDocument();
       expect(screen.getByText(/Panel Oficial de Cava/i)).toBeInTheDocument();
-      expect(screen.getByText('donpedro')).toBeInTheDocument();
+      expect(screen.queryByText(/Administrado por/i)).not.toBeInTheDocument();
+      expect(screen.queryByText('donpedro')).not.toBeInTheDocument();
     });
   });
 
