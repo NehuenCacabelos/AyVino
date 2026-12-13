@@ -5,6 +5,7 @@ import {
   getVintageYearsRange,
   getMainGrape,
   getVintageStatusSummary,
+  getWineTypeSpanish,
 } from '../utils/catalogUtils';
 import WineryCatalogBottleSilhouette from './WineryCatalogBottleSilhouette';
 import { cn } from '../../../lib/utils';
@@ -15,23 +16,6 @@ export interface WineryCatalogCardProps {
   wineryStatus?: string;
   viewMode?: 'grid' | 'list';
   onAddVintage?: (wine: WineryCatalogWineDto) => void;
-}
-
-function getWineTypeSpanish(type?: string | null): string {
-  switch (type?.toLowerCase()) {
-    case 'red':
-      return 'Tinto';
-    case 'white':
-      return 'Blanco';
-    case 'rose':
-      return 'Rosado';
-    case 'sparkling':
-      return 'Espumoso';
-    case 'orange':
-      return 'Naranjo';
-    default:
-      return type || 'Vino';
-  }
 }
 
 export default function WineryCatalogCard({

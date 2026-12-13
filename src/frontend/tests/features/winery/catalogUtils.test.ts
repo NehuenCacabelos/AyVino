@@ -4,6 +4,8 @@ import {
   getMainGrape,
   getVintageStatusBadge,
   getVintageStatusSummary,
+  getAttentionStatusChips,
+  getWineTypeSpanish,
   filterAndSortCatalogWines,
 } from '@/features/winery/utils/catalogUtils';
 import type {
@@ -123,6 +125,58 @@ describe('catalogUtils', () => {
         { label: '1 borrador', tone: 'neutral' },
         { label: '1 rechazada', tone: 'rose' },
       ]);
+    });
+  });
+
+  describe('getAttentionStatusChips', () => {
+    it('devuelve vacío si todas las añadas están publicadas', () => {
+      expect(
+        getAttentionStatusChips(
+          [{ approvalStatus: 'Approved' }, { approvalStatus: 'Approved' }],
+          'Approved'
+        )
+      ).toEqual([]);
+    });
+
+    it('filtra publicadas y conserva pendientes y rechazadas cuando bodega está aprobada', () => {
+      expect(
+        getAttentionStatusChips(
+          [
+            { approvalStatus: 'Approved' },
+            { approvalStatus: 'Pending' },
+            { approvalStatus: 'Rejected' },
+          ],
+          'Approved'
+        )
+      ).toEqual([
+        { label: '1 en revisión', tone: 'amber' },
+        { label: '1 rechazada', tone: 'rose' },
+      ]);
+    });
+
+    it('muestra "borradores" cuando la bodega está Pending', () => {
+      expect(
+        getAttentionStatusChips(
+          [
+            { approvalStatus: 'Approved' },
+            { approvalStatus: 'Pending' },
+            { approvalStatus: 'Pending' },
+          ],
+          'Pending'
+        )
+      ).toEqual([{ label: '2 borradores', tone: 'neutral' }]);
+    });
+  });
+
+  describe('getWineTypeSpanish', () => {
+    it('traduce tipos conocidos al español y conserva fallback', () => {
+      expect(getWineTypeSpanish('Red')).toBe('Tinto');
+      expect(getWineTypeSpanish('White')).toBe('Blanco');
+      expect(getWineTypeSpanish('Rose')).toBe('Rosado');
+      expect(getWineTypeSpanish('Sparkling')).toBe('Espumoso');
+      expect(getWineTypeSpanish('Orange')).toBe('Naranjo');
+      expect(getWineTypeSpanish('Dessert')).toBe('Dessert');
+      expect(getWineTypeSpanish(null)).toBe('Vino');
     });
   });
 

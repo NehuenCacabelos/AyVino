@@ -93,13 +93,40 @@ export function getVintageStatusBadge(
   return { label: 'En revisión', tone: 'amber' };
 }
 
+export type VintageStatusChipTone = 'emerald' | 'amber' | 'neutral' | 'rose';
+
+export interface VintageStatusChip {
+  label: string;
+  tone: VintageStatusChipTone;
+}
+
+/**
+ * Traduce el tipo de vino a su etiqueta en español para tarjetas e interfaces del catálogo.
+ */
+export function getWineTypeSpanish(type?: string | null): string {
+  switch (type?.toLowerCase()) {
+    case 'red':
+      return 'Tinto';
+    case 'white':
+      return 'Blanco';
+    case 'rose':
+      return 'Rosado';
+    case 'sparkling':
+      return 'Espumoso';
+    case 'orange':
+      return 'Naranjo';
+    default:
+      return type || 'Vino';
+  }
+}
+
 /**
  * Genera el resumen de fichas por estado de un vino para exhibir en chips.
  */
 export function getVintageStatusSummary(
-  vintages: WineryCatalogVintageDto[],
+  vintages: readonly { approvalStatus?: string | null }[],
   wineryStatus?: string
-): { label: string; tone: 'emerald' | 'amber' | 'neutral' | 'rose' }[] {
+): VintageStatusChip[] {
   if (!vintages || vintages.length === 0) return [];
 
   const counts = {
@@ -147,6 +174,19 @@ export function getVintageStatusSummary(
   }
 
   return chips;
+}
+
+/**
+ * Devuelve únicamente las etiquetas que requieren atención de la bodega
+ * (excluye las publicadas de tono emerald).
+ */
+export function getAttentionStatusChips(
+  vintages: readonly { approvalStatus?: string | null }[],
+  wineryStatus?: string
+): VintageStatusChip[] {
+  return getVintageStatusSummary(vintages, wineryStatus).filter(
+    (chip) => chip.tone !== 'emerald'
+  );
 }
 
 /**

@@ -18,3 +18,13 @@ Documentación viva de los ajustes de interfaz en el área de bodega (`/bodega/*
   - Ítem `"Cerrar sesión"` que ejecuta `logout()` y navega a `/` con `{ replace: true }`.
 - **Limpieza**: se removió `"Ver perfil público"` tanto del menú desplegable de escritorio como del menú móvil de `WineryNavbar`, junto con los refs/efectos de cierre por clic externo delegados nativamente a `MuiMenu`.
 
+## Card de vino reutilizable
+
+- **`DashboardWineCard`** (`features/dashboard/components/DashboardWineCard.tsx`): incorporó dos props opcionales (`to?: string` y `statusChips?: { label: string; tone: 'emerald' | 'amber' | 'neutral' | 'rose' }[]`) sin alterar su tamaño, layout ni comportamiento por defecto (`/vinos/<slug>`). Los `statusChips` se renderizan superpuestos (`pointer-events-none`, esquina superior izquierda del contenedor de imagen `4:5`) sin solaparse con el botón de favorito de la esquina derecha.
+- **Utilidades en `catalogUtils.ts`**:
+  - `getVintageStatusSummary` ampliado a tipo estructural `{ approvalStatus?: string | null }[]` para aceptar tanto cosechas de dueño como públicas.
+  - Nueva función pura `getAttentionStatusChips(vintages, wineryStatus)` que filtra los chips `'emerald'` (publicadas) y devuelve solo borradores / en revisión / rechazadas.
+  - `getWineTypeSpanish` centralizada en `catalogUtils.ts` y reutilizada por `WineryCatalogCard.tsx` y `publicCatalogAdapter.ts`.
+- **`adaptWineryPublicCatalogWineToDashboardWine` (`publicCatalogAdapter.ts`)**: cuando el vino no tiene uvas cargadas, utiliza el tipo de vino en español vía `getWineTypeSpanish` (en lugar de inventar `"Malbec"` o `"Blancos"`).
+
+
