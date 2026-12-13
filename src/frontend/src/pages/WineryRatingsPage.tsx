@@ -15,6 +15,11 @@ import {
   RATINGS_CHART_COLORS,
   RATINGS_CHART_FONTS,
 } from '../features/winery';
+import {
+  RatingsGaugeCard,
+  ReviewsTrendCard,
+  RatingsDistributionCard,
+} from '../features/winery/components/ratings';
 
 /**
  * WineryRatingsPage (/bodega/puntajes)
@@ -82,10 +87,10 @@ export default function WineryRatingsPage() {
         <Stack spacing={3} aria-label="Cargando análisis de puntajes">
           <Grid container spacing={2.5}>
             {[1, 2, 3].map((item) => (
-              <Grid key={item} size={{ xs: 12, md: item === 3 ? 12 : 6, lg: 4 }}>
+              <Grid key={item} size={{ xs: 12, md: 6, lg: 4 }}>
                 <Skeleton
                   variant="rounded"
-                  height={240}
+                  height={280}
                   sx={{ borderRadius: 4, bgcolor: 'rgba(255,255,255,0.06)' }}
                 />
               </Grid>
@@ -140,63 +145,21 @@ export default function WineryRatingsPage() {
         </Alert>
       )}
 
-      {/* Placeholders provisionales de secciones con datos */}
+      {/* Fila 1: Resumen con gráficos */}
       {!isLoading && !error && data && (
         <Stack spacing={3}>
           <Grid container spacing={2.5}>
             <Grid size={{ xs: 12, md: 6, lg: 4 }}>
-              <Card
-                sx={{
-                  bgcolor: RATINGS_CHART_COLORS.card,
-                  border: `1px solid ${RATINGS_CHART_COLORS.border}`,
-                  borderRadius: 4,
-                }}
-              >
-                <CardContent sx={{ p: 2.5 }}>
-                  <Typography variant="overline" color="text.secondary">
-                    Puntaje Global
-                  </Typography>
-                  <Typography variant="body2" color="text.primary" sx={{ mt: 1 }}>
-                    {data.summary.totalReviews} reseñas registradas en {data.summary.reviewedWines} vinos.
-                  </Typography>
-                </CardContent>
-              </Card>
+              <RatingsGaugeCard summary={data.summary} />
             </Grid>
             <Grid size={{ xs: 12, md: 6, lg: 4 }}>
-              <Card
-                sx={{
-                  bgcolor: RATINGS_CHART_COLORS.card,
-                  border: `1px solid ${RATINGS_CHART_COLORS.border}`,
-                  borderRadius: 4,
-                }}
-              >
-                <CardContent sx={{ p: 2.5 }}>
-                  <Typography variant="overline" color="text.secondary">
-                    Tendencia reciente
-                  </Typography>
-                  <Typography variant="body2" color="text.primary" sx={{ mt: 1 }}>
-                    {data.summary.reviewsLast30Days} reseñas en los últimos 30 días ({data.reviewsByWeek.length} semanas).
-                  </Typography>
-                </CardContent>
-              </Card>
+              <ReviewsTrendCard
+                reviewsByWeek={data.reviewsByWeek}
+                reviewsLast30Days={data.summary.reviewsLast30Days}
+              />
             </Grid>
-            <Grid size={{ xs: 12, md: 12, lg: 4 }}>
-              <Card
-                sx={{
-                  bgcolor: RATINGS_CHART_COLORS.card,
-                  border: `1px solid ${RATINGS_CHART_COLORS.border}`,
-                  borderRadius: 4,
-                }}
-              >
-                <CardContent sx={{ p: 2.5 }}>
-                  <Typography variant="overline" color="text.secondary">
-                    Distribución de estrellas
-                  </Typography>
-                  <Typography variant="body2" color="text.primary" sx={{ mt: 1 }}>
-                    {data.distribution.length} niveles de puntuación disponibles.
-                  </Typography>
-                </CardContent>
-              </Card>
+            <Grid size={{ xs: 12, md: 6, lg: 4 }}>
+              <RatingsDistributionCard distribution={data.distribution} />
             </Grid>
           </Grid>
 

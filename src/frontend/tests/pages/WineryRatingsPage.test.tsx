@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
@@ -42,6 +42,16 @@ const sampleOverview: WineryRatingsOverviewDto = {
 };
 
 describe('WineryRatingsPage (/bodega/puntajes)', () => {
+  beforeAll(() => {
+    if (typeof globalThis.ResizeObserver === 'undefined') {
+      globalThis.ResizeObserver = class ResizeObserver {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      };
+    }
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -87,7 +97,7 @@ describe('WineryRatingsPage (/bodega/puntajes)', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('renderiza las secciones provisionales cuando hay datos disponibles', () => {
+  it('renderiza la fila de resumen con gráficos y secciones cuando hay datos disponibles', () => {
     mockUseWineryRatingsOverview.mockReturnValue({
       data: sampleOverview,
       isLoading: false,
@@ -97,8 +107,10 @@ describe('WineryRatingsPage (/bodega/puntajes)', () => {
 
     renderPage();
 
-    expect(screen.getByText(/18 reseñas registradas en 4 vinos/i)).toBeInTheDocument();
-    expect(screen.getByText(/6 reseñas en los últimos 30 días/i)).toBeInTheDocument();
-    expect(screen.getByText(/5 niveles de puntuación disponibles/i)).toBeInTheDocument();
+    expect(screen.getByText('4.7')).toBeInTheDocument();
+    expect(screen.getByText('18 reseñas de la comunidad')).toBeInTheDocument();
+    expect(screen.getByText('reseñas en los últimos 30 días')).toBeInTheDocument();
+    expect(screen.getByText('18 total')).toBeInTheDocument();
+    expect(screen.getByText('5★: 12 · 4★: 4 · 3★: 2 · 2★: 0 · 1★: 0')).toBeInTheDocument();
   });
 });

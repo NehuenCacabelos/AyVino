@@ -33,3 +33,22 @@ Como parte de la limpieza editorial y jerarquía visual de `/bodega/dashboard`:
 - **Paquete instalado**: `@mui/x-charts` (`^9.19.0`, edición comunitaria bajo licencia **MIT**), compatible con `@mui/material` `^9.6.0` y `react` `^19.2.8` sin conflictos de peer dependencies.
 - **Por qué solo la edición comunitaria**: AyVino utiliza exclusivamente los componentes gratuitos MIT (`Gauge`, `SparkLineChart`, `BarChart`). No se instalan ni utilizan `@mui/x-charts-pro` ni `@mui/x-charts-premium`, evitando licenciamiento comercial y dependencias innecesarias.
 
+---
+
+## Fila de resumen
+
+Los tres gráficos de resumen viven en `src/frontend/src/features/winery/components/ratings/` (sin reexportarse desde el índice raíz de `features/winery` para mantener `@mui/x-charts` aislado en el chunk diferido de `WineryRatingsPage`). Todos respetan `prefers-reduced-motion: reduce` mediante `skipAnimation`, exponen `aria-label`/`title`/`desc` en español, acompañan los gráficos con cifras visibles en texto y utilizan tooltips oscuros coherentes con `ayvinoTheme`.
+
+- **`RatingsGaugeCard`**:
+  - `Gauge` semicircular (`valueMin={0}`, `valueMax={5}`, `startAngle={-90}`, `endAngle={90}`) con arco dorado (`#fbbf24`) y arco de referencia blanco al 8 %.
+  - Muestra el promedio en serif con `"/ 5.0"` al centro, `<Rating readOnly precision={0.1} />` y el conteo `"N reseñas de la comunidad"`.
+  - Si `averageRating` es `null` (menos de 5 reseñas), el gauge marca `0` y muestra `"Aún sin valoración"` junto a `"Aguardando primeras catas"` o `"N reseñas registradas"`.
+- **`ReviewsTrendCard`**:
+  - Muestra el total de los últimos 30 días (`reviewsLast30Days`) con la leyenda `"reseñas en los últimos 30 días"` y un `SparkLineChart` dorado con área sobre `reviewsByWeek` (últimas 12 semanas), cuyo tooltip formatea cada punto como `"Semana del DD mes"`.
+  - Si no hay actividad en las últimas 12 semanas, renderiza un estado vacío sobrio.
+- **`RatingsDistributionCard`**:
+  - `BarChart` horizontal (`height={220}`) ordenado de `5★` a `1★` con barras doradas redondeadas, etiqueta numérica exterior (`barLabel="value"`), grilla vertical suave y resumen textual de conteos por estrella.
+  - Cuando el total es `0`, muestra el estado vacío acorde a la estética `"Cava Nocturna"`.
+- **Responsive**: en `lg` ocupa 3 columnas en una fila (`size={{ xs: 12, md: 6, lg: 4 }}`), en `md` 2 columnas y en móvil 1 columna.
+
+
