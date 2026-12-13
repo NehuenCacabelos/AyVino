@@ -34,3 +34,12 @@ public enum TypicalAcidity
     MediumHigh = 40,
     High = 50
 }
+
+public enum TypicalFruit
+{
+    Low = 10,
+    MediumLow = 20,
+    Medium = 30,
+    MediumHigh = 40,
+    High = 50
+}

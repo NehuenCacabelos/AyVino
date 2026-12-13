@@ -168,4 +168,21 @@ public class JsonContractTests
         var respJson = JsonSerializer.Serialize(resp, JsonOptions);
         Assert.Contains("\"servingTemperatureMax\":18", respJson);
     }
+
+    [Fact]
+    public void Serialize_GrapeResponseDto_IncludesTypicalFruitAsString()
+    {
+        var dto = new GrapeResponseDto(
+            Id: 1,
+            Name: "Malbec",
+            ColorType: "Red",
+            TypicalBody: "MediumFull",
+            TypicalTannins: "MediumAstringent",
+            TypicalAcidity: "Medium",
+            Description: null,
+            TypicalFruit: "MediumHigh");
+
+        var json = JsonSerializer.Serialize(dto, JsonOptions);
+        Assert.Contains("\"typicalFruit\":\"MediumHigh\"", json);
+    }
 }

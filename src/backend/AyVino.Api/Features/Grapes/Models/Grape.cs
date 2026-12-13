@@ -10,5 +10,6 @@ public record Grape
     public TypicalBody? TypicalBody { get; init; }
     public TypicalTannins? TypicalTannins { get; init; }
     public TypicalAcidity? TypicalAcidity { get; init; }
+    public TypicalFruit? TypicalFruit { get; init; }
     public string? Description { get; init; }
 }

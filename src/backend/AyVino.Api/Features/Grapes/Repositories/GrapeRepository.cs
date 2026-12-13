@@ -9,7 +9,7 @@ public class GrapeRepository(IDbConnectionFactory connectionFactory) : IGrapeRep
     public async Task<Grape?> GetByIdAsync(int id, CancellationToken ct = default)
     {
         const string sql = """
-            SELECT id, name, color_type, typical_body, typical_tannins, typical_acidity, description
+            SELECT id, name, color_type, typical_body, typical_tannins, typical_acidity, typical_fruit, description
             FROM grapes
             WHERE id = @Id;
             """;
@@ -26,7 +26,7 @@ public class GrapeRepository(IDbConnectionFactory connectionFactory) : IGrapeRep
         parameters.Add("PageSize", pageSize);
 
         var sql = $"""
-            SELECT id, name, color_type, typical_body, typical_tannins, typical_acidity, description
+            SELECT id, name, color_type, typical_body, typical_tannins, typical_acidity, typical_fruit, description
             FROM grapes
             {whereClause}
             ORDER BY name

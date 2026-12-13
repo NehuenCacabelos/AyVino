@@ -2,8 +2,8 @@ using AyVino.Api.Features.Sensory.Models;
 
 namespace AyVino.Api.Features.Sensory.Repositories;
 
-public record GrapeWithSensoryRow(int GrapeId, decimal? Percentage, short? TypicalBody, short? TypicalTannins, short? TypicalAcidity);
-public record GrapeSensoryValuesRow(int GrapeId, short? TypicalBody, short? TypicalTannins, short? TypicalAcidity);
+public record GrapeWithSensoryRow(int GrapeId, decimal? Percentage, short? TypicalBody, short? TypicalTannins, short? TypicalAcidity, short? TypicalFruit = null);
+public record GrapeSensoryValuesRow(int GrapeId, short? TypicalBody, short? TypicalTannins, short? TypicalAcidity, short? TypicalFruit = null);
 
 public interface ISensoryRepository
 {

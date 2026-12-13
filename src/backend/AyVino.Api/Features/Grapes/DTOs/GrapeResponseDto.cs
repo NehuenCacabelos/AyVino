@@ -7,5 +7,6 @@ public record GrapeResponseDto(
     string? TypicalBody,
     string? TypicalTannins,
     string? TypicalAcidity,
-    string? Description
+    string? Description,
+    string? TypicalFruit = null
 );

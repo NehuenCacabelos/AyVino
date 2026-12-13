@@ -10,7 +10,7 @@ public record CalculatedSensoryProfile(
 );
 
 public record GrapeBlendInput(int GrapeId, decimal? Percentage);
-public record GrapeSensoryValues(short? Body, short? Tannins, short? Acidity);
+public record GrapeSensoryValues(short? Body, short? Tannins, short? Acidity, short? Fruit = null);
 
 public static class SensoryProfileCalculator
 {
@@ -21,7 +21,7 @@ public static class SensoryProfileCalculator
         var list = blend.Select(b =>
         {
             typicalValuesLookup.TryGetValue(b.GrapeId, out var values);
-            return (Percentage: b.Percentage, Body: values?.Body, Tannins: values?.Tannins, Acidity: values?.Acidity);
+            return (Percentage: b.Percentage, Body: values?.Body, Tannins: values?.Tannins, Acidity: values?.Acidity, Fruit: values?.Fruit);
         }).ToList();
 
         return Calculate(list);
@@ -29,6 +29,17 @@ public static class SensoryProfileCalculator
 
     public static CalculatedSensoryProfile Calculate(
         IReadOnlyList<(decimal? Percentage, short? Body, short? Tannins, short? Acidity)> grapes)
+    {
+        if (grapes == null || grapes.Count == 0)
+        {
+            return new CalculatedSensoryProfile(null, null, null, null, null, null);
+        }
+
+        return Calculate(grapes.Select(g => (g.Percentage, g.Body, g.Tannins, g.Acidity, (short?)null)).ToList());
+    }
+
+    public static CalculatedSensoryProfile Calculate(
+        IReadOnlyList<(decimal? Percentage, short? Body, short? Tannins, short? Acidity, short? Fruit)> grapes)
     {
         if (grapes == null || grapes.Count == 0)
         {
@@ -73,21 +84,22 @@ public static class SensoryProfileCalculator
         decimal? body = CalculateAxis(grapes, weights, g => g.Body);
         decimal? tannins = CalculateAxis(grapes, weights, g => g.Tannins);
         decimal? acidity = CalculateAxis(grapes, weights, g => g.Acidity);
+        decimal? fruit = CalculateAxis(grapes, weights, g => g.Fruit);
 
         return new CalculatedSensoryProfile(
             Body: body,
             Tannins: tannins,
             Acidity: acidity,
-            Fruit: null,
+            Fruit: fruit,
             Oak: null,
             Persistence: null
         );
     }
 
     private static decimal? CalculateAxis(
-        IReadOnlyList<(decimal? Percentage, short? Body, short? Tannins, short? Acidity)> grapes,
+        IReadOnlyList<(decimal? Percentage, short? Body, short? Tannins, short? Acidity, short? Fruit)> grapes,
         decimal[] weights,
-        Func<(decimal? Percentage, short? Body, short? Tannins, short? Acidity), short?> valueSelector)
+        Func<(decimal? Percentage, short? Body, short? Tannins, short? Acidity, short? Fruit), short?> valueSelector)
     {
         decimal weightedSum = 0m;
         decimal validWeightSum = 0m;
