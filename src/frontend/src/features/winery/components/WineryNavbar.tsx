@@ -1,19 +1,16 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   Menu,
   X,
-  LogOut,
-  ExternalLink,
   Settings,
-  Building2,
-  ShieldCheck,
   Clock,
   AlertTriangle,
 } from 'lucide-react';
 import { useAuth } from '../../auth';
 import { useWinery } from '../context/WineryContext';
 import WineryLogo from './WineryLogo';
+import WineryProfileMenu from './WineryProfileMenu';
 import { cn } from '../../../lib/utils';
 
 /**
@@ -30,32 +27,23 @@ export default function WineryNavbar() {
   const { winery } = useWinery();
   const navigate = useNavigate();
 
-  const [menuOpen, setMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
 
-  // Cerrar menú al hacer clic fuera o presionar Escape
+  // Cerrar menú móvil al presionar Escape (MuiMenu gestiona Escape y clic externo por sí mismo)
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setMenuOpen(false);
-      }
-    }
+    if (!mobileMenuOpen) return;
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
-        setMenuOpen(false);
         setMobileMenuOpen(false);
       }
     }
 
-    document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, []);
+  }, [mobileMenuOpen]);
 
   const handleLogout = async () => {
     await logout();
@@ -65,8 +53,6 @@ export default function WineryNavbar() {
   const navLinks = [
     { label: 'Inicio', to: '/bodega/dashboard', end: true },
     { label: 'Mi catálogo', to: '/bodega/vinos', end: false },
-    { label: 'Reclamar vinos', to: '/bodega/reclamar', end: false },
-    { label: 'Maridaje', to: '/maridaje', end: false },
     { label: 'Mi perfil', to: '/bodega/perfil', end: false },
   ];
 
@@ -128,93 +114,11 @@ export default function WineryNavbar() {
           )}
 
           {/* Desplegable de Bodega (Desktop) */}
-          <div className="relative" ref={menuRef}>
-            <button
-              type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              className="flex items-center gap-2.5 p-1 rounded-full hover:ring-2 hover:ring-white/10 transition-all cursor-pointer focus:outline-none"
-              aria-label="Abrir menú de bodega"
-              aria-expanded={menuOpen}
-            >
-              <WineryLogo
-                src={winery?.logoUrl}
-                name={winery?.name}
-                size="sm"
-                className="w-9 h-9 rounded-full ring-2 ring-white/10"
-              />
-            </button>
-
-            {menuOpen && (
-              <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-[#141416] border border-white/10 p-2 shadow-2xl shadow-black/80 z-50 animate-in fade-in zoom-in-95">
-                {/* Encabezado del Dropdown */}
-                <div className="p-3 bg-stone-900/50 rounded-xl border border-white/5 mb-1.5">
-                  <p className="font-serif text-sm font-semibold text-zinc-100 truncate">
-                    {winery?.name || 'Mi Bodega'}
-                  </p>
-                  <p className="text-[11px] text-zinc-400 truncate mt-0.5 font-sans">
-                    {user?.email || 'bodega@ayvino.com'}
-                  </p>
-                  <div className="mt-2 flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider">
-                    {winery?.status === 'Approved' ? (
-                      <span className="text-emerald-400 flex items-center gap-1 font-semibold">
-                        <ShieldCheck className="w-3 h-3" /> Bodega Aprobada
-                      </span>
-                    ) : winery?.status === 'Rejected' ? (
-                      <span className="text-rose-400 flex items-center gap-1 font-semibold">
-                        <AlertTriangle className="w-3 h-3" /> Cuenta Rechazada
-                      </span>
-                    ) : (
-                      <span className="text-amber-300 flex items-center gap-1 font-semibold">
-                        <Clock className="w-3 h-3" /> Pendiente de Aprobación
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Acciones */}
-                <div className="space-y-0.5 text-xs font-sans">
-                  <Link
-                    to="/bodega/configuracion"
-                    onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-zinc-300 hover:text-white hover:bg-white/5 transition-colors font-medium"
-                  >
-                    <Settings className="w-3.5 h-3.5 text-zinc-400" />
-                    <span>Configuración de bodega</span>
-                  </Link>
-
-                  {winery && (
-                    <Link
-                      to={`/bodegas/${winery.id}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center justify-between px-3 py-2 rounded-lg text-zinc-300 hover:text-white hover:bg-white/5 transition-colors font-medium"
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <Building2 className="w-3.5 h-3.5 text-zinc-400" />
-                        <span>Ver perfil público</span>
-                      </span>
-                      <ExternalLink className="w-3 h-3 text-zinc-500" />
-                    </Link>
-                  )}
-                </div>
-
-                <div className="my-1.5 border-t border-white/5" />
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    void handleLogout();
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-mono uppercase tracking-wider text-rose-400 hover:bg-rose-950/20 transition-colors cursor-pointer"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Cerrar sesión</span>
-                </button>
-              </div>
-            )}
-          </div>
+          <WineryProfileMenu
+            winery={winery}
+            userEmail={user?.email}
+            onLogout={handleLogout}
+          />
 
           {/* Toggle Menú Móvil */}
           <button
@@ -278,20 +182,6 @@ export default function WineryNavbar() {
               <Settings className="w-3.5 h-3.5 text-neutral-400" />
               <span>Configuración</span>
             </Link>
-
-            {winery && (
-              <Link
-                to={`/bodegas/${winery.id}`}
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-between px-3 py-2 text-xs font-medium text-neutral-300 hover:text-white"
-              >
-                <span className="flex items-center gap-2.5">
-                  <Building2 className="w-3.5 h-3.5 text-neutral-400" />
-                  <span>Ver perfil público</span>
-                </span>
-                <ExternalLink className="w-3 h-3 text-neutral-500" />
-              </Link>
-            )}
           </nav>
 
           <div className="pt-2 border-t border-white/5">

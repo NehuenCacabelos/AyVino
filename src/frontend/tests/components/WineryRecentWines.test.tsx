@@ -35,7 +35,7 @@ describe('WineryRecentWines Component', () => {
     expect(screen.queryByText(/Ver todas/i)).not.toBeInTheDocument();
   });
 
-  it('renders lista de etiquetas con WineryPublicCatalogCard y muestra "Ver todas (n)" debajo de la grilla', () => {
+  it('renders lista de etiquetas con DashboardWineCard hacia /bodega/vinos/:id, sin acciones rápidas ni chip en publicadas, y con chip de atención si corresponde', () => {
     const mockWines: WineryPublicCatalogWineDto[] = [
       {
         id: 1,
@@ -70,7 +70,7 @@ describe('WineryRecentWines Component', () => {
             year: 2022,
             alcoholContent: 13.0,
             servingTemperature: 10,
-            approvalStatus: 'Approved',
+            approvalStatus: 'Pending',
             averageRating: null,
             reviewCount: 0,
             grapes: [{ grapeId: 2, grapeName: 'Chardonnay', percentage: 100 }],
@@ -81,15 +81,37 @@ describe('WineryRecentWines Component', () => {
 
     render(
       <MemoryRouter>
-        <WineryRecentWines wines={mockWines} isLoading={false} totalCount={12} />
+        <WineryRecentWines
+          wines={mockWines}
+          isLoading={false}
+          totalCount={12}
+          wineryName="Bodega El Terruño"
+          wineryId={42}
+          regionName="Luján de Cuyo, Mendoza"
+          wineryStatus="Approved"
+        />
       </MemoryRouter>
     );
 
-    // Nombres y tipos renderizados por la card
-    expect(screen.getByText('Gran Terruño Malbec')).toBeInTheDocument();
-    expect(screen.getByText('Tinto')).toBeInTheDocument();
-    expect(screen.getByText('Chardonnay de Altura')).toBeInTheDocument();
-    expect(screen.getByText('Blanco')).toBeInTheDocument();
+    expect(screen.getAllByTestId('dashboard-card-image-container')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: /Gran Terruño Malbec/i })).toHaveAttribute(
+      'href',
+      '/bodega/vinos/1'
+    );
+    expect(screen.getByRole('link', { name: /Chardonnay de Altura/i })).toHaveAttribute(
+      'href',
+      '/bodega/vinos/2'
+    );
+
+    // Solo el vino con añada pendiente muestra chip; las publicadas no muestran chip
+    expect(screen.queryByText(/publicada/i)).not.toBeInTheDocument();
+    expect(screen.getByText('1 en revisión')).toBeInTheDocument();
+
+    // Sin botones de usuario ni botones anteriores
+    expect(screen.queryByText(/Ficha técnica/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Agregar añada/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /favoritos/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /añadir a cava/i })).not.toBeInTheDocument();
 
     // "Ver todas (n)" debajo de la grilla alineado a la derecha
     const viewAllLink = screen.getByText('Ver todas (12)');

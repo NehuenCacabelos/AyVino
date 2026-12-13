@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import WineDetailView from '@/features/wines/components/WineDetailView';
 import type { EditorialWine } from '@/features/wines/data/editorialWines';
@@ -78,5 +78,17 @@ describe('WineDetailView embedded prop', () => {
     expect(innerContainer?.className).toContain('pb-8');
     expect(innerContainer?.className).not.toContain('py-8');
     expect(innerContainer?.className).not.toContain('pt-');
+  });
+
+  it('muestra Calificación, Reseñas de la comunidad y Compartir ficha cuando isNewMode no está activo', () => {
+    render(
+      <MemoryRouter>
+        <WineDetailView wine={sampleWine} />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Calificación')).toBeInTheDocument();
+    expect(screen.getByText('Reseñas de la comunidad')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Compartir ficha/i })).toBeInTheDocument();
   });
 });

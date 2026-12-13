@@ -166,4 +166,58 @@ public class SensoryProfileCalculatorTests
         Assert.Equal(3.0m, result.Tannins);
         Assert.Equal(3.0m, result.Acidity);
     }
+
+    [Fact]
+    public void Calculate_WithFruitValues_CalculatesWeightedFruit()
+    {
+        // Malbec (70%, Fruit 40) + Cabernet Sauvignon (30%, Fruit 30) -> (2800 + 900)/100/10 = 3.7
+        var grapes = new List<(decimal? Percentage, short? Body, short? Tannins, short? Acidity, short? Fruit)>
+        {
+            (70m, 40, 40, 30, 40),
+            (30m, 50, 50, 40, 30)
+        };
+
+        var result = SensoryProfileCalculator.Calculate(grapes);
+
+        Assert.Equal(3.7m, result.Fruit);
+        Assert.Null(result.Oak);
+        Assert.Null(result.Persistence);
+    }
+
+    [Fact]
+    public void Calculate_GrapeWithoutFruitValue_IsIgnoredInFruitAxis()
+    {
+        var grapes = new List<(decimal? Percentage, short? Body, short? Tannins, short? Acidity, short? Fruit)>
+        {
+            (60m, 40, 40, 30, null),
+            (40m, 20, 20, 50, 50)
+        };
+
+        var result = SensoryProfileCalculator.Calculate(grapes);
+
+        // Sólo la segunda uva tiene fruta (50 -> 5.0)
+        Assert.Equal(5.0m, result.Fruit);
+    }
+
+    [Fact]
+    public void Calculate_FruitWithNullPercentages_DistributesRemainingPercentageEvenly()
+    {
+        var blend = new List<GrapeBlendInput>
+        {
+            new(1, 50m),
+            new(2, null),
+            new(3, null)
+        };
+        var lookup = new Dictionary<int, GrapeSensoryValues>
+        {
+            [1] = new(40, 40, 30, 50),
+            [2] = new(30, 30, 30, 30),
+            [3] = new(30, 30, 30, 30)
+        };
+
+        var result = SensoryProfileCalculator.Calculate(blend, lookup);
+
+        // (50*50 + 25*30 + 25*30) / 100 / 10 = (2500 + 750 + 750) / 1000 = 4.0
+        Assert.Equal(4.0m, result.Fruit);
+    }
 }

@@ -6,12 +6,28 @@ import type { DashboardWine } from '../../../types/wine';
 import { normalizeWineSlug } from '../../wines';
 import { apiClient } from '../../../services/apiClient';
 
+export type WineStatusChipTone = 'emerald' | 'amber' | 'neutral' | 'rose';
+
+export interface WineStatusChip {
+  label: string;
+  tone: WineStatusChipTone;
+}
+
 export interface DashboardWineCardProps {
   wine: DashboardWine;
   onAddToCellar?: (wine: DashboardWine) => void;
   onToggleFavorite?: (wine: DashboardWine, isFav: boolean) => void;
   hideQuickActions?: boolean;
+  to?: string;
+  statusChips?: WineStatusChip[];
 }
+
+const STATUS_CHIP_TONE_CLASSES: Record<WineStatusChipTone, string> = {
+  emerald: 'bg-emerald-950/40 border-emerald-900/40 text-emerald-300',
+  amber: 'bg-amber-950/40 border-amber-900/40 text-amber-300',
+  neutral: 'bg-white/5 border-white/10 text-neutral-300',
+  rose: 'bg-rose-950/40 border-rose-900/40 text-rose-300',
+};
 
 /**
  * DashboardWineCard Component
@@ -24,6 +40,8 @@ export default function DashboardWineCard({
   onAddToCellar,
   onToggleFavorite,
   hideQuickActions = false,
+  to,
+  statusChips,
 }: DashboardWineCardProps) {
   const [localFav, setLocalFav] = useState<boolean | null>(null);
   const [hasError, setHasError] = useState(false);
@@ -68,7 +86,7 @@ export default function DashboardWineCard({
   return (
     <li className="list-none h-full">
       <Link
-        to={`/vinos/${wineSlug}`}
+        to={to ?? `/vinos/${wineSlug}`}
         className="group relative flex flex-col h-full rounded-2xl bg-[#131316] border border-white/[0.07] p-3 hover:border-amber-500/30 hover:bg-[#18181c] transition-all duration-300 overflow-hidden shadow-lg hover:shadow-2xl hover:-translate-y-0.5 select-none justify-between"
       >
         {/* Botón de Favorito Flotante Esmerilado */}
@@ -93,6 +111,21 @@ export default function DashboardWineCard({
             data-testid="dashboard-card-image-container"
             className="w-full aspect-[4/5] bg-white rounded-lg overflow-hidden flex items-center justify-center relative shadow-sm"
           >
+            {statusChips && statusChips.length > 0 && (
+              <div
+                data-testid="dashboard-card-status-chips"
+                className="pointer-events-none absolute left-2 top-2 z-10 flex max-w-[calc(100%-3rem)] flex-col items-start gap-1"
+              >
+                {statusChips.map((chip) => (
+                  <span
+                    key={chip.label}
+                    className={`rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${STATUS_CHIP_TONE_CLASSES[chip.tone]}`}
+                  >
+                    {chip.label}
+                  </span>
+                ))}
+              </div>
+            )}
             {wine.imageUrl && !hasError ? (
               <img
                 src={wine.imageUrl}

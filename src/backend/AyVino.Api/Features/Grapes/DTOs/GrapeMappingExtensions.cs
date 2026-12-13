@@ -26,7 +26,8 @@ public static class GrapeMappingExtensions
             grape.TypicalBody?.ToString(),
             grape.TypicalTannins?.ToString(),
             grape.TypicalAcidity?.ToString(),
-            grape.Description
+            grape.Description,
+            grape.TypicalFruit?.ToString()
         );
     }
 

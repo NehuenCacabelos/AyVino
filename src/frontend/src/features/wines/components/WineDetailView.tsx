@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import {
   BookmarkPlus,
   Share2,
@@ -22,15 +22,23 @@ import {
   Info,
 } from 'lucide-react';
 import {
+  Alert,
   Avatar,
   Box,
   Button,
   Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Divider,
+  FormHelperText,
+  InputAdornment,
   LinearProgress,
   MenuItem,
   Rating,
   Select,
+  Slider,
   Stack,
   TextField,
   Tooltip,
@@ -46,9 +54,11 @@ import { useQuickAddToCellar } from '../../dashboard/hooks/useQuickAddToCellar';
 import { useVintageSensory } from '../hooks/useVintageSensory';
 import {
   buildSensoryAttributes,
+  getPendingSensoryAxes,
   getTypeSensoryFallback,
   type SensoryAttribute,
 } from '../utils/sensoryUtils';
+import { getMissingWineData } from '../utils/wineCompletenessUtils';
 import {
   previewSensory,
   updateVintageSensory,
@@ -86,10 +96,20 @@ import {
   type BlendRow,
 } from '../../winery/utils/grapeBlendUtils';
 import {
+  formatCanonicalAging,
   parseAlcohol,
+  parseCanonicalAging,
   parseServingTemperature,
   parseYear,
+  validateAgingAmountInput,
+  validateAlcoholInput,
+  type AgingUnit,
 } from '../utils/vintageFormatUtils';
+import {
+  resolveServingTemperatureDraft,
+  validateServingTemperature,
+  type ServingTemperatureOverride,
+} from '../utils/servingTemperatureUtils';
 import type {
   WineResponseDto,
   WineVintageResponseDto,
@@ -150,8 +170,8 @@ function WineSensoryRadarChart({ attributes }: { attributes: SensoryAttribute[] 
 
   const dataPolygonPoints = attributes
     .map((attr, i) => {
-      const hasData = attr.source !== 'None' && attr.value > 0;
-      const ratio = hasData ? Math.max(0.1, Math.min(1.0, attr.value / 5.0)) : 0.08;
+      const hasData = attr.source !== 'None' && attr.value != null && attr.value > 0;
+      const ratio = hasData ? Math.max(0.1, Math.min(1.0, attr.value! / 5.0)) : 0;
       const { x, y } = getCoordinates(i, ratio);
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     })
@@ -207,7 +227,7 @@ function WineSensoryRadarChart({ attributes }: { attributes: SensoryAttribute[] 
         />
 
         {attributes.map((attr, i) => {
-          if (attr.source === 'None' || attr.value <= 0) return null;
+          if (attr.source === 'None' || attr.value == null || attr.value <= 0) return null;
           const ratio = Math.max(0.1, Math.min(1.0, attr.value / 5.0));
           const { x, y } = getCoordinates(i, ratio);
           return (
@@ -251,7 +271,10 @@ function WineSensoryRadarChart({ attributes }: { attributes: SensoryAttribute[] 
   );
 }
 
-function getConciseAging(advice: string): string {
+function getConciseAging(advice: string | null | undefined): string {
+  if (!advice || !advice.trim() || advice.trim() === '—') {
+    return '—';
+  }
   const match = advice.match(/^(\d+(?:\s*(?:a|-)\s*\d+)?\+?\s*años?)/i);
   if (match) {
     return match[1];
@@ -259,19 +282,79 @@ function getConciseAging(advice: string): string {
   return advice.split('.')[0]?.split(' en ')[0]?.trim() || advice;
 }
 
+const TECHNICAL_FIELD_SX = {
+  '& .MuiOutlinedInput-root': {
+    fontFamily: 'monospace',
+    fontSize: '0.875rem',
+    fontWeight: 600,
+    color: '#f5f5f5',
+    bgcolor: 'rgba(23, 23, 23, 0.6)',
+    '& fieldset': { borderColor: '#404040' },
+    '&:hover fieldset': { borderColor: '#737373' },
+    '&.Mui-focused fieldset': { borderColor: '#f43f5e' },
+    '&.Mui-error fieldset': { borderColor: '#fb7185' },
+  },
+  '& .MuiInputAdornment-root, & .MuiInputAdornment-root .MuiTypography-root': {
+    color: '#a3a3a3',
+    fontFamily: 'monospace',
+    fontSize: '0.75rem',
+  },
+  '& .MuiFormHelperText-root': {
+    mx: 0,
+    fontSize: '0.7rem',
+    fontFamily: 'monospace',
+  },
+} as const;
+
 export interface EditableVintageDraft {
   id: string; // id o draft-xxx
   isNew?: boolean;
   year: number;
-  alcoholContent: string;
-  servingTemperature: string;
-  agingAdvice: string;
+  alcoholInput: string;
+  servingOverride: ServingTemperatureOverride | null;
+  agingAmount: string;
+  agingUnit: AgingUnit;
+  legacyAgingAdvice: string | null;
   blend: BlendRow[];
   imageFile?: File | null;
   imageRemoved?: boolean;
   previewUrl?: string | null;
   sensory?: Partial<Record<SensoryAxisKey, number | null>>;
   sensoryModified?: boolean;
+}
+
+function createEmptyVintageDraft(id: string, year: number, isNew = true): EditableVintageDraft {
+  return {
+    id,
+    isNew,
+    year,
+    alcoholInput: '',
+    servingOverride: null,
+    agingAmount: '',
+    agingUnit: 'years',
+    legacyAgingAdvice: null,
+    blend: [],
+  };
+}
+
+function resolveVintageTechnicalPayload(draft: EditableVintageDraft, wineType: string) {
+  const alcoholValidation = validateAlcoholInput(draft.alcoholInput);
+  const effectiveServing = resolveServingTemperatureDraft(draft.servingOverride, wineType);
+  const servingValidation = validateServingTemperature(effectiveServing.min, effectiveServing.max);
+  const agingValidation = validateAgingAmountInput(draft.agingAmount);
+  const resolvedAgingAdvice =
+    agingValidation.value != null
+      ? formatCanonicalAging(agingValidation.value, draft.agingUnit)
+      : draft.legacyAgingAdvice;
+
+  return {
+    alcoholValidation,
+    effectiveServing,
+    servingValidation,
+    agingValidation,
+    resolvedAgingAdvice,
+    isValid: alcoholValidation.isValid && servingValidation.isValid && agingValidation.isValid,
+  };
 }
 
 export interface WineDetailViewProps {
@@ -309,11 +392,19 @@ export default function WineDetailView({
 }: WineDetailViewProps) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const routeLocation = useLocation();
   const [searchParams] = useSearchParams();
   const outletCtx = useOutletContext<AppOutletContext | null>();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const sensorySectionRef = useRef<HTMLDivElement>(null);
+  const typeSelectRef = useRef<HTMLSelectElement>(null);
+  const yearInputRef = useRef<HTMLInputElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const grapesSectionRef = useRef<HTMLDivElement>(null);
   const isSubmittingRef = useRef<boolean>(false);
   const [isPublished, setIsPublished] = useState<boolean>(false);
+  const [isIncompleteDataDialogOpen, setIsIncompleteDataDialogOpen] = useState<boolean>(false);
+  const [showSensoryPendingAlert, setShowSensoryPendingAlert] = useState<boolean>(false);
 
   // Estados de vista
   const [selectedVintageYear, setSelectedVintageYear] = useState<number>(() => {
@@ -365,6 +456,7 @@ export default function WineDetailView({
     name?: boolean;
     type?: boolean;
     year?: boolean;
+    grapes?: boolean;
   }>({});
   const [confirmAddVintage, setConfirmAddVintage] = useState<{
     existingWineId: number;
@@ -408,82 +500,10 @@ export default function WineDetailView({
   const [vintageDrafts, setVintageDrafts] = useState<Record<string, EditableVintageDraft>>(() => {
     const initial: Record<string, EditableVintageDraft> = {};
     if (isNewMode) {
-      initial.new = {
-        id: 'draft-new',
-        isNew: true,
-        year: '' as unknown as number,
-        alcoholContent: '',
-        servingTemperature: '',
-        agingAdvice: '',
-        blend: [],
-      };
+      initial.new = createEmptyVintageDraft('draft-new', '' as unknown as number, true);
     }
     return initial;
   });
-
-  // Inicializar borradores de cosechas a partir de wine.vintages
-  const initVintageDrafts = () => {
-    const drafts: Record<string, EditableVintageDraft> = {};
-    wine.vintages.forEach((v) => {
-      // Buscar uvas desde rawVintages o por coincidencia de nombre
-      const rawV = rawVintages?.find((rv) => String(rv.id) === v.id);
-      let blend: BlendRow[] = [];
-      if (rawV?.grapes && rawV.grapes.length > 0) {
-        blend = rawV.grapes.map((g, idx) => ({
-          id: `blend-${v.id}-${g.grapeId}-${idx}`,
-          grapeId: g.grapeId,
-          percentage: Number(g.percentage ?? 100),
-        }));
-      } else if (v.grapes && v.grapes.length > 0) {
-        blend = v.grapes.map((g, idx) => {
-          const found = grapesCatalog.find((gc) => gc.name.toLowerCase() === g.variety.toLowerCase());
-          return {
-            id: `blend-${v.id}-${idx}`,
-            grapeId: found ? found.id : '',
-            percentage: g.percentage,
-          };
-        });
-      }
-
-      drafts[String(v.year)] = {
-        id: v.id,
-        year: v.year,
-        alcoholContent: v.alcoholContent,
-        servingTemperature: v.servingTemperature,
-        agingAdvice: v.agingAdvice,
-        blend,
-        imageFile: null,
-        imageRemoved: false,
-        previewUrl: v.imageUrl || null,
-      };
-    });
-
-    if (Object.keys(drafts).length === 0) {
-      const defaultYear = isNewMode ? ('' as unknown as number) : 2020;
-      drafts[String(defaultYear || 'new')] = {
-        id: 'draft-0',
-        isNew: true,
-        year: defaultYear,
-        alcoholContent: isNewMode ? '' : '14.0% Vol.',
-        servingTemperature: isNewMode ? '' : '16°C – 18°C',
-        agingAdvice: '',
-        blend: [],
-      };
-    }
-
-    setVintageDrafts(drafts);
-    setDraftName(wine.name);
-    setDraftType(wine.type);
-    setDraftDescription(wine.description);
-    setDraftPairings(
-      wine.pairings.map((p) => ({ id: Number(p.id), name: p.name, category: 'Other' }))
-    );
-  };
-
-  const handleStartEdit = () => {
-    initVintageDrafts();
-    setIsEditing(true);
-  };
 
   const handleCancelEdit = () => {
     setIsEditing(false);
@@ -507,28 +527,25 @@ export default function WineDetailView({
     return keys.length > 0 ? keys[0] : 'new';
   }, [vintageDrafts, effectiveSelectedYear]);
 
-  const activeVintageDraft = vintageDrafts[activeVintageDraftKey] || {
-    id: 'draft-new',
-    isNew: true,
-    year: effectiveSelectedYear,
-    alcoholContent: isNewMode ? '' : '14.0% Vol.',
-    servingTemperature: isNewMode ? '' : '16°C – 18°C',
-    agingAdvice: '',
-    blend: [],
-  };
+  const activeVintageDraft = useMemo(
+    () =>
+      vintageDrafts[activeVintageDraftKey] ||
+      createEmptyVintageDraft('draft-new', effectiveSelectedYear, true),
+    [vintageDrafts, activeVintageDraftKey, effectiveSelectedYear]
+  );
+
+  // Estado técnico derivado en el render (sin useState ni useEffect)
+  const activeTechnicalState = useMemo(
+    () => resolveVintageTechnicalPayload(activeVintageDraft, draftType),
+    [activeVintageDraft, draftType]
+  );
 
   // Actualizar un campo de la cosecha activa en edición
   const updateActiveVintageDraft = (patch: Partial<EditableVintageDraft>) => {
     setVintageDrafts((prev) => {
-      const current = prev[activeVintageDraftKey] || {
-        id: 'draft-new',
-        isNew: true,
-        year: effectiveSelectedYear,
-        alcoholContent: isNewMode ? '' : '14.0% Vol.',
-        servingTemperature: isNewMode ? '' : '16°C – 18°C',
-        agingAdvice: '',
-        blend: [],
-      };
+      const current =
+        prev[activeVintageDraftKey] ||
+        createEmptyVintageDraft('draft-new', effectiveSelectedYear, true);
       const updated = { ...current, ...patch };
       // Si cambia el año, reindexar la clave
       if (patch.year !== undefined && patch.year !== current.year) {
@@ -551,9 +568,9 @@ export default function WineDetailView({
       id: '0',
       wineId: wine.id,
       year: effectiveSelectedYear,
-      alcoholContent: '14.0% Vol.',
-      servingTemperature: '16°C – 18°C',
-      agingAdvice: '',
+      alcoholContent: '—',
+      servingTemperature: '—',
+      agingAdvice: '—',
       grapes: [],
     };
   }, [wine, effectiveSelectedYear]);
@@ -568,6 +585,10 @@ export default function WineDetailView({
         draftType ||
         draftDescription.trim() ||
         activeVintageDraft.year ||
+        activeVintageDraft.alcoholInput.trim() ||
+        activeVintageDraft.servingOverride !== null ||
+        activeVintageDraft.agingAmount.trim() ||
+        activeVintageDraft.legacyAgingAdvice ||
         activeVintageDraft.blend.length > 0 ||
         activeVintageDraft.imageFile ||
         draftPairings.length > 0
@@ -577,6 +598,13 @@ export default function WineDetailView({
     if (draftType !== wine.type) return true;
     if (draftDescription !== wine.description) return true;
     if (draftPairings.length !== wine.pairings.length) return true;
+    if (
+      activeVintageDraft.alcoholInput.trim() ||
+      activeVintageDraft.servingOverride !== null ||
+      activeVintageDraft.agingAmount.trim()
+    ) {
+      return true;
+    }
     return true;
   }, [isEditing, isNewMode, isPublished, draftName, draftType, draftDescription, activeVintageDraft, draftPairings, wine]);
 
@@ -585,12 +613,18 @@ export default function WineDetailView({
     const currentBlend = activeVintageDraft.blend;
     const newRow = createNewBlendRow('', currentBlend.length, `blend-${selectedVintageYear}`);
     updateActiveVintageDraft({ blend: [...currentBlend, newRow] });
+    if (validationErrors.grapes) {
+      setValidationErrors((prev) => ({ ...prev, grapes: false }));
+    }
   };
 
   const handleUpdateGrape = (rowId: string, patch: Partial<BlendRow>) => {
     const currentBlend = activeVintageDraft.blend;
     const updated = currentBlend.map((row) => (row.id === rowId ? { ...row, ...patch } : row));
     updateActiveVintageDraft({ blend: updated });
+    if (validationErrors.grapes) {
+      setValidationErrors((prev) => ({ ...prev, grapes: false }));
+    }
   };
 
   const handleRemoveGrape = (rowId: string) => {
@@ -612,6 +646,9 @@ export default function WineDetailView({
     const newRow = createNewBlendRow(grape.id, currentBlend.length, `blend-${selectedVintageYear}`);
     updateActiveVintageDraft({ blend: [...currentBlend, newRow] });
     setGrapeSearch('');
+    if (validationErrors.grapes) {
+      setValidationErrors((prev) => ({ ...prev, grapes: false }));
+    }
   };
 
   const blendTotal = calculateTotalPercentage(activeVintageDraft.blend);
@@ -696,19 +733,13 @@ export default function WineDetailView({
 
   // Manejo de Añadas en Edición (+ Añada)
   const handleAddVintageChip = () => {
-    const existingYears = Object.values(vintageDrafts).map((d) => d.year);
+    const existingYears = Object.values(vintageDrafts)
+      .map((d) => Number(d.year))
+      .filter((y) => Number.isFinite(y) && y > 0);
     const nextYear = existingYears.length > 0 ? Math.max(...existingYears) + 1 : 2024;
     const newKey = String(nextYear);
 
-    const newDraft: EditableVintageDraft = {
-      id: `draft-new-${Date.now()}`,
-      isNew: true,
-      year: nextYear,
-      alcoholContent: '14.0% Vol.',
-      servingTemperature: '16°C – 18°C',
-      agingAdvice: '',
-      blend: [],
-    };
+    const newDraft = createEmptyVintageDraft(`draft-new-${Date.now()}`, nextYear, true);
 
     setVintageDrafts((prev) => ({
       ...prev,
@@ -755,6 +786,21 @@ export default function WineDetailView({
       }
     }
 
+    // Validar campos técnicos (graduación, servicio, guarda) en todas las cosechas del borrador
+    for (const draft of Object.values(vintageDrafts)) {
+      const resolved = resolveVintageTechnicalPayload(draft, draftType);
+      if (!resolved.isValid) {
+        const msg =
+          resolved.alcoholValidation.error ||
+          resolved.servingValidation.minError ||
+          resolved.servingValidation.maxError ||
+          resolved.agingValidation.error ||
+          'Verificá los datos técnicos de la cosecha.';
+        showToast(msg);
+        return;
+      }
+    }
+
     setIsSaving(true);
     const numericWineId = Number(wine.id);
     const savedSteps: string[] = [];
@@ -793,8 +839,11 @@ export default function WineDetailView({
             percentage: b.percentage as number,
           }));
 
-        const alcoholNum = parseAlcohol(draft.alcoholContent);
-        const tempNum = parseServingTemperature(draft.servingTemperature);
+        const technical = resolveVintageTechnicalPayload(draft, draftType);
+        const alcoholNum = technical.alcoholValidation.value;
+        const tempMin = technical.servingValidation.minNum;
+        const tempMax = technical.servingValidation.maxNum;
+        const resolvedAging = technical.resolvedAgingAdvice;
         const yearNum = parseYear(draft.year) ?? draft.year;
 
         if (draft.isNew) {
@@ -802,8 +851,9 @@ export default function WineDetailView({
             const createdV = await createWineVintage(numericWineId, {
               year: yearNum,
               ...(alcoholNum != null ? { alcoholContent: alcoholNum } : {}),
-              ...(tempNum != null ? { servingTemperature: tempNum } : {}),
-              ...(draft.agingAdvice?.trim() ? { agingAdvice: draft.agingAdvice.trim() } : {}),
+              ...(tempMin != null ? { servingTemperature: tempMin } : {}),
+              ...(tempMax != null ? { servingTemperatureMax: tempMax } : {}),
+              ...(resolvedAging ? { agingAdvice: resolvedAging } : {}),
               ...(grapesPayload.length > 0 ? { grapes: grapesPayload } : {}),
             });
             savedSteps.push(`cosecha ${yearNum}`);
@@ -852,8 +902,9 @@ export default function WineDetailView({
               await updateWineVintage(numericWineId, targetVintageId, {
                 year: yearNum,
                 alcoholContent: alcoholNum,
-                servingTemperature: tempNum,
-                agingAdvice: draft.agingAdvice?.trim() || null,
+                servingTemperature: tempMin,
+                servingTemperatureMax: tempMax,
+                agingAdvice: resolvedAging ?? null,
                 grapes: grapesPayload.length > 0 ? grapesPayload : null,
               });
               savedSteps.push(`cosecha ${yearNum}`);
@@ -945,35 +996,84 @@ export default function WineDetailView({
   // ==========================================
   // PUBLICAR ETIQUETA NUEVA (Paso 3)
   // ==========================================
-  const handlePublish = async (options?: { confirmNewLabel?: boolean }) => {
+  const handlePublish = async (options?: {
+    confirmNewLabel?: boolean;
+    skipIncompleteDataCheck?: boolean;
+  }) => {
     if (isSubmittingRef.current || isSaving) return;
     const confirmNewLabel = options?.confirmNewLabel ?? false;
 
-    // Validación de campos obligatorios
+    // Validación de campos obligatorios en alta
     const missing: string[] = [];
-    if (!draftName.trim()) missing.push('Nombre del vino');
-    if (!draftType) missing.push('Tipo de vino');
+    const missingName = !draftName.trim();
+    const missingType = !draftType;
+    const missingGrapes = activeVintageDraft.blend.length === 0;
     const yearNum = parseYear(activeVintageDraft.year) ?? Number(activeVintageDraft.year);
-    if (!yearNum || isNaN(yearNum)) missing.push('Año de la primera cosecha');
+    const missingYear = !yearNum || isNaN(yearNum);
+
+    if (missingName) missing.push('Nombre del vino');
+    if (missingType) missing.push('Tipo de vino');
+    if (missingGrapes) missing.push('Uva');
+    if (missingYear) missing.push('Año de la primera cosecha');
 
     if (missing.length > 0) {
       setValidationErrors({
-        name: !draftName.trim(),
-        type: !draftType,
-        year: !yearNum || isNaN(yearNum),
+        name: missingName,
+        type: missingType,
+        year: missingYear,
+        grapes: missingGrapes,
       });
+      const firstErrorEl: HTMLElement | null = missingType
+        ? typeSelectRef.current
+        : missingYear
+          ? yearInputRef.current
+          : missingName
+            ? nameInputRef.current
+            : grapesSectionRef.current;
+      firstErrorEl?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
       showToast(`Completá los campos obligatorios: ${missing.join(', ')}.`);
+      return;
+    }
+
+    if (yearNum < 1800 || yearNum > 2100) {
+      setValidationErrors({ year: true });
+      yearInputRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      showToast('El año debe estar entre 1800 y 2100.');
+      return;
+    }
+
+    // Validar blend (en alta la suma exacta del 100% es obligatoria)
+    if (!blendValidation.isValid) {
+      setValidationErrors({ grapes: true });
+      grapesSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      showToast(blendValidation.errorMessage || 'Verificá el porcentaje de las uvas.');
       return;
     }
 
     setValidationErrors({});
 
-    // Validar blend si tiene uvas cargadas
-    if (activeVintageDraft.blend.length > 0) {
-      if (!blendValidation.isValid) {
-        showToast(blendValidation.errorMessage || 'Verificá el porcentaje de las uvas.');
-        return;
-      }
+    // Validar graduación, servicio y guarda antes de publicar
+    const technical = resolveVintageTechnicalPayload(activeVintageDraft, draftType);
+    if (!technical.isValid) {
+      const msg =
+        technical.alcoholValidation.error ||
+        technical.servingValidation.minError ||
+        technical.servingValidation.maxError ||
+        technical.agingValidation.error ||
+        'Verificá los datos técnicos de la cosecha.';
+      showToast(msg);
+      return;
+    }
+
+    // Aviso de confirmación solo en alta cuando faltan datos opcionales del vino/cosecha
+    if (
+      isNewMode &&
+      !confirmNewLabel &&
+      !options?.skipIncompleteDataCheck &&
+      missingWineData.length > 0
+    ) {
+      setIsIncompleteDataDialogOpen(true);
+      return;
     }
 
     isSubmittingRef.current = true;
@@ -987,8 +1087,10 @@ export default function WineDetailView({
           percentage: b.percentage as number,
         }));
 
-      const alcoholNum = parseAlcohol(activeVintageDraft.alcoholContent);
-      const tempNum = parseServingTemperature(activeVintageDraft.servingTemperature);
+      const alcoholNum = technical.alcoholValidation.value;
+      const tempMin = technical.servingValidation.minNum;
+      const tempMax = technical.servingValidation.maxNum;
+      const resolvedAging = technical.resolvedAgingAdvice;
       const targetWineryId = rawWine?.wineryId ?? (wine.winery ? Number(wine.winery.id) : user?.id);
 
       const payload: CreateWineRequestDto = {
@@ -1001,8 +1103,9 @@ export default function WineDetailView({
         firstVintage: {
           year: yearNum,
           ...(alcoholNum != null ? { alcoholContent: alcoholNum } : {}),
-          ...(tempNum != null ? { servingTemperature: tempNum } : {}),
-          ...(activeVintageDraft.agingAdvice?.trim() ? { agingAdvice: activeVintageDraft.agingAdvice.trim() } : {}),
+          ...(tempMin != null ? { servingTemperature: tempMin } : {}),
+          ...(tempMax != null ? { servingTemperatureMax: tempMax } : {}),
+          ...(resolvedAging ? { agingAdvice: resolvedAging } : {}),
           ...(validGrapes.length > 0 ? { grapes: validGrapes } : {}),
         },
       };
@@ -1073,7 +1176,7 @@ export default function WineDetailView({
         }
       }
 
-      navigate(`/bodega/vinos/${created.id}`);
+      navigate(`/bodega/vinos/${created.id}`, { replace: true });
     } catch (err: unknown) {
       const maybeAxios = err as {
         response?: {
@@ -1133,14 +1236,29 @@ export default function WineDetailView({
           percentage: b.percentage as number,
         }));
 
-      const alcoholNum = parseAlcohol(activeVintageDraft.alcoholContent);
-      const tempNum = parseServingTemperature(activeVintageDraft.servingTemperature);
+      const technical = resolveVintageTechnicalPayload(activeVintageDraft, draftType);
+      if (!technical.isValid) {
+        const msg =
+          technical.alcoholValidation.error ||
+          technical.servingValidation.minError ||
+          technical.servingValidation.maxError ||
+          technical.agingValidation.error ||
+          'Verificá los datos técnicos de la cosecha.';
+        showToast(msg);
+        return;
+      }
+
+      const alcoholNum = technical.alcoholValidation.value;
+      const tempMin = technical.servingValidation.minNum;
+      const tempMax = technical.servingValidation.maxNum;
+      const resolvedAging = technical.resolvedAgingAdvice;
 
       const vintagePayload: CreateWineVintageRequestDto = {
         year: confirmAddVintage.year,
         alcoholContent: alcoholNum,
-        servingTemperature: tempNum,
-        agingAdvice: activeVintageDraft.agingAdvice?.trim() || null,
+        servingTemperature: tempMin,
+        servingTemperatureMax: tempMax,
+        agingAdvice: resolvedAging ?? null,
         grapes: validGrapes.length > 0 ? validGrapes : null,
       };
 
@@ -1182,7 +1300,7 @@ export default function WineDetailView({
       }
 
       setConfirmAddVintage(null);
-      navigate(`/bodega/vinos/${confirmAddVintage.existingWineId}`);
+      navigate(`/bodega/vinos/${confirmAddVintage.existingWineId}`, { replace: true });
     } catch (err: unknown) {
       const maybeAxios = err as { response?: { data?: { detail?: string } } };
       showToast(maybeAxios?.response?.data?.detail || 'No se pudo agregar la cosecha a la etiqueta existente.');
@@ -1294,6 +1412,130 @@ export default function WineDetailView({
     if (sensoryAttributes.some((a) => a.source === 'Fallback')) return 'Referencia por tipo';
     return 'Pendiente de cata';
   }, [sensoryAttributes]);
+
+  const pendingSensoryAxes = getPendingSensoryAxes(sensoryAttributes);
+
+  const activeTechnicalResolution = useMemo(
+    () => resolveVintageTechnicalPayload(activeVintageDraft, draftType),
+    [activeVintageDraft, draftType]
+  );
+
+  const hasActiveVintageImage = Boolean(
+    activeVintageDraft.imageFile ||
+      (!activeVintageDraft.imageRemoved &&
+        (activeVintageDraft.previewUrl || activeVintage.imageUrl))
+  );
+
+  const missingWineData = getMissingWineData({
+    description: draftDescription,
+    hasImage: hasActiveVintageImage,
+    hasAlcohol: activeTechnicalResolution.alcoholValidation.value != null,
+    hasServing: activeTechnicalResolution.servingValidation.minNum != null,
+    hasAging: Boolean(activeTechnicalResolution.resolvedAgingAdvice),
+    pairingsCount: draftPairings.length,
+    pendingSensoryKeys: pendingSensoryAxes.map((axis) => axis.key),
+  });
+
+  // Inicializar borradores de cosechas a partir de wine.vintages
+  const initVintageDrafts = () => {
+    const drafts: Record<string, EditableVintageDraft> = {};
+    wine.vintages.forEach((v) => {
+      // Buscar uvas y datos estructurados desde rawVintages o campos estructurados del editorial
+      const rawV = rawVintages?.find((rv) => String(rv.id) === v.id);
+      let blend: BlendRow[] = [];
+      if (rawV?.grapes && rawV.grapes.length > 0) {
+        blend = rawV.grapes.map((g, idx) => ({
+          id: `blend-${v.id}-${g.grapeId}-${idx}`,
+          grapeId: g.grapeId,
+          percentage: Number(g.percentage ?? 100),
+        }));
+      } else if (v.grapes && v.grapes.length > 0) {
+        blend = v.grapes.map((g, idx) => {
+          const found = grapesCatalog.find((gc) => gc.name.toLowerCase() === g.variety.toLowerCase());
+          return {
+            id: `blend-${v.id}-${idx}`,
+            grapeId: found ? found.id : '',
+            percentage: g.percentage,
+          };
+        });
+      }
+
+      const structuredAlcohol = rawV?.alcoholContent ?? v.alcoholValue;
+      const fallbackAlcohol =
+        structuredAlcohol === undefined && v.alcoholContent && v.alcoholContent !== '—'
+          ? parseAlcohol(v.alcoholContent)
+          : structuredAlcohol;
+      const alcoholInput =
+        fallbackAlcohol != null ? String(fallbackAlcohol).replace('.', ',') : '';
+
+      const structuredMin = rawV?.servingTemperature ?? v.servingTemperatureMin;
+      const structuredMax = rawV?.servingTemperatureMax ?? v.servingTemperatureMax;
+      const fallbackMin =
+        structuredMin === undefined && v.servingTemperature && v.servingTemperature !== '—'
+          ? parseServingTemperature(v.servingTemperature)
+          : structuredMin;
+      const servingOverride: ServingTemperatureOverride | null =
+        fallbackMin != null
+          ? { min: String(fallbackMin), max: structuredMax != null ? String(structuredMax) : '' }
+          : null;
+
+      const rawAging =
+        rawV?.agingAdvice ??
+        (v.rawAgingAdvice !== undefined
+          ? v.rawAgingAdvice
+          : v.agingAdvice && v.agingAdvice !== '—'
+            ? v.agingAdvice
+            : null);
+      const parsedAging = parseCanonicalAging(rawAging);
+      const agingAmount = parsedAging ? String(parsedAging.amount) : '';
+      const agingUnit: AgingUnit = parsedAging ? parsedAging.unit : 'years';
+      const legacyAgingAdvice =
+        !parsedAging && rawAging && rawAging.trim().length > 0 ? rawAging.trim() : null;
+
+      // Solo preservar ejes cargados manualmente (Winery) en la cosecha activa; nunca guardar ejes calculados como manuales
+      const initialManualSensory: Partial<Record<SensoryAxisKey, number | null>> = {};
+      if (String(v.year) === String(effectiveSelectedYear) && serverSensory?.axes) {
+        serverSensory.axes.forEach((axis) => {
+          if (axis.source === 'Winery' && axis.value != null) {
+            initialManualSensory[axis.key as SensoryAxisKey] = axis.value;
+          }
+        });
+      }
+
+      drafts[String(v.year)] = {
+        id: v.id,
+        year: v.year,
+        alcoholInput,
+        servingOverride,
+        agingAmount,
+        agingUnit,
+        legacyAgingAdvice,
+        blend,
+        imageFile: null,
+        imageRemoved: false,
+        previewUrl: v.imageUrl || null,
+        ...(Object.keys(initialManualSensory).length > 0 ? { sensory: initialManualSensory } : {}),
+      };
+    });
+
+    if (Object.keys(drafts).length === 0) {
+      const defaultYear = isNewMode ? ('' as unknown as number) : 2020;
+      drafts[String(defaultYear || 'new')] = createEmptyVintageDraft('draft-0', defaultYear, true);
+    }
+
+    setVintageDrafts(drafts);
+    setDraftName(wine.name);
+    setDraftType(wine.type);
+    setDraftDescription(wine.description);
+    setDraftPairings(
+      wine.pairings.map((p) => ({ id: Number(p.id), name: p.name, category: 'Other' }))
+    );
+  };
+
+  const handleStartEdit = () => {
+    initVintageDrafts();
+    setIsEditing(true);
+  };
 
   const ratingDistribution = useMemo(() => {
     const total = reviews.length;
@@ -1617,12 +1859,19 @@ export default function WineDetailView({
         {/* Navegación de Retorno Minimalista */}
         <div className="mb-8">
           {ownerMode ? (
-            <Link
-              to={ownerBackTo}
-              className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-neutral-400 hover:text-white transition-colors"
+            <button
+              type="button"
+              onClick={() => {
+                if (routeLocation.key !== 'default') {
+                  navigate(-1);
+                } else {
+                  navigate(ownerBackTo);
+                }
+              }}
+              className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-neutral-400 hover:text-white transition-colors cursor-pointer"
             >
-              ← Volver a explorar
-            </Link>
+              ← Volver
+            </button>
           ) : (
             <button
               type="button"
@@ -1703,111 +1952,110 @@ export default function WineDetailView({
             </div>
 
             {/* Botones de Acción Principales */}
-            <div className="space-y-2">
-              {(!isWineryViewer || canReview) && (
-                <div
-                  className={
-                    !isWineryViewer && canReview
-                      ? 'grid grid-cols-1 sm:grid-cols-2 gap-2'
-                      : 'grid grid-cols-1 gap-2'
-                  }
-                >
-                  {!isWineryViewer && (
-                    <button
-                      type="button"
-                      onClick={handleSaveToCellar}
-                      disabled={ownerMode || isNewMode ? true : undefined}
-                      title={ownerMode ? 'No podés guardar tus propios vinos en tu cava personal' : undefined}
-                      className={
-                        ownerMode || isNewMode
-                          ? 'h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm bg-neutral-800/40 border border-neutral-700/40 text-neutral-500 flex items-center justify-center gap-2 w-full cursor-not-allowed opacity-60'
-                          : 'h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm bg-rose-900/40 border border-rose-700/60 text-rose-100 hover:bg-rose-800/50 flex items-center justify-center gap-2 w-full cursor-pointer'
-                      }
-                    >
-                      <BookmarkPlus className="w-4 h-4 text-rose-200" />
-                      <span>Guardar en cava</span>
-                    </button>
-                  )}
+            {!isNewMode && (
+              <div className="space-y-2">
+                {(!isWineryViewer || canReview) && (
+                  <div
+                    className={
+                      !isWineryViewer && canReview
+                        ? 'grid grid-cols-1 sm:grid-cols-2 gap-2'
+                        : 'grid grid-cols-1 gap-2'
+                    }
+                  >
+                    {!isWineryViewer && (
+                      <button
+                        type="button"
+                        onClick={handleSaveToCellar}
+                        disabled={ownerMode ? true : undefined}
+                        title={ownerMode ? 'No podés guardar tus propios vinos en tu cava personal' : undefined}
+                        className={
+                          ownerMode
+                            ? 'h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm bg-neutral-800/40 border border-neutral-700/40 text-neutral-500 flex items-center justify-center gap-2 w-full cursor-not-allowed opacity-60'
+                            : 'h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm bg-rose-900/40 border border-rose-700/60 text-rose-100 hover:bg-rose-800/50 flex items-center justify-center gap-2 w-full cursor-pointer'
+                        }
+                      >
+                        <BookmarkPlus className="w-4 h-4 text-rose-200" />
+                        <span>Guardar en cava</span>
+                      </button>
+                    )}
 
-                  {canReview && (
+                    {canReview && (
+                      <button
+                        type="button"
+                        onClick={handleOpenReviewForm}
+                        className="h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm border border-neutral-700/60 bg-transparent hover:bg-neutral-800/40 text-neutral-300 flex items-center justify-center gap-2 w-full cursor-pointer"
+                      >
+                        <Edit3 className="w-4 h-4 text-neutral-400" />
+                        <span>{existingReview ? 'Editar reseña' : 'Escribir reseña'}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleShare}
+                  className="h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm border border-neutral-700/60 bg-transparent hover:bg-neutral-800/40 text-neutral-300 flex items-center justify-center gap-2 w-full cursor-pointer"
+                >
+                  <Share2 className="w-3.5 h-3.5 text-neutral-400" />
+                  <span>Compartir ficha</span>
+                </button>
+              </div>
+            )}
+
+            {/* Selector de Añadas Disponibles (oculto en alta porque se publica una única cosecha) */}
+            {!isNewMode && (
+              <div className="space-y-2 pt-2">
+                <span className="text-xs tracking-widest text-neutral-400 uppercase font-medium block">
+                  Añadas disponibles
+                </span>
+                <div className={`flex flex-wrap gap-2${isEditing ? ' items-center' : ''}`}>
+                  {(isEditing ? Object.values(vintageDrafts) : wine.vintages).map((vintage) => {
+                    const isSelected = vintage.year === selectedVintageYear;
+                    return (
+                      <button
+                        key={vintage.id}
+                        type="button"
+                        onClick={() => setSelectedVintageYear(vintage.year)}
+                        className={`rounded-sm px-3 py-1.5 text-xs font-mono transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-neutral-800 border border-neutral-600 text-white'
+                            : 'border border-neutral-800 hover:border-neutral-700 text-neutral-400'
+                        }`}
+                      >
+                        <span>{vintage.year ? vintage.year : 'Sin año'}</span>
+                      </button>
+                    );
+                  })}
+
+                  {/* Chip "+ Añada" en modo edición */}
+                  {isEditing && (
                     <button
                       type="button"
-                      onClick={handleOpenReviewForm}
-                      disabled={isNewMode}
-                      className={
-                        isNewMode
-                          ? 'h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm border border-neutral-700/60 bg-transparent hover:bg-neutral-800/40 text-neutral-300 flex items-center justify-center gap-2 w-full cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
-                          : 'h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm border border-neutral-700/60 bg-transparent hover:bg-neutral-800/40 text-neutral-300 flex items-center justify-center gap-2 w-full cursor-pointer'
-                      }
+                      onClick={handleAddVintageChip}
+                      className="rounded-sm px-3 py-1.5 text-xs font-mono border border-dashed border-rose-500/60 text-rose-300 hover:bg-rose-950/40 transition-colors cursor-pointer flex items-center gap-1"
                     >
-                      <Edit3 className="w-4 h-4 text-neutral-400" />
-                      <span>{existingReview ? 'Editar reseña' : 'Escribir reseña'}</span>
+                      <Plus className="w-3 h-3" />
+                      <span>Añada</span>
                     </button>
                   )}
                 </div>
-              )}
 
-              <button
-                type="button"
-                onClick={handleShare}
-                className="h-10 px-4 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm border border-neutral-700/60 bg-transparent hover:bg-neutral-800/40 text-neutral-300 flex items-center justify-center gap-2 w-full cursor-pointer"
-              >
-                <Share2 className="w-3.5 h-3.5 text-neutral-400" />
-                <span>Compartir ficha</span>
-              </button>
-            </div>
-
-            {/* Selector de Añadas Disponibles */}
-            <div className="space-y-2 pt-2">
-              <span className="text-xs tracking-widest text-neutral-400 uppercase font-medium block">
-                Añadas disponibles
-              </span>
-              <div className={`flex flex-wrap gap-2${isEditing ? ' items-center' : ''}`}>
-                {(isEditing ? Object.values(vintageDrafts) : wine.vintages).map((vintage) => {
-                  const isSelected = vintage.year === selectedVintageYear;
-                  return (
+                {/* Botón para eliminar la añada activa en ownerMode */}
+                {ownerMode && isRealWine && (
+                  <div className="pt-1">
                     <button
-                      key={vintage.id}
                       type="button"
-                      onClick={() => setSelectedVintageYear(vintage.year)}
-                      className={`rounded-sm px-3 py-1.5 text-xs font-mono transition-colors cursor-pointer ${
-                        isSelected
-                          ? 'bg-neutral-800 border border-neutral-600 text-white'
-                          : 'border border-neutral-800 hover:border-neutral-700 text-neutral-400'
-                      }`}
+                      onClick={() => setIsDeleteVintageOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-rose-900/60 bg-rose-950/40 text-rose-300 hover:bg-rose-900/60 text-xs font-mono transition-colors cursor-pointer"
                     >
-                      <span>{vintage.year ? vintage.year : 'Sin año'}</span>
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Eliminar añada</span>
                     </button>
-                  );
-                })}
-
-                {/* Chip "+ Añada" en modo edición */}
-                {isEditing && (
-                  <button
-                    type="button"
-                    onClick={handleAddVintageChip}
-                    className="rounded-sm px-3 py-1.5 text-xs font-mono border border-dashed border-rose-500/60 text-rose-300 hover:bg-rose-950/40 transition-colors cursor-pointer flex items-center gap-1"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>Añada</span>
-                  </button>
+                  </div>
                 )}
               </div>
-
-              {/* Botón para eliminar la añada activa en ownerMode */}
-              {ownerMode && isRealWine && !isNewMode && (
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setIsDeleteVintageOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-rose-900/60 bg-rose-950/40 text-rose-300 hover:bg-rose-900/60 text-xs font-mono transition-colors cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Eliminar añada</span>
-                  </button>
-                </div>
-              )}
-            </div>
+            )}
           </aside>
 
           {/* ========================================================= */}
@@ -1836,36 +2084,46 @@ export default function WineDetailView({
             
             {/* Header del Vino */}
             <header className="space-y-2">
+              {isNewMode && (
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  * Obligatorio
+                </Typography>
+              )}
               <div className="flex items-center gap-2 text-xs font-mono tracking-widest text-rose-300 uppercase font-semibold">
                 {isEditing ? (
-                  <select
-                    value={draftType}
-                    onChange={(e) => {
-                      setDraftType(e.target.value as EditorialWine['type']);
-                      if (validationErrors.type) {
-                        setValidationErrors((prev) => ({ ...prev, type: false }));
-                      }
-                    }}
-                    className={`bg-[#121015] border ${
-                      validationErrors.type ? 'border-rose-500 ring-1 ring-rose-500' : 'border-neutral-700'
-                    } text-rose-300 text-xs font-mono uppercase tracking-widest px-2 py-1 rounded focus:border-rose-500 focus:outline-none cursor-pointer`}
-                    aria-label="Seleccionar tipo de vino"
-                  >
-                    <option value="">Elegí un tipo</option>
-                    {REAL_WINE_TYPES.map((t) => (
-                      <option key={t.value} value={t.value}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
+                  <span className="inline-flex items-center gap-1">
+                    <select
+                      ref={typeSelectRef}
+                      value={draftType}
+                      onChange={(e) => {
+                        setDraftType(e.target.value as EditorialWine['type']);
+                        if (validationErrors.type) {
+                          setValidationErrors((prev) => ({ ...prev, type: false }));
+                        }
+                      }}
+                      className={`bg-[#121015] border ${
+                        validationErrors.type ? 'border-rose-500 ring-1 ring-rose-500' : 'border-neutral-700'
+                      } text-rose-300 text-xs font-mono uppercase tracking-widest px-2 py-1 rounded focus:border-rose-500 focus:outline-none cursor-pointer`}
+                      aria-label="Seleccionar tipo de vino"
+                    >
+                      <option value="">Elegí un tipo</option>
+                      {REAL_WINE_TYPES.map((t) => (
+                        <option key={t.value} value={t.value}>
+                          {t.label}
+                        </option>
+                      ))}
+                    </select>
+                    {isNewMode && <span className="text-rose-400" aria-hidden="true">*</span>}
+                  </span>
                 ) : (
                   <span>{getWineTypeLabel(wine.type || 'Red', isRealWine)}</span>
                 )}
                 <span className="text-neutral-600" aria-hidden="true">·</span>
                 {isEditing ? (
                   <span className="text-neutral-400 font-normal flex items-center gap-1.5">
-                    <span>Cosecha</span>
+                    <span>Cosecha{isNewMode ? ' *' : ''}</span>
                     <input
+                      ref={yearInputRef}
                       type="number"
                       value={activeVintageDraft.year ?? ''}
                       onChange={(e) => {
@@ -1890,21 +2148,29 @@ export default function WineDetailView({
               </div>
 
               {isEditing ? (
-                <input
-                  type="text"
-                  value={draftName}
-                  onChange={(e) => {
-                    setDraftName(e.target.value);
-                    if (validationErrors.name) {
-                      setValidationErrors((prev) => ({ ...prev, name: false }));
-                    }
-                  }}
-                  placeholder="Ej.: Gran Reserva Malbec"
-                  className={`w-full text-3xl lg:text-4xl font-serif font-bold tracking-tight text-neutral-100 leading-tight bg-neutral-900/60 border ${
-                    validationErrors.name ? 'border-rose-500 ring-1 ring-rose-500' : 'border-neutral-700'
-                  } rounded p-2 focus:border-rose-500 focus:outline-none placeholder:text-neutral-600`}
-                  aria-label="Nombre del vino"
-                />
+                <div className="space-y-1">
+                  {isNewMode && (
+                    <span className="block text-[11px] font-mono uppercase tracking-wider text-neutral-400">
+                      Nombre del vino <span className="text-rose-400" aria-hidden="true">*</span>
+                    </span>
+                  )}
+                  <input
+                    ref={nameInputRef}
+                    type="text"
+                    value={draftName}
+                    onChange={(e) => {
+                      setDraftName(e.target.value);
+                      if (validationErrors.name) {
+                        setValidationErrors((prev) => ({ ...prev, name: false }));
+                      }
+                    }}
+                    placeholder="Ej.: Gran Reserva Malbec"
+                    className={`w-full text-3xl lg:text-4xl font-serif font-bold tracking-tight text-neutral-100 leading-tight bg-neutral-900/60 border ${
+                      validationErrors.name ? 'border-rose-500 ring-1 ring-rose-500' : 'border-neutral-700'
+                    } rounded p-2 focus:border-rose-500 focus:outline-none placeholder:text-neutral-600`}
+                    aria-label="Nombre del vino"
+                  />
+                </div>
               ) : (
                 <h1 className="text-3xl lg:text-4xl font-serif font-bold tracking-tight text-neutral-100 leading-tight">
                   {wine.name}
@@ -1936,97 +2202,280 @@ export default function WineDetailView({
             </header>
 
             {/* Tira de Especificaciones Técnicas */}
-            <div className="flex flex-wrap items-center gap-x-8 gap-y-4 py-3 border-y border-neutral-800/80">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
-                  Calificación
-                </span>
-                <div className="flex items-center gap-1.5 whitespace-nowrap">
-                  {averageRating ? (
-                    <>
-                      <span className="text-base font-semibold text-neutral-100 font-mono">
-                        {formatRating(parseFloat(averageRating))}
-                      </span>
-                      <span className="text-amber-400 text-sm">★</span>
-                      <span className="text-xs font-mono text-neutral-500">
-                        ({reviews.length})
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-sm font-mono text-neutral-500">Sin calificar</span>
-                  )}
+            <div className="flex flex-wrap items-start gap-x-8 gap-y-4 py-3 border-y border-neutral-800/80">
+              {!isNewMode && (
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
+                    Calificación
+                  </span>
+                  <div className="flex items-center gap-1.5 whitespace-nowrap">
+                    {averageRating ? (
+                      <>
+                        <span className="text-base font-semibold text-neutral-100 font-mono">
+                          {formatRating(parseFloat(averageRating))}
+                        </span>
+                        <span className="text-amber-400 text-sm">★</span>
+                        <span className="text-xs font-mono text-neutral-500">
+                          ({reviews.length})
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-sm font-mono text-neutral-500">Sin calificar</span>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
 
-              {/* Graduación */}
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
-                  Graduación
-                </span>
-                {isEditing ? (
-                  <input
-                    type="text"
-                    value={activeVintageDraft.alcoholContent}
-                    onChange={(e) => updateActiveVintageDraft({ alcoholContent: e.target.value })}
-                    placeholder="14.5% Vol."
-                    className="w-28 text-base font-semibold text-neutral-100 font-mono bg-neutral-900/60 border border-neutral-700 rounded px-2 py-0.5 focus:border-rose-500 focus:outline-none"
-                    aria-label="Graduación alcohólica"
-                  />
-                ) : (
-                  <span className="text-base font-semibold text-neutral-100 font-mono whitespace-nowrap">
-                    {activeVintage.alcoholContent}
-                  </span>
-                )}
-              </div>
+              {isEditing ? (
+                <Stack
+                  direction="row"
+                  spacing={2}
+                  data-testid="technical-fields-row"
+                  sx={{
+                    alignItems: 'flex-start',
+                    flexWrap: { xs: 'wrap', md: 'nowrap' },
+                  }}
+                >
+                  {/* Graduación */}
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, width: '110px' }}>
+                    <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
+                      Graduación
+                    </span>
+                    <TextField
+                      size="small"
+                      variant="outlined"
+                      value={activeVintageDraft.alcoholInput}
+                      onChange={(e) => updateActiveVintageDraft({ alcoholInput: e.target.value })}
+                      placeholder="14,5"
+                      error={Boolean(activeTechnicalState.alcoholValidation.error)}
+                      helperText={activeTechnicalState.alcoholValidation.error ?? undefined}
+                      slotProps={{
+                        htmlInput: {
+                          inputMode: 'decimal',
+                          'aria-label': 'Graduación alcohólica',
+                        },
+                        input: {
+                          endAdornment: <InputAdornment position="end">% vol.</InputAdornment>,
+                        },
+                      }}
+                      sx={{
+                        ...TECHNICAL_FIELD_SX,
+                        width: '110px',
+                        '& .MuiOutlinedInput-root': {
+                          ...TECHNICAL_FIELD_SX['& .MuiOutlinedInput-root'],
+                          px: 1,
+                        },
+                        '& .MuiInputBase-input': { px: 0.25 },
+                      }}
+                    />
+                  </Box>
 
-              {/* Servicio */}
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
-                  Servicio
-                </span>
-                {isEditing ? (
-                  <input
-                    type="text"
-                    value={activeVintageDraft.servingTemperature}
-                    onChange={(e) => updateActiveVintageDraft({ servingTemperature: e.target.value })}
-                    placeholder="16°C – 18°C"
-                    className="w-28 text-base font-semibold text-neutral-100 font-mono bg-neutral-900/60 border border-neutral-700 rounded px-2 py-0.5 focus:border-rose-500 focus:outline-none"
-                    aria-label="Temperatura de servicio"
-                  />
-                ) : (
-                  <span className="text-base font-semibold text-neutral-100 font-mono whitespace-nowrap">
-                    {activeVintage.servingTemperature}
-                  </span>
-                )}
-              </div>
+                  {/* Servicio */}
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, maxWidth: '182px' }}>
+                    <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
+                      Servicio
+                    </span>
+                    <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+                      <TextField
+                        size="small"
+                        variant="outlined"
+                        value={activeTechnicalState.effectiveServing.min}
+                        onChange={(e) =>
+                          updateActiveVintageDraft({
+                            servingOverride: {
+                              min: e.target.value,
+                              max: activeTechnicalState.effectiveServing.max,
+                            },
+                          })
+                        }
+                        placeholder="Mín."
+                        error={Boolean(activeTechnicalState.servingValidation.minError)}
+                        slotProps={{
+                          htmlInput: {
+                            inputMode: 'numeric',
+                            'aria-label': 'Temperatura mínima de servicio',
+                          },
+                          input: {
+                            endAdornment: <InputAdornment position="end">°C</InputAdornment>,
+                          },
+                        }}
+                        sx={{
+                          ...TECHNICAL_FIELD_SX,
+                          width: '80px',
+                          '& .MuiOutlinedInput-root': {
+                            ...TECHNICAL_FIELD_SX['& .MuiOutlinedInput-root'],
+                            px: 0.75,
+                          },
+                          '& .MuiInputBase-input': { px: 0.25 },
+                        }}
+                      />
+                      <Typography sx={{ color: '#737373', fontFamily: 'monospace', fontSize: '0.875rem' }}>
+                        –
+                      </Typography>
+                      <TextField
+                        size="small"
+                        variant="outlined"
+                        value={activeTechnicalState.effectiveServing.max}
+                        onChange={(e) =>
+                          updateActiveVintageDraft({
+                            servingOverride: {
+                              min: activeTechnicalState.effectiveServing.min,
+                              max: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="Máx."
+                        error={Boolean(activeTechnicalState.servingValidation.maxError)}
+                        slotProps={{
+                          htmlInput: {
+                            inputMode: 'numeric',
+                            'aria-label': 'Temperatura máxima de servicio',
+                          },
+                          input: {
+                            endAdornment: <InputAdornment position="end">°C</InputAdornment>,
+                          },
+                        }}
+                        sx={{
+                          ...TECHNICAL_FIELD_SX,
+                          width: '80px',
+                          '& .MuiOutlinedInput-root': {
+                            ...TECHNICAL_FIELD_SX['& .MuiOutlinedInput-root'],
+                            px: 0.75,
+                          },
+                          '& .MuiInputBase-input': { px: 0.25 },
+                        }}
+                      />
+                    </Stack>
+                    {(activeTechnicalState.servingValidation.minError ||
+                      activeTechnicalState.servingValidation.maxError) && (
+                      <FormHelperText error sx={{ mx: 0, fontFamily: 'monospace', fontSize: '0.7rem' }}>
+                        {activeTechnicalState.servingValidation.minError ||
+                          activeTechnicalState.servingValidation.maxError}
+                      </FormHelperText>
+                    )}
+                    {!activeTechnicalState.servingValidation.minError &&
+                      !activeTechnicalState.servingValidation.maxError &&
+                      activeTechnicalState.effectiveServing.isSuggested && (
+                        <FormHelperText sx={{ mx: 0, color: '#a3a3a3', fontFamily: 'monospace', fontSize: '0.7rem' }}>
+                          Sugerido según el tipo de vino. Podés modificarlo.
+                        </FormHelperText>
+                      )}
+                  </Box>
 
-              {/* Guarda */}
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
-                  Guarda
-                </span>
-                {isEditing ? (
-                  <input
-                    type="text"
-                    value={activeVintageDraft.agingAdvice}
-                    onChange={(e) => updateActiveVintageDraft({ agingAdvice: e.target.value })}
-                    placeholder="10 a 15 años."
-                    className="w-36 text-base font-semibold text-neutral-100 font-mono bg-neutral-900/60 border border-neutral-700 rounded px-2 py-0.5 focus:border-rose-500 focus:outline-none"
-                    aria-label="Consejo de guarda"
-                  />
-                ) : (
-                  <span className="text-base font-semibold text-neutral-100 font-mono whitespace-nowrap">
-                    {getConciseAging(activeVintage.agingAdvice)}
-                  </span>
-                )}
-              </div>
+                  {/* Guarda */}
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, maxWidth: '198px' }}>
+                    <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
+                      Guarda
+                    </span>
+                    <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+                      <TextField
+                        size="small"
+                        variant="outlined"
+                        value={activeVintageDraft.agingAmount}
+                        onChange={(e) => updateActiveVintageDraft({ agingAmount: e.target.value })}
+                        placeholder="Ej.: 10"
+                        error={Boolean(activeTechnicalState.agingValidation.error)}
+                        slotProps={{
+                          htmlInput: {
+                            inputMode: 'numeric',
+                            'aria-label': 'Tiempo de guarda',
+                          },
+                        }}
+                        sx={{ ...TECHNICAL_FIELD_SX, width: '80px' }}
+                      />
+                      <Select
+                        size="small"
+                        value={activeVintageDraft.agingUnit}
+                        onChange={(e) =>
+                          updateActiveVintageDraft({ agingUnit: e.target.value as AgingUnit })
+                        }
+                        inputProps={{ 'aria-label': 'Unidad de guarda' }}
+                        MenuProps={{
+                          slotProps: {
+                            paper: {
+                              sx: {
+                                bgcolor: '#141418',
+                                border: '1px solid rgba(255,255,255,0.12)',
+                                color: '#e5e5e5',
+                              },
+                            },
+                          },
+                        }}
+                        sx={{
+                          fontFamily: 'monospace',
+                          fontSize: '0.875rem',
+                          fontWeight: 600,
+                          color: '#f5f5f5',
+                          bgcolor: 'rgba(23, 23, 23, 0.6)',
+                          width: '110px',
+                          '& .MuiOutlinedInput-notchedOutline': { borderColor: '#404040' },
+                          '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#737373' },
+                          '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: '#f43f5e' },
+                          '& .MuiSelect-icon': { color: '#a3a3a3' },
+                        }}
+                      >
+                        <MenuItem value="years" sx={{ fontFamily: 'monospace', fontSize: '0.85rem' }}>
+                          Años
+                        </MenuItem>
+                        <MenuItem value="months" sx={{ fontFamily: 'monospace', fontSize: '0.85rem' }}>
+                          Meses
+                        </MenuItem>
+                      </Select>
+                    </Stack>
+                    {activeTechnicalState.agingValidation.error && (
+                      <FormHelperText error sx={{ mx: 0, fontFamily: 'monospace', fontSize: '0.7rem' }}>
+                        {activeTechnicalState.agingValidation.error}
+                      </FormHelperText>
+                    )}
+                    {!activeTechnicalState.agingValidation.error &&
+                      !activeVintageDraft.agingAmount.trim() &&
+                      activeVintageDraft.legacyAgingAdvice && (
+                        <FormHelperText sx={{ mx: 0, color: '#a3a3a3', fontFamily: 'monospace', fontSize: '0.7rem' }}>
+                          Texto anterior: {activeVintageDraft.legacyAgingAdvice}
+                        </FormHelperText>
+                      )}
+                  </Box>
+                </Stack>
+              ) : (
+                <>
+                  {/* Graduación (lectura) */}
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
+                      Graduación
+                    </span>
+                    <span className="text-base font-semibold text-neutral-100 font-mono whitespace-nowrap">
+                      {activeVintage.alcoholContent}
+                    </span>
+                  </div>
+
+                  {/* Servicio (lectura) */}
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
+                      Servicio
+                    </span>
+                    <span className="text-base font-semibold text-neutral-100 font-mono whitespace-nowrap">
+                      {activeVintage.servingTemperature}
+                    </span>
+                  </div>
+
+                  {/* Guarda (lectura) */}
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono">
+                      Guarda
+                    </span>
+                    <span className="text-base font-semibold text-neutral-100 font-mono whitespace-nowrap">
+                      {getConciseAging(activeVintage.agingAdvice)}
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Composición Varietal */}
-            <div className="space-y-3">
+            <div ref={grapesSectionRef} className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-medium tracking-wider uppercase text-neutral-400 font-mono">
-                  Composición Varietal
+                  Composición Varietal{isNewMode ? ' *' : ''}
                 </h2>
                 <span className="text-xs font-mono text-neutral-500">
                   Añada {isEditing ? activeVintageDraft.year : activeVintage.year}
@@ -2035,7 +2484,12 @@ export default function WineDetailView({
 
               {isEditing ? (
                 /* Editor de Blend en Modo Edición */
-                <div className="space-y-3 bg-neutral-900/40 border border-neutral-800/80 p-4 rounded-lg">
+                <div
+                  data-testid="grapes-section-editor"
+                  className={`space-y-3 bg-neutral-900/40 border ${
+                    validationErrors.grapes ? 'border-rose-500 ring-1 ring-rose-500' : 'border-neutral-800/80'
+                  } p-4 rounded-lg`}
+                >
                   <div className="space-y-2">
                     {/* Buscador de uvas (Combobox con listbox y selección directa) */}
                     <VarietalGrapeCombobox
@@ -2174,7 +2628,11 @@ export default function WineDetailView({
             </div>
 
             {/* Perfil Sensorial Enológico (Compacto y apaisado: Radar a la izquierda + Barras a la derecha) */}
-            <div className="rounded-lg bg-neutral-900/40 border border-neutral-800/80 p-5 space-y-3">
+            <div
+              ref={sensorySectionRef}
+              id="sensory-profile-section"
+              className="rounded-lg bg-neutral-900/40 border border-neutral-800/80 p-5 space-y-3"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800/80 pb-2.5">
                 <div className="flex items-center gap-2">
                   <Activity className="w-4 h-4 text-rose-300" />
@@ -2190,6 +2648,31 @@ export default function WineDetailView({
                 </span>
               </div>
 
+              {isNewMode && (
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  Cuerpo, taninos, acidez y fruta se calculan al elegir las uvas. Crianza y persistencia las completás vos.
+                </Typography>
+              )}
+
+              {(isEditing || isNewMode) &&
+                pendingSensoryAxes.length > 0 &&
+                (!isNewMode || showSensoryPendingAlert) && (
+                <Alert
+                  severity="info"
+                  variant="outlined"
+                  sx={{
+                    bgcolor: 'rgba(14, 116, 144, 0.08)',
+                    borderColor: 'rgba(56, 189, 248, 0.3)',
+                    color: '#e0f2fe',
+                    fontSize: '0.75rem',
+                    py: 0.5,
+                    '& .MuiAlert-icon': { color: '#38bdf8', fontSize: '1.1rem' },
+                  }}
+                >
+                  {`Falta cargar: ${pendingSensoryAxes.map((a) => a.label).join(', ')}. Es opcional, pero completar el perfil hace que la ficha del vino sea más precisa para quienes la consultan.`}
+                </Alert>
+              )}
+
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
                 {/* Gráfico Radar SVG (Izquierda) */}
                 <div className="md:col-span-6 flex items-center justify-center">
@@ -2200,7 +2683,7 @@ export default function WineDetailView({
                 <div className="md:col-span-6 space-y-2">
                   {sensoryAttributes.map((attr) => {
                     const isEditingMode = isEditing || isNewMode;
-                    const isPending = !isEditingMode && attr.source === 'None';
+                    const isPending = !isEditingMode && (attr.value == null || attr.source === 'None');
                     const tooltipText = attr.description ?? '';
 
                     const labelWithTooltip = (
@@ -2226,7 +2709,7 @@ export default function WineDetailView({
                             >
                               <div
                                 className="h-full bg-gradient-to-r from-rose-900 to-rose-400 rounded-full transition-all duration-500"
-                                style={{ width: isPending ? '0%' : `${(attr.value / 5) * 100}%` }}
+                                style={{ width: isPending ? '0%' : `${(attr.value! / 5) * 100}%` }}
                               />
                             </div>
                             <span
@@ -2235,7 +2718,7 @@ export default function WineDetailView({
                               }`}
                               title={isPending ? 'Pendiente de cata' : undefined}
                             >
-                              {isPending ? '—' : attr.value.toFixed(1)}
+                              {isPending ? '—' : attr.value!.toFixed(1)}
                             </span>
                           </div>
                         </div>
@@ -2243,8 +2726,12 @@ export default function WineDetailView({
                     }
 
                     const hasManual = activeVintageDraft.sensory?.[attr.key as SensoryAxisKey] != null;
+                    const isUnloaded = attr.value == null;
                     const showCalculated =
-                      (attr.key === 'body' || attr.key === 'tannins' || attr.key === 'acidity') &&
+                      (attr.key === 'body' ||
+                        attr.key === 'tannins' ||
+                        attr.key === 'acidity' ||
+                        attr.key === 'fruit') &&
                       attr.calculatedValue != null;
 
                     return (
@@ -2266,27 +2753,46 @@ export default function WineDetailView({
                             <div className="w-20 h-1 rounded-full bg-neutral-800 overflow-hidden">
                               <div
                                 className="h-full bg-gradient-to-r from-rose-900 to-rose-400 rounded-full"
-                                style={{ width: `${(attr.value / 5) * 100}%` }}
+                                style={{ width: isUnloaded ? '0%' : `${(attr.value! / 5) * 100}%` }}
                               />
                             </div>
-                            <span className="text-neutral-200 font-semibold w-7 text-right">
-                              {attr.value.toFixed(1)}
+                            <span
+                              className={`font-semibold text-right whitespace-nowrap ${
+                                isUnloaded ? 'text-neutral-500 text-[11px] min-w-[4.5rem]' : 'text-neutral-200 w-7'
+                              }`}
+                            >
+                              {isUnloaded ? 'Sin cargar' : attr.value!.toFixed(1)}
                             </span>
                           </div>
                         </div>
 
-                        <div className="pt-0.5">
-                          <input
-                            type="range"
-                            min="1.0"
-                            max="5.0"
-                            step="0.1"
-                            value={attr.value || 1.0}
-                            onChange={(e) =>
-                              handleSensoryChange(attr.key as SensoryAxisKey, parseFloat(e.target.value))
+                        <div className="pt-0.5 px-1">
+                          <Slider
+                            min={1}
+                            max={5}
+                            step={0.1}
+                            size="small"
+                            value={attr.value ?? 1}
+                            onChange={(_, val) =>
+                              handleSensoryChange(
+                                attr.key as SensoryAxisKey,
+                                Array.isArray(val) ? val[0] : val
+                              )
                             }
                             aria-label={`Ajustar ${attr.label}`}
-                            className="w-full h-1 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-rose-500"
+                            sx={{
+                              color: isUnloaded ? 'rgba(163, 163, 163, 0.4)' : '#f43f5e',
+                              py: 0.75,
+                              '& .MuiSlider-rail': {
+                                bgcolor: 'rgba(255, 255, 255, 0.14)',
+                                opacity: 1,
+                              },
+                              '& .MuiSlider-thumb': {
+                                width: 14,
+                                height: 14,
+                                opacity: isUnloaded ? 0.55 : 1,
+                              },
+                            }}
                           />
                         </div>
 
@@ -2509,6 +3015,7 @@ export default function WineDetailView({
         </section>
 
         {/* 3. SECCIÓN ANCHO COMPLETO: Reseñas de la Comunidad (2 Columnas Equilibradas) */}
+        {!isNewMode && (
         <section id="reviews-editorial-section" className="border-t border-neutral-800/80 pt-12 mt-10 w-full">
           <Typography
             component="h2"
@@ -3076,6 +3583,7 @@ export default function WineDetailView({
             </div>
           </div>
         </section>
+        )}
 
         {/* Modal de resolución de etiqueta existente o nueva variedad */}
         {confirmAddVintage && (
@@ -3206,6 +3714,63 @@ export default function WineDetailView({
               );
             }}
           />
+        )}
+
+        {/* Confirmación al publicar con datos incompletos (solo en alta) */}
+        {isIncompleteDataDialogOpen && (
+          <Dialog
+            open={isIncompleteDataDialogOpen}
+            onClose={() => setIsIncompleteDataDialogOpen(false)}
+            aria-labelledby="incomplete-data-dialog-title"
+            slotProps={{
+              transition: { timeout: 0 },
+              paper: {
+                sx: {
+                  bgcolor: '#121216',
+                  color: '#e5e5e5',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  borderRadius: 3,
+                },
+              },
+            }}
+          >
+            <DialogTitle id="incomplete-data-dialog-title" sx={{ fontFamily: 'serif', fontWeight: 600 }}>
+              Datos incompletos
+            </DialogTitle>
+            <DialogContent>
+              <Typography sx={{ fontSize: '0.875rem', color: '#d4d4d4', lineHeight: 1.6 }}>
+                {`Todavía falta cargar: ${missingWineData.map((d) => d.label).join(', ')}. Podés completarlos ahora o publicar igual y seguir después: el vino va a quedar marcado como incompleto en tu catálogo.`}
+              </Typography>
+            </DialogContent>
+            <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
+              <Button
+                variant="outlined"
+                onClick={() => {
+                  setIsIncompleteDataDialogOpen(false);
+                  const hasPendingSensory = missingWineData.some(
+                    (d) => d.key === 'oak' || d.key === 'persistence'
+                  );
+                  if (hasPendingSensory) {
+                    setShowSensoryPendingAlert(true);
+                    sensorySectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+                  }
+                }}
+                sx={{ color: '#e5e5e5', borderColor: 'rgba(255,255,255,0.2)' }}
+              >
+                Completar ahora
+              </Button>
+              <Button
+                variant="contained"
+                onClick={() => {
+                  setIsIncompleteDataDialogOpen(false);
+                  void handlePublish({ skipIncompleteDataCheck: true });
+                }}
+                sx={{ bgcolor: '#6e1a24', '&:hover': { bgcolor: '#85222e' } }}
+              >
+                Publicar igual
+              </Button>
+            </DialogActions>
+          </Dialog>
         )}
 
         {/* Modales de Confirmación de Eliminación (ownerMode) */}

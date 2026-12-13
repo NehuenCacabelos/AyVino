@@ -1,17 +1,26 @@
 import { Link } from 'react-router-dom';
-import { Plus, Sparkles, ArrowUpRight } from 'lucide-react';
+import Badge from '@mui/material/Badge';
+import { Plus, Sparkles, ArrowUpRight, ClipboardList } from 'lucide-react';
+import { useClaimCandidatesCount } from '../hooks';
 
 export interface WineryQuickActionsProps {
   wineryId?: number;
   isApproved?: boolean;
+  incompleteCount?: number;
 }
 
 /**
  * WineryQuickActions Component
- * Grilla de 3 accesos directos a las tareas operativas clave de la bodega.
+ * Grilla de accesos directos a las tareas operativas clave de la bodega (3 base u 4 con datos pendientes).
  */
-export default function WineryQuickActions({ wineryId, isApproved }: WineryQuickActionsProps) {
+export default function WineryQuickActions({
+  wineryId,
+  isApproved,
+  incompleteCount,
+}: WineryQuickActionsProps) {
   const canViewPublicProfile = Boolean(isApproved && wineryId);
+  const { count: claimCount } = useClaimCandidatesCount(wineryId, canViewPublicProfile);
+  const showIncompleteCard = typeof incompleteCount === 'number' && incompleteCount > 0;
 
   const actions = [
     {
@@ -43,6 +52,20 @@ export default function WineryQuickActions({ wineryId, isApproved }: WineryQuick
       color: 'stone',
       disabled: !canViewPublicProfile,
     },
+    ...(showIncompleteCard
+      ? [
+          {
+            title: 'Vinos con datos pendientes',
+            description:
+              'Completá la información de tus etiquetas para que su ficha quede más precisa.',
+            to: '/bodega/vinos?datos=incompletos',
+            icon: ClipboardList,
+            badge: 'Catálogo',
+            color: 'amber',
+            disabled: false,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -56,7 +79,13 @@ export default function WineryQuickActions({ wineryId, isApproved }: WineryQuick
         </span>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div
+        className={
+          showIncompleteCard
+            ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4'
+            : 'grid grid-cols-1 md:grid-cols-3 gap-4'
+        }
+      >
         {actions.map((act) => {
           const Icon = act.icon;
 
@@ -92,25 +121,71 @@ export default function WineryQuickActions({ wineryId, isApproved }: WineryQuick
             );
           }
 
+          const isClaimCard = act.to === '/bodega/reclamar';
+          const isIncompleteCard = act.to === '/bodega/vinos?datos=incompletos';
+          const badgeCount = isClaimCard
+            ? claimCount
+            : isIncompleteCard
+              ? (incompleteCount ?? 0)
+              : 0;
+          const showBadge = badgeCount > 0;
+          const footerLabel =
+            isClaimCard && showBadge
+              ? `${claimCount} para revisar`
+              : isIncompleteCard && showBadge
+                ? `${incompleteCount} para completar`
+                : 'Ingresar';
+          const ariaLabel =
+            isClaimCard && showBadge
+              ? `Reclamar vinos comunitarios, ${claimCount} para revisar`
+              : isIncompleteCard && showBadge
+                ? `Vinos con datos pendientes, ${incompleteCount} para completar`
+                : undefined;
+
+          const iconBox = (
+            <div
+              className={`w-9 h-9 rounded-xl flex items-center justify-center border shadow-sm transition-colors ${
+                act.color === 'rose'
+                  ? 'bg-rose-950/30 border-rose-900/40 text-rose-300 group-hover:bg-rose-950/50'
+                  : act.color === 'amber'
+                    ? 'bg-amber-950/30 border-amber-900/40 text-amber-300 group-hover:bg-amber-950/50'
+                    : 'bg-stone-900 border-white/10 text-neutral-300 group-hover:bg-stone-800'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+            </div>
+          );
+
           return (
             <Link
               key={act.title}
               to={act.to}
+              aria-label={ariaLabel}
               className="group p-5 rounded-2xl bg-[#121015] border border-white/10 hover:border-white/20 transition-all flex flex-col justify-between shadow-lg hover:-translate-y-0.5 duration-200"
             >
               <div>
                 <div className="flex items-center justify-between mb-4">
-                  <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center border shadow-sm transition-colors ${
-                      act.color === 'rose'
-                        ? 'bg-rose-950/30 border-rose-900/40 text-rose-300 group-hover:bg-rose-950/50'
-                        : act.color === 'amber'
-                          ? 'bg-amber-950/30 border-amber-900/40 text-amber-300 group-hover:bg-amber-950/50'
-                          : 'bg-stone-900 border-white/10 text-neutral-300 group-hover:bg-stone-800'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                  </div>
+                  {showBadge ? (
+                    <Badge
+                      badgeContent={badgeCount}
+                      max={99}
+                      sx={{
+                        '& .MuiBadge-badge': {
+                          bgcolor: '#e11d48',
+                          color: '#ffffff',
+                          fontWeight: 700,
+                          fontSize: '0.68rem',
+                          minWidth: 18,
+                          height: 18,
+                          px: 0.5,
+                        },
+                      }}
+                    >
+                      {iconBox}
+                    </Badge>
+                  ) : (
+                    iconBox
+                  )}
                   <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-500">
                     {act.badge}
                   </span>
@@ -125,7 +200,7 @@ export default function WineryQuickActions({ wineryId, isApproved }: WineryQuick
               </div>
 
               <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-xs font-mono uppercase tracking-wider text-neutral-400 group-hover:text-neutral-200">
-                <span>Ingresar</span>
+                <span>{footerLabel}</span>
                 <span className="transition-transform group-hover:translate-x-1">→</span>
               </div>
             </Link>

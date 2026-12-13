@@ -13,6 +13,7 @@ export interface GrapeResponseDto {
   typicalBody: string | null;
   typicalTannins: string | null;
   typicalAcidity: string | null;
+  typicalFruit?: string | null;
   description: string | null;
 }
 

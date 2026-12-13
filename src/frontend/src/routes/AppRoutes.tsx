@@ -241,9 +241,11 @@ export const router = createBrowserRouter([
           {
             path: '/maridaje',
             element: (
-              <Suspense fallback={<RouteFallbackLoader />}>
-                <PairingPage />
-              </Suspense>
+              <WineryRedirect to="/bodega/dashboard">
+                <Suspense fallback={<RouteFallbackLoader />}>
+                  <PairingPage />
+                </Suspense>
+              </WineryRedirect>
             ),
           },
           {

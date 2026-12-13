@@ -174,21 +174,24 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     expect(yearInput).toBeInTheDocument();
     expect(yearInput).toHaveValue(null);
 
-    // Textos guía (placeholders) de aspectos técnicos en vino nuevo (no precargados)
+    // Controles técnicos estructurados vacíos en vino nuevo (sin valores inventados)
     const alcoholInput = screen.getByLabelText(/Graduación alcohólica/i);
     expect(alcoholInput).toHaveValue('');
-    expect(alcoholInput).toHaveAttribute('placeholder', '14.5% Vol.');
+    expect(alcoholInput).toHaveAttribute('placeholder', '14,5');
 
-    const tempInput = screen.getByLabelText(/Temperatura de servicio/i);
-    expect(tempInput).toHaveValue('');
-    expect(tempInput).toHaveAttribute('placeholder', '16°C – 18°C');
+    const tempMinInput = screen.getByLabelText(/Temperatura mínima de servicio/i);
+    const tempMaxInput = screen.getByLabelText(/Temperatura máxima de servicio/i);
+    expect(tempMinInput).toHaveValue('');
+    expect(tempMaxInput).toHaveValue('');
 
-    const agingInput = screen.getByLabelText(/Consejo de guarda/i);
+    const agingInput = screen.getByLabelText(/Tiempo de guarda/i);
     expect(agingInput).toHaveValue('');
-    expect(agingInput).toHaveAttribute('placeholder', '10 a 15 años.');
+    expect(agingInput).toHaveAttribute('placeholder', 'Ej.: 10');
 
-    // Chip de añada en borrador sin año muestra 'Sin año'
-    expect(screen.getByRole('button', { name: 'Sin año' })).toBeInTheDocument();
+    // Bloque "Añadas disponibles" y chip "Añada" NO se renderizan en el alta
+    expect(screen.queryByText('Añadas disponibles')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sin año' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Añada' })).not.toBeInTheDocument();
 
     // Composición varietal vacía con texto guía
     expect(screen.getByText('Agregá la primera uva')).toBeInTheDocument();
@@ -196,43 +199,104 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     // Bodega en solo lectura
     expect(screen.getAllByText('Bodega Catena Zapata').length).toBeGreaterThanOrEqual(1);
 
-    // Perfil sensorial todo en 0.0
-    const zeroScores = screen.getAllByText('0.0');
-    expect(zeroScores.length).toBeGreaterThanOrEqual(5);
+    // Perfil sensorial sin datos iniciales muestra "Sin cargar" en los 6 ejes
+    const unloadedLabels = screen.getAllByText('Sin cargar');
+    expect(unloadedLabels).toHaveLength(6);
 
-    // Botones deshabilitados que dependen de vino existente
-    expect(screen.getByRole('button', { name: /Guardar en cava/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Escribir reseña/i })).toBeDisabled();
+    // En modo alta no se renderizan elementos exclusivos de vinos ya publicados
+    expect(screen.queryByText('Calificación')).not.toBeInTheDocument();
+    expect(screen.queryByText('Reseñas de la comunidad')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Guardar en cava/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Escribir reseña/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Compartir ficha/i })).not.toBeInTheDocument();
 
-    // Botón flotante 'Publicar etiqueta' visible
+    // Graduación, Servicio y Guarda sí se mantienen
+    expect(screen.getByText('Graduación')).toBeInTheDocument();
+    expect(screen.getByText('Servicio')).toBeInTheDocument();
+    expect(screen.getByText('Guarda')).toBeInTheDocument();
+
+    // Botón flotante 'Publicar etiqueta' visible e indicadores de campos obligatorios
     expect(screen.getByRole('button', { name: /Publicar etiqueta/i })).toBeInTheDocument();
+    expect(screen.getByText('* Obligatorio')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /Composición Varietal \*/i })).toBeInTheDocument();
   });
 
-  it('valida campos obligatorios mostrando mensaje claro en toast y resaltando campos sin deshabilitar el botón', async () => {
+  it('valida campos obligatorios (incluyendo Uva) mostrando toast y resaltando campos sin deshabilitar el botón', async () => {
     renderComponent();
 
     const publishBtn = screen.getByRole('button', { name: /Publicar etiqueta/i });
     fireEvent.click(publishBtn);
 
-    // Muestra toast con los campos faltantes
+    // Muestra toast con los 4 campos faltantes y resalta Composición Varietal
     await waitFor(() => {
       expect(
-        screen.getByText(/Completá los campos obligatorios: Nombre del vino, Tipo de vino, Año de la primera cosecha/i)
+        screen.getByText(/Completá los campos obligatorios: Nombre del vino, Tipo de vino, Uva, Año de la primera cosecha/i)
       ).toBeInTheDocument();
     });
+    expect(screen.getByTestId('grapes-section-editor').className).toContain('border-rose-500');
 
     expect(wineApi.createWine).not.toHaveBeenCalled();
 
-    // Si completamos nombre, los faltantes se reducen
-    const nameInput = screen.getByPlaceholderText('Ej.: Gran Reserva Malbec');
-    fireEvent.change(nameInput, { target: { value: 'Gran Enemigo' } });
+    // Si completamos nombre, tipo y año pero sin uva, bloquea pidiendo Uva
+    fireEvent.change(screen.getByPlaceholderText('Ej.: Gran Reserva Malbec'), {
+      target: { value: 'Gran Enemigo' },
+    });
+    fireEvent.change(screen.getByLabelText(/Seleccionar tipo de vino/i), {
+      target: { value: 'Red' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('Ej.: 2020'), {
+      target: { value: '2021' },
+    });
 
     fireEvent.click(publishBtn);
 
     await waitFor(() => {
-      expect(
-        screen.getByText(/Completá los campos obligatorios: Tipo de vino, Año de la primera cosecha/i)
-      ).toBeInTheDocument();
+      expect(screen.getByText(/Completá los campos obligatorios: Uva\./i)).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('grapes-section-editor').className).toContain('border-rose-500');
+
+    // Al agregar una uva se limpia el error visual de la sección
+    const grapeSearch = screen.getByRole('combobox', { name: /Buscar uva/i });
+    fireEvent.focus(grapeSearch);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
+    expect(screen.getByTestId('grapes-section-editor').className).not.toContain('border-rose-500');
+  });
+
+  it('bloquea publicación con año fuera de 1800-2100 (ej. 1700) y permite año 2021 con uva al 100%', async () => {
+    renderComponent();
+
+    fireEvent.change(screen.getByPlaceholderText('Ej.: Gran Reserva Malbec'), {
+      target: { value: 'Vino Año 1700' },
+    });
+    fireEvent.change(screen.getByLabelText(/Seleccionar tipo de vino/i), {
+      target: { value: 'Red' },
+    });
+    const yearInput = screen.getByPlaceholderText('Ej.: 2020');
+    fireEvent.change(yearInput, { target: { value: '1700' } });
+
+    const grapeSearch = screen.getByRole('combobox', { name: /Buscar uva/i });
+    fireEvent.focus(grapeSearch);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
+
+    fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
+
+    expect(await screen.findByText('El año debe estar entre 1800 y 2100.')).toBeInTheDocument();
+    expect(wineApi.createWine).not.toHaveBeenCalled();
+
+    // Con porcentaje != 100 también bloquea
+    fireEvent.change(yearInput, { target: { value: '2021' } });
+    fireEvent.change(screen.getByLabelText('Porcentaje de uva'), { target: { value: '60' } });
+    fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
+    expect((await screen.findAllByText(/asegurate de que sumen 100%/i)).length).toBeGreaterThanOrEqual(1);
+    expect(wineApi.createWine).not.toHaveBeenCalled();
+
+    // Con 100% y año 2021 avanza hasta abrir el diálogo de confirmación (pasa validación)
+    fireEvent.change(screen.getByLabelText('Porcentaje de uva'), { target: { value: '100' } });
+    fireEvent.click(screen.getByRole('button', { name: /Publicar etiqueta/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
+
+    await waitFor(() => {
+      expect(wineApi.createWine).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -249,6 +313,9 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     fireEvent.change(screen.getByPlaceholderText('Ej.: 2020'), {
       target: { value: '2021' },
     });
+    const grapeSearch = screen.getByRole('combobox', { name: /Buscar uva/i });
+    fireEvent.focus(grapeSearch);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
 
     // 2. Agregar maridaje desde el catálogo
     const addPairingBtn = screen.getByRole('button', { name: 'Agregar' });
@@ -263,9 +330,10 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     const dummyFile = new File(['dummy-content'], 'botella.png', { type: 'image/png' });
     fireEvent.change(fileInput, { target: { files: [dummyFile] } });
 
-    // 4. Clic en publicar
+    // 4. Clic en publicar y confirmar publicación con perfil sensorial pendiente
     const publishBtn = screen.getByRole('button', { name: /Publicar etiqueta/i });
     fireEvent.click(publishBtn);
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
 
     // Verificaciones de orden y llamadas de API
     await waitFor(() => {
@@ -276,12 +344,14 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
           wineryId: 10,
           firstVintage: {
             year: 2021,
+            servingTemperature: 16,
+            servingTemperatureMax: 18,
+            grapes: [{ grapeId: 1, percentage: 100 }],
           },
         })
       );
       const callArg = vi.mocked(wineApi.createWine).mock.calls[0][0];
       expect(callArg.firstVintage).not.toHaveProperty('alcoholContent');
-      expect(callArg.firstVintage).not.toHaveProperty('servingTemperature');
       expect(callArg.firstVintage).not.toHaveProperty('agingAdvice');
     });
 
@@ -311,6 +381,9 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     fireEvent.change(screen.getByPlaceholderText('Ej.: 2020'), {
       target: { value: '2021' },
     });
+    const grapeSearchImg = screen.getByRole('combobox', { name: /Buscar uva/i });
+    fireEvent.focus(grapeSearchImg);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
 
     // Adjuntar foto que fallará
     const fileInput = screen.getByLabelText('Subir foto de botella');
@@ -319,6 +392,7 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
 
     const publishBtn = screen.getByRole('button', { name: /Publicar etiqueta/i });
     fireEvent.click(publishBtn);
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
 
     // Navega igual al vino creado
     expect(await screen.findByText('Detalle Vino Creado')).toBeInTheDocument();
@@ -349,9 +423,13 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     fireEvent.change(screen.getByPlaceholderText('Ej.: 2020'), {
       target: { value: '2021' },
     });
+    const grapeSearchDup = screen.getByRole('combobox', { name: /Buscar uva/i });
+    fireEvent.focus(grapeSearchDup);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
 
     const publishBtn = screen.getByRole('button', { name: /Publicar etiqueta/i });
     fireEvent.click(publishBtn);
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/Ya registraste este vino con la cosecha 2021/i)).toBeInTheDocument();
@@ -389,9 +467,13 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     fireEvent.change(screen.getByPlaceholderText('Ej.: 2020'), {
       target: { value: '2021' },
     });
+    const grapeSearchAdd = screen.getByRole('combobox', { name: /Buscar uva/i });
+    fireEvent.focus(grapeSearchAdd);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
 
     const publishBtn = screen.getByRole('button', { name: /Publicar etiqueta/i });
     fireEvent.click(publishBtn);
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
 
     // Diálogo modal aparece
     expect(
@@ -433,9 +515,13 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     fireEvent.change(screen.getByPlaceholderText('Ej.: 2020'), {
       target: { value: '2021' },
     });
+    const grapeSearchDouble = screen.getByRole('combobox', { name: /Buscar uva/i });
+    fireEvent.focus(grapeSearchDouble);
+    fireEvent.click(await screen.findByRole('option', { name: /Malbec/i }));
 
     const publishBtn = screen.getByRole('button', { name: /Publicar etiqueta/i });
     fireEvent.click(publishBtn);
+    fireEvent.click(await screen.findByRole('button', { name: /Publicar igual/i }));
 
     // Botón entra en estado cargando
     expect(await screen.findByText(/Publicando etiqueta.../i)).toBeInTheDocument();
@@ -474,7 +560,7 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     fireEvent.change(nameInput, { target: { value: 'Borrador sin publicar' } });
 
     // Intentar navegar hacia atrás
-    const backLink = screen.getByText(/← Volver a explorar/i);
+    const backLink = screen.getByRole('button', { name: /← Volver/i });
     fireEvent.click(backLink);
 
     // Se solicita confirmación

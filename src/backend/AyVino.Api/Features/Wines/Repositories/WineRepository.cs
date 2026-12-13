@@ -195,8 +195,8 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
             RETURNING id;
             """;
         const string insertVintageSql = """
-            INSERT INTO wine_vintages (wine_id, year, alcohol_content, serving_temperature, aging_advice, image_id, approval_status, uploaded_by_user_id, register_date, rating_sum, review_count)
-            VALUES (@WineId, @Year, @AlcoholContent, @ServingTemperature, @AgingAdvice, @ImageId, @ApprovalStatus, @UploadedByUserId, @RegisterDate, 0, 0)
+            INSERT INTO wine_vintages (wine_id, year, alcohol_content, serving_temperature, serving_temperature_max, aging_advice, image_id, approval_status, uploaded_by_user_id, register_date, rating_sum, review_count)
+            VALUES (@WineId, @Year, @AlcoholContent, @ServingTemperature, @ServingTemperatureMax, @AgingAdvice, @ImageId, @ApprovalStatus, @UploadedByUserId, @RegisterDate, 0, 0)
             RETURNING id;
             """;
         const string insertGrapeSql = """
@@ -350,6 +350,7 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
                 firstVintage.Year,
                 firstVintage.AlcoholContent,
                 firstVintage.ServingTemperature,
+                firstVintage.ServingTemperatureMax,
                 firstVintage.AgingAdvice,
                 firstVintage.ImageId,
                 ApprovalStatus = (int)firstVintage.ApprovalStatus,

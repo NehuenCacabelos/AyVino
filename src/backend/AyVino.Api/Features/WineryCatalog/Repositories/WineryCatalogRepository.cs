@@ -68,7 +68,8 @@ public class WineryCatalogRepository(IDbConnectionFactory connectionFactory) : I
 
         const string sql = """
             SELECT id, wine_id AS WineId, year, alcohol_content AS AlcoholContent,
-                   serving_temperature AS ServingTemperature, aging_advice AS AgingAdvice,
+                   serving_temperature AS ServingTemperature, serving_temperature_max AS ServingTemperatureMax,
+                   aging_advice AS AgingAdvice,
                    image_id AS ImageId, approval_status AS ApprovalStatus,
                    register_date AS RegisterDate, rating_sum AS RatingSum, review_count AS ReviewCount
             FROM wine_vintages
@@ -98,6 +99,43 @@ public class WineryCatalogRepository(IDbConnectionFactory connectionFactory) : I
 
         await using var connection = await connectionFactory.CreateConnectionAsync(ct);
         var rows = await connection.QueryAsync<WineryCatalogGrapeRow>(
+            new CommandDefinition(sql, new { Ids = ids }, cancellationToken: ct));
+        return rows.AsList();
+    }
+
+    public async Task<IReadOnlyList<WineryCatalogWinePairingCountRow>> GetPairingCountsByWineIdsAsync(IEnumerable<int> wineIds, CancellationToken ct = default)
+    {
+        var ids = wineIds.ToArray();
+        if (ids.Length == 0) return Array.Empty<WineryCatalogWinePairingCountRow>();
+
+        const string sql = """
+            SELECT wine_id AS WineId, COUNT(*)::int AS Count
+            FROM wine_pairings
+            WHERE wine_id = ANY(@Ids)
+            GROUP BY wine_id;
+            """;
+
+        await using var connection = await connectionFactory.CreateConnectionAsync(ct);
+        var rows = await connection.QueryAsync<WineryCatalogWinePairingCountRow>(
+            new CommandDefinition(sql, new { Ids = ids }, cancellationToken: ct));
+        return rows.AsList();
+    }
+
+    public async Task<IReadOnlyList<WineryCatalogVintageSensoryFlagsRow>> GetManualSensoryFlagsByVintageIdsAsync(IEnumerable<int> vintageIds, CancellationToken ct = default)
+    {
+        var ids = vintageIds.ToArray();
+        if (ids.Length == 0) return Array.Empty<WineryCatalogVintageSensoryFlagsRow>();
+
+        const string sql = """
+            SELECT wine_vintage_id AS WineVintageId,
+                   (oak IS NOT NULL) AS HasOak,
+                   (persistence IS NOT NULL) AS HasPersistence
+            FROM wine_vintage_sensory
+            WHERE wine_vintage_id = ANY(@Ids);
+            """;
+
+        await using var connection = await connectionFactory.CreateConnectionAsync(ct);
+        var rows = await connection.QueryAsync<WineryCatalogVintageSensoryFlagsRow>(
             new CommandDefinition(sql, new { Ids = ids }, cancellationToken: ct));
         return rows.AsList();
     }
@@ -297,7 +335,8 @@ public class WineryCatalogRepository(IDbConnectionFactory connectionFactory) : I
 
         const string sql = """
             SELECT id, wine_id AS WineId, year, alcohol_content AS AlcoholContent,
-                   serving_temperature AS ServingTemperature, aging_advice AS AgingAdvice,
+                   serving_temperature AS ServingTemperature, serving_temperature_max AS ServingTemperatureMax,
+                   aging_advice AS AgingAdvice,
                    image_id AS ImageId, approval_status AS ApprovalStatus,
                    register_date AS RegisterDate, rating_sum AS RatingSum, review_count AS ReviewCount
             FROM wine_vintages

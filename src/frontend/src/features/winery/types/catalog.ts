@@ -4,6 +4,7 @@ export interface WineryCatalogTotalsDto {
   vintagesApproved: number;
   vintagesPending: number;
   vintagesRejected: number;
+  labelsIncomplete: number;
 }
 
 export interface WineryCatalogGrapeDto {
@@ -17,6 +18,7 @@ export interface WineryCatalogVintageDto {
   year?: number | null;
   alcoholContent?: number | null;
   servingTemperature?: number | null;
+  servingTemperatureMax?: number | null;
   agingAdvice?: string | null;
   imageId?: string | null;
   imageUrl?: string | null;
@@ -25,6 +27,7 @@ export interface WineryCatalogVintageDto {
   reviewCount: number;
   registerDate: string;
   grapes: WineryCatalogGrapeDto[];
+  missingData: string[];
 }
 
 export interface WineryCatalogWineDto {
@@ -36,6 +39,8 @@ export interface WineryCatalogWineDto {
   averageRating?: number | null;
   reviewCount: number;
   vintages: WineryCatalogVintageDto[];
+  missingData: string[];
+  isComplete: boolean;
 }
 
 export interface WineryCatalogResponseDto {

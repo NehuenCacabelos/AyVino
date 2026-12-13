@@ -10,12 +10,15 @@ export type CatalogSortOption =
   | 'rating_desc'
   | 'year_desc';
 
+export type CatalogDataStatus = 'All' | 'Incomplete';
+
 export interface CatalogFilterCriteria {
   searchQuery?: string;
   wineType?: string;
   grape?: string;
   year?: string;
   vintageStatus?: string;
+  dataStatus?: CatalogDataStatus;
   sortBy?: CatalogSortOption;
   wineryStatus?: string;
 }
@@ -93,13 +96,40 @@ export function getVintageStatusBadge(
   return { label: 'En revisión', tone: 'amber' };
 }
 
+export type VintageStatusChipTone = 'emerald' | 'amber' | 'neutral' | 'rose';
+
+export interface VintageStatusChip {
+  label: string;
+  tone: VintageStatusChipTone;
+}
+
+/**
+ * Traduce el tipo de vino a su etiqueta en español para tarjetas e interfaces del catálogo.
+ */
+export function getWineTypeSpanish(type?: string | null): string {
+  switch (type?.toLowerCase()) {
+    case 'red':
+      return 'Tinto';
+    case 'white':
+      return 'Blanco';
+    case 'rose':
+      return 'Rosado';
+    case 'sparkling':
+      return 'Espumoso';
+    case 'orange':
+      return 'Naranjo';
+    default:
+      return type || 'Vino';
+  }
+}
+
 /**
  * Genera el resumen de fichas por estado de un vino para exhibir en chips.
  */
 export function getVintageStatusSummary(
-  vintages: WineryCatalogVintageDto[],
+  vintages: readonly { approvalStatus?: string | null }[],
   wineryStatus?: string
-): { label: string; tone: 'emerald' | 'amber' | 'neutral' | 'rose' }[] {
+): VintageStatusChip[] {
   if (!vintages || vintages.length === 0) return [];
 
   const counts = {
@@ -150,6 +180,19 @@ export function getVintageStatusSummary(
 }
 
 /**
+ * Devuelve únicamente las etiquetas que requieren atención de la bodega
+ * (excluye las publicadas de tono emerald).
+ */
+export function getAttentionStatusChips(
+  vintages: readonly { approvalStatus?: string | null }[],
+  wineryStatus?: string
+): VintageStatusChip[] {
+  return getVintageStatusSummary(vintages, wineryStatus).filter(
+    (chip) => chip.tone !== 'emerald'
+  );
+}
+
+/**
  * Filtra y ordena inmutablemente las etiquetas del catálogo en memoria.
  */
 export function filterAndSortCatalogWines(
@@ -162,6 +205,7 @@ export function filterAndSortCatalogWines(
     grape = 'All',
     year = 'All',
     vintageStatus = 'All',
+    dataStatus = 'All',
     sortBy = 'name_asc',
     wineryStatus,
   } = criteria;
@@ -209,6 +253,11 @@ export function filterAndSortCatalogWines(
         return s === vintageStatus.toLowerCase();
       });
       if (!hasStatus) return false;
+    }
+
+    // Filtro por completitud de datos (etiquetas con faltantes en wine o alguna cosecha activa)
+    if (dataStatus === 'Incomplete' && wine.isComplete !== false) {
+      return false;
     }
 
     return true;

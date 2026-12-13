@@ -41,9 +41,10 @@ public record WineryCatalogVintageRow(
     ApprovalStatus ApprovalStatus,
     DateTime RegisterDate,
     decimal RatingSum,
-    int ReviewCount)
+    int ReviewCount,
+    int? ServingTemperatureMax = null)
 {
-    public WineryCatalogVintageRow() : this(0, 0, null, null, null, null, null, ApprovalStatus.Pending, default, 0m, 0) { }
+    public WineryCatalogVintageRow() : this(0, 0, null, null, null, null, null, ApprovalStatus.Pending, default, 0m, 0, null) { }
 }
 
 public record WineryCatalogGrapeRow(
@@ -53,6 +54,21 @@ public record WineryCatalogGrapeRow(
     decimal? Percentage)
 {
     public WineryCatalogGrapeRow() : this(0, 0, string.Empty, null) { }
+}
+
+public record WineryCatalogWinePairingCountRow(
+    int WineId,
+    int Count)
+{
+    public WineryCatalogWinePairingCountRow() : this(0, 0) { }
+}
+
+public record WineryCatalogVintageSensoryFlagsRow(
+    int WineVintageId,
+    bool HasOak,
+    bool HasPersistence)
+{
+    public WineryCatalogVintageSensoryFlagsRow() : this(0, false, false) { }
 }
 
 public record WineryPublicProfileRow(

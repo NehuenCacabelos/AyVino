@@ -11,6 +11,7 @@ public static class WineVintageMappingExtensions
         Year = dto.Year,
         AlcoholContent = dto.AlcoholContent,
         ServingTemperature = dto.ServingTemperature,
+        ServingTemperatureMax = dto.ServingTemperatureMax,
         AgingAdvice = dto.AgingAdvice,
         ApprovalStatus = approvalStatus,
         UploadedByUserId = userId,
@@ -24,6 +25,7 @@ public static class WineVintageMappingExtensions
         Year = dto.Year,
         AlcoholContent = dto.AlcoholContent,
         ServingTemperature = dto.ServingTemperature,
+        ServingTemperatureMax = dto.ServingTemperatureMax,
         AgingAdvice = dto.AgingAdvice
     };
 
@@ -40,5 +42,6 @@ public static class WineVintageMappingExtensions
         vintage.RegisterDate,
         vintage.ReviewCount >= 5 ? Math.Round(vintage.RatingSum / vintage.ReviewCount, 1) : null,
         vintage.ReviewCount,
-        grapes.Select(g => new WineGrapeResponseDto(g.GrapeId, g.Percentage)));
+        grapes.Select(g => new WineGrapeResponseDto(g.GrapeId, g.Percentage)),
+        vintage.ServingTemperatureMax);
 }

@@ -84,14 +84,14 @@ describe('adaptWineryPublicCatalogWineToDashboardWine', () => {
     expect(result.name).toBe('Vino Blanco Genérico');
     expect(result.winery).toBe('Bodega');
     expect(result.region).toBe('Mendoza, Argentina');
-    expect(result.varietal).toBe('Blancos');
+    expect(result.varietal).toBe('Blanco');
     expect(result.vintage).toBe(new Date().getFullYear());
     expect(result.rating).toBe(0);
     expect(result.bottle).toBe('white');
     expect(result.imageUrl).toBeUndefined();
   });
 
-  it('resuelve uva tinto Malbec cuando no hay uvas cargadas ni año en cosechas', () => {
+  it('resuelve el tipo de vino en español cuando no hay uvas cargadas ni año en cosechas', () => {
     const wineNoGrapes: WineryPublicCatalogWineDto = {
       id: 77,
       name: 'Blend Clásico',
@@ -114,7 +114,7 @@ describe('adaptWineryPublicCatalogWineToDashboardWine', () => {
 
     expect(result.id).toBe('77');
     expect(result.wineryId).toBe(5);
-    expect(result.varietal).toBe('Malbec');
+    expect(result.varietal).toBe('Tinto');
     expect(result.vintage).toBe(new Date().getFullYear());
     expect(result.rating).toBe(0);
     expect(result.imageUrl).toBeUndefined();

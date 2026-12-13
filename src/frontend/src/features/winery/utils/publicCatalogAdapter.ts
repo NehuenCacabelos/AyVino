@@ -2,6 +2,7 @@ import type { DashboardWine } from '../../../types/wine';
 import { resolveBottleKind } from '../../../types/wine';
 import { imageUrl } from '../../../lib/image';
 import type { WineryPublicCatalogWineDto } from '../types';
+import { getWineTypeSpanish } from './catalogUtils';
 
 /**
  * Adapta una etiqueta del catálogo público de la bodega (WineryPublicCatalogWineDto)
@@ -37,9 +38,7 @@ export function adaptWineryPublicCatalogWineToDashboardWine(
 
   // 2. Varietal / uva
   const primaryGrape = primaryVintage?.grapes?.[0];
-  const varietal =
-    primaryGrape?.grapeName ||
-    (wine.wineType?.toLowerCase() === 'white' ? 'Blancos' : 'Malbec');
+  const varietal = primaryGrape?.grapeName || getWineTypeSpanish(wine.wineType);
 
   // 3. Cosecha / año
   const validYears = (wine.vintages || [])

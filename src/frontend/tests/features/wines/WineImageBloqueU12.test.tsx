@@ -189,6 +189,47 @@ describe('Bloque U12 - Presentación y Uniformidad de Imágenes de Vinos', () =>
 
       expect(screen.getByTestId('dashboard-card-fallback')).toBeInTheDocument();
     });
+
+    it('usa /vinos/<slug> por defecto y permite sobreescribir el destino con la prop "to"', () => {
+      const { rerender } = render(
+        <MemoryRouter>
+          <DashboardWineCard wine={sampleDashboardWine} />
+        </MemoryRouter>
+      );
+
+      expect(screen.getByRole('link')).toHaveAttribute('href', `/vinos/${sampleDashboardWine.id}`);
+      expect(screen.queryByTestId('dashboard-card-status-chips')).not.toBeInTheDocument();
+
+      rerender(
+        <MemoryRouter>
+          <DashboardWineCard wine={sampleDashboardWine} to="/bodega/vinos/42" statusChips={[]} />
+        </MemoryRouter>
+      );
+
+      expect(screen.getByRole('link')).toHaveAttribute('href', '/bodega/vinos/42');
+      expect(screen.queryByTestId('dashboard-card-status-chips')).not.toBeInTheDocument();
+    });
+
+    it('superpone statusChips sobre el contenedor de imagen cuando se proveen', () => {
+      render(
+        <MemoryRouter>
+          <DashboardWineCard
+            wine={sampleDashboardWine}
+            statusChips={[
+              { label: '1 en revisión', tone: 'amber' },
+              { label: '1 rechazada', tone: 'rose' },
+            ]}
+          />
+        </MemoryRouter>
+      );
+
+      const imageContainer = screen.getByTestId('dashboard-card-image-container');
+      const chipsOverlay = screen.getByTestId('dashboard-card-status-chips');
+      expect(imageContainer).toContainElement(chipsOverlay);
+      expect(chipsOverlay).toHaveClass('pointer-events-none', 'absolute');
+      expect(screen.getByText('1 en revisión')).toBeInTheDocument();
+      expect(screen.getByText('1 rechazada')).toBeInTheDocument();
+    });
   });
 
   describe('4. VaultWineCard (Cava)', () => {

@@ -55,6 +55,7 @@ export interface WineryPublicCatalogVintageDto {
   year?: number | null;
   alcoholContent?: number | null;
   servingTemperature?: number | null;
+  servingTemperatureMax?: number | null;
   agingAdvice?: string | null;
   imageId?: string | null;
   imageUrl?: string | null;

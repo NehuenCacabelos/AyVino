@@ -224,6 +224,37 @@ public class WineDtoValidationTests
         Assert.Equal(!expectedValid, hasError);
     }
 
+    [Theory]
+    [InlineData(-1, false)]
+    [InlineData(0, true)]
+    [InlineData(18, true)]
+    [InlineData(30, true)]
+    [InlineData(31, false)]
+    public void CreateWineVintageRequestDto_ServingTemperatureMax_Range(int tempMax, bool expectedValid)
+    {
+        var dto = ValidVintage() with { ServingTemperatureMax = tempMax };
+        var results = ValidationTestHelper.Validate(dto);
+        var hasError = ValidationTestHelper.HasErrorFor(results, nameof(CreateWineVintageRequestDto.ServingTemperatureMax));
+        Assert.Equal(!expectedValid, hasError);
+    }
+
+    [Theory]
+    [InlineData(-1, false)]
+    [InlineData(0, true)]
+    [InlineData(18, true)]
+    [InlineData(30, true)]
+    [InlineData(31, false)]
+    public void UpdateWineVintageRequestDto_ServingTemperatureMax_Range(int tempMax, bool expectedValid)
+    {
+        var dto = new UpdateWineVintageRequestDto(
+            Year: 2020,
+            ServingTemperature: 16,
+            ServingTemperatureMax: tempMax);
+        var results = ValidationTestHelper.Validate(dto);
+        var hasError = ValidationTestHelper.HasErrorFor(results, nameof(UpdateWineVintageRequestDto.ServingTemperatureMax));
+        Assert.Equal(!expectedValid, hasError);
+    }
+
     [Fact]
     public void CreateWineVintageRequestDto_AgingAdvice_LengthBoundaries()
     {

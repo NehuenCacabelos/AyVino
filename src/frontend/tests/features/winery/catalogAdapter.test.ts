@@ -12,6 +12,8 @@ describe('catalogAdapter', () => {
       sourceType: 'Official',
       averageRating: 4.75,
       reviewCount: 24,
+      missingData: [],
+      isComplete: true,
       vintages: [
         {
           id: 101,
@@ -25,6 +27,7 @@ describe('catalogAdapter', () => {
           averageRating: 4.8,
           reviewCount: 20,
           registerDate: '2026-01-15T10:00:00Z',
+          missingData: [],
           grapes: [
             { grapeId: 1, grapeName: 'Malbec', percentage: 70 },
             { grapeId: 2, grapeName: 'Cabernet Sauvignon', percentage: 30 },
@@ -67,6 +70,8 @@ describe('catalogAdapter', () => {
         wineType: 'Red',
         sourceType: 'Official',
         reviewCount: 0,
+        missingData: ['description'],
+        isComplete: false,
         vintages: [],
       },
       {
@@ -75,6 +80,8 @@ describe('catalogAdapter', () => {
         wineType: 'White',
         sourceType: 'Official',
         reviewCount: 5,
+        missingData: [],
+        isComplete: true,
         vintages: [],
       },
     ];

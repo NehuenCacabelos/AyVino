@@ -26,6 +26,10 @@ export interface WineVintageDetail {
   alcoholContent: string;
   servingTemperature: string;
   agingAdvice: string;
+  alcoholValue?: number | null;
+  servingTemperatureMin?: number | null;
+  servingTemperatureMax?: number | null;
+  rawAgingAdvice?: string | null;
   grapes: WineGrapeRatio[];
 }
 

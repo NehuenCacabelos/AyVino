@@ -149,6 +149,7 @@ public class WineVintageService(
                     });
             }
         }
+        ValidateServingTemperatureRange(dto.ServingTemperature, dto.ServingTemperatureMax);
         await ValidateGrapesAsync(dto.Grapes, ct);
         var grapes = ToWineGrapes(dto.Grapes);
 
@@ -202,6 +203,7 @@ public class WineVintageService(
             }
         }
 
+        ValidateServingTemperatureRange(dto.ServingTemperature, dto.ServingTemperatureMax);
         await ValidateGrapesAsync(dto.Grapes, ct);
         var grapes = ToWineGrapes(dto.Grapes);
 
@@ -310,6 +312,15 @@ public class WineVintageService(
         if (vintage is null || vintage.WineId != wineId)
             throw new NotFoundException($"Vintage with ID {vintageId} not found for wine {wineId}.");
         return vintage;
+    }
+
+    internal static void ValidateServingTemperatureRange(int? min, int? max)
+    {
+        if (max.HasValue && !min.HasValue)
+            throw new ValidationException("Debe indicarse la temperatura mínima de servicio cuando se especifica una máxima.");
+
+        if (max.HasValue && min.HasValue && max.Value < min.Value)
+            throw new ValidationException("La temperatura máxima de servicio no puede ser menor que la mínima.");
     }
 
     private async Task ValidateGrapesAsync(List<WineGrapeRequestDto>? grapes, CancellationToken ct)

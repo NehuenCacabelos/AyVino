@@ -7,7 +7,6 @@ import {
   Clock,
   AlertTriangle,
 } from 'lucide-react';
-import { useAuth } from '../features/auth';
 import {
   useWinery,
   useWineryCatalog,
@@ -30,7 +29,6 @@ import {
  * y catálogo visual de etiquetas registradas a ancho completo.
  */
 export default function WineryDashboardPage() {
-  const { user } = useAuth();
   const { winery } = useWinery();
   const { catalog, isLoading: isCatalogLoading } = useWineryCatalog();
   const navigate = useNavigate();
@@ -204,9 +202,6 @@ export default function WineryDashboardPage() {
                 <span>Fundada en {winery.foundationYear}</span>
               </span>
             )}
-            <span className="text-neutral-500">
-              Administrado por <strong className="text-neutral-300 font-normal">{user?.username}</strong>
-            </span>
           </div>
         </div>
 
@@ -236,20 +231,28 @@ export default function WineryDashboardPage() {
         isLoading={isLoadingPublic || isCatalogLoading}
       />
 
-      {/* 3. Accesos Rápidos Operativos (3 columnas) */}
-      <WineryQuickActions wineryId={winery?.id} isApproved={isApproved} />
+      {/* 3. Accesos Rápidos Operativos */}
+      <WineryQuickActions
+        wineryId={winery?.id}
+        isApproved={isApproved}
+        incompleteCount={catalog?.totals.labelsIncomplete}
+      />
 
       {/* 4. Checklist Institucional */}
       {winery && (
         <WineryChecklistCard winery={winery} winesCount={winesCount} />
       )}
 
-      {/* 5. Etiquetas Registradas (ancho completo con cards de catálogo público) */}
+      {/* 5. Etiquetas Registradas (ancho completo con cards de catálogo de usuario) */}
       <WineryRecentWines
         wines={publicWines}
         isLoading={isCatalogLoading}
         totalCount={winesCount}
         onOpenCreateModal={() => navigate('/bodega/vinos/nuevo')}
+        wineryName={winery?.name}
+        wineryId={winery?.id}
+        regionName={locationName ?? undefined}
+        wineryStatus={winery?.status}
       />
     </div>
   );

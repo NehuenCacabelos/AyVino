@@ -4,6 +4,8 @@ import {
   getMainGrape,
   getVintageStatusBadge,
   getVintageStatusSummary,
+  getAttentionStatusChips,
+  getWineTypeSpanish,
   filterAndSortCatalogWines,
 } from '@/features/winery/utils/catalogUtils';
 import type {
@@ -126,6 +128,58 @@ describe('catalogUtils', () => {
     });
   });
 
+  describe('getAttentionStatusChips', () => {
+    it('devuelve vacío si todas las añadas están publicadas', () => {
+      expect(
+        getAttentionStatusChips(
+          [{ approvalStatus: 'Approved' }, { approvalStatus: 'Approved' }],
+          'Approved'
+        )
+      ).toEqual([]);
+    });
+
+    it('filtra publicadas y conserva pendientes y rechazadas cuando bodega está aprobada', () => {
+      expect(
+        getAttentionStatusChips(
+          [
+            { approvalStatus: 'Approved' },
+            { approvalStatus: 'Pending' },
+            { approvalStatus: 'Rejected' },
+          ],
+          'Approved'
+        )
+      ).toEqual([
+        { label: '1 en revisión', tone: 'amber' },
+        { label: '1 rechazada', tone: 'rose' },
+      ]);
+    });
+
+    it('muestra "borradores" cuando la bodega está Pending', () => {
+      expect(
+        getAttentionStatusChips(
+          [
+            { approvalStatus: 'Approved' },
+            { approvalStatus: 'Pending' },
+            { approvalStatus: 'Pending' },
+          ],
+          'Pending'
+        )
+      ).toEqual([{ label: '2 borradores', tone: 'neutral' }]);
+    });
+  });
+
+  describe('getWineTypeSpanish', () => {
+    it('traduce tipos conocidos al español y conserva fallback', () => {
+      expect(getWineTypeSpanish('Red')).toBe('Tinto');
+      expect(getWineTypeSpanish('White')).toBe('Blanco');
+      expect(getWineTypeSpanish('Rose')).toBe('Rosado');
+      expect(getWineTypeSpanish('Sparkling')).toBe('Espumoso');
+      expect(getWineTypeSpanish('Orange')).toBe('Naranjo');
+      expect(getWineTypeSpanish('Dessert')).toBe('Dessert');
+      expect(getWineTypeSpanish(null)).toBe('Vino');
+    });
+  });
+
   describe('filterAndSortCatalogWines', () => {
     const sampleWines: WineryCatalogWineDto[] = [
       {
@@ -135,6 +189,8 @@ describe('catalogUtils', () => {
         sourceType: 'Official',
         averageRating: 4.2,
         reviewCount: 10,
+        missingData: [],
+        isComplete: true,
         vintages: [
           {
             id: 10,
@@ -142,6 +198,7 @@ describe('catalogUtils', () => {
             approvalStatus: 'Approved',
             reviewCount: 5,
             registerDate: '',
+            missingData: [],
             grapes: [{ grapeId: 1, grapeName: 'Malbec', percentage: 100 }],
           },
         ],
@@ -153,6 +210,8 @@ describe('catalogUtils', () => {
         sourceType: 'Official',
         averageRating: 4.8,
         reviewCount: 20,
+        missingData: ['oak', 'persistence'],
+        isComplete: false,
         vintages: [
           {
             id: 20,
@@ -160,6 +219,7 @@ describe('catalogUtils', () => {
             approvalStatus: 'Pending',
             reviewCount: 0,
             registerDate: '',
+            missingData: ['oak', 'persistence'],
             grapes: [{ grapeId: 2, grapeName: 'Chardonnay', percentage: 100 }],
           },
         ],
@@ -193,6 +253,47 @@ describe('catalogUtils', () => {
       const result = filterAndSortCatalogWines(sampleWines, { sortBy: 'year_desc' });
       expect(result[0].name).toBe('Altos Chardonnay'); // 2022 vs 2018
       expect(result[1].name).toBe('Zuelo Malbec');
+    });
+
+    it('filtra etiquetas con datos pendientes y lo combina con tipo y uva', () => {
+      const extraIncompleteRed: WineryCatalogWineDto = {
+        id: 3,
+        name: 'Reserva Malbec Pendiente',
+        wineType: 'Red',
+        sourceType: 'Official',
+        averageRating: 4.4,
+        reviewCount: 4,
+        missingData: ['image'],
+        isComplete: false,
+        vintages: [
+          {
+            id: 30,
+            year: 2021,
+            approvalStatus: 'Approved',
+            reviewCount: 4,
+            registerDate: '',
+            missingData: ['image'],
+            grapes: [{ grapeId: 1, grapeName: 'Malbec', percentage: 100 }],
+          },
+        ],
+      };
+
+      const winesWithBoth = [...sampleWines, extraIncompleteRed];
+
+      const onlyIncomplete = filterAndSortCatalogWines(winesWithBoth, {
+        dataStatus: 'Incomplete',
+      });
+      expect(onlyIncomplete.map((w) => w.name)).toEqual([
+        'Altos Chardonnay',
+        'Reserva Malbec Pendiente',
+      ]);
+
+      const incompleteRedMalbec = filterAndSortCatalogWines(winesWithBoth, {
+        dataStatus: 'Incomplete',
+        wineType: 'Red',
+        grape: 'Malbec',
+      });
+      expect(incompleteRedMalbec.map((w) => w.name)).toEqual(['Reserva Malbec Pendiente']);
     });
   });
 });

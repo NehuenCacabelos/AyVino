@@ -9,7 +9,7 @@ namespace AyVino.Api.Features.Wines.Repositories;
 public class WineVintageRepository(IDbConnectionFactory connectionFactory) : IWineVintageRepository
 {
     private const string SelectColumns = """
-        id, wine_id, year, alcohol_content, serving_temperature, aging_advice, image_id AS ImageId,
+        id, wine_id, year, alcohol_content, serving_temperature, serving_temperature_max AS ServingTemperatureMax, aging_advice, image_id AS ImageId,
         approval_status, uploaded_by_user_id, register_date, rating_sum, review_count
         """;
 
@@ -29,6 +29,7 @@ public class WineVintageRepository(IDbConnectionFactory connectionFactory) : IWi
     {
         const string sql = """
             SELECT wv.id, wv.wine_id, wv.year, wv.alcohol_content, wv.serving_temperature,
+                   wv.serving_temperature_max AS ServingTemperatureMax,
                    wv.aging_advice, wv.image_id AS ImageId, wv.approval_status, wv.uploaded_by_user_id,
                    wv.register_date, wv.rating_sum, wv.review_count
             FROM wine_vintages wv
@@ -63,6 +64,7 @@ public class WineVintageRepository(IDbConnectionFactory connectionFactory) : IWi
     {
         const string sql = """
             SELECT wv.id, wv.wine_id, wv.year, wv.alcohol_content, wv.serving_temperature,
+                   wv.serving_temperature_max AS ServingTemperatureMax,
                    wv.aging_advice, wv.image_id AS ImageId, wv.approval_status, wv.uploaded_by_user_id,
                    wv.register_date, wv.rating_sum, wv.review_count
             FROM wine_vintages wv
@@ -111,8 +113,8 @@ public class WineVintageRepository(IDbConnectionFactory connectionFactory) : IWi
         await using var transaction = await connection.BeginTransactionAsync(ct);
 
         const string insertVintageSql = """
-            INSERT INTO wine_vintages (wine_id, year, alcohol_content, serving_temperature, aging_advice, image_id, approval_status, uploaded_by_user_id, register_date, rating_sum, review_count)
-            VALUES (@WineId, @Year, @AlcoholContent, @ServingTemperature, @AgingAdvice, @ImageId, @ApprovalStatus, @UploadedByUserId, @RegisterDate, 0, 0)
+            INSERT INTO wine_vintages (wine_id, year, alcohol_content, serving_temperature, serving_temperature_max, aging_advice, image_id, approval_status, uploaded_by_user_id, register_date, rating_sum, review_count)
+            VALUES (@WineId, @Year, @AlcoholContent, @ServingTemperature, @ServingTemperatureMax, @AgingAdvice, @ImageId, @ApprovalStatus, @UploadedByUserId, @RegisterDate, 0, 0)
             RETURNING id;
             """;
 
@@ -123,6 +125,7 @@ public class WineVintageRepository(IDbConnectionFactory connectionFactory) : IWi
                 vintage.Year,
                 vintage.AlcoholContent,
                 vintage.ServingTemperature,
+                vintage.ServingTemperatureMax,
                 vintage.AgingAdvice,
                 vintage.ImageId,
                 ApprovalStatus = (int)vintage.ApprovalStatus,
@@ -154,6 +157,7 @@ public class WineVintageRepository(IDbConnectionFactory connectionFactory) : IWi
             SET year = @Year,
                 alcohol_content = @AlcoholContent,
                 serving_temperature = @ServingTemperature,
+                serving_temperature_max = @ServingTemperatureMax,
                 aging_advice = @AgingAdvice
             WHERE id = @Id;
             """;
@@ -173,6 +177,7 @@ public class WineVintageRepository(IDbConnectionFactory connectionFactory) : IWi
                 vintage.Year,
                 vintage.AlcoholContent,
                 vintage.ServingTemperature,
+                vintage.ServingTemperatureMax,
                 vintage.AgingAdvice
             }, transaction: transaction, cancellationToken: ct));
 
