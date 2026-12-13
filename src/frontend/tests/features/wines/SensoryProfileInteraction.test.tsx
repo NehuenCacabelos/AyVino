@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import WineDetailView from '@/features/wines/components/WineDetailView';
 import * as sensoryApi from '@/features/wines/api/sensoryApi';
 import * as wineApi from '@/features/winery/api/wineApi';
+import * as pairingsApi from '@/features/winery/api/wineryWinePairingsApi';
 import type { EditorialWine } from '@/features/wines/data/editorialWines';
 import type { WineResponseDto, WineVintageResponseDto } from '@/features/winery';
 
@@ -244,6 +245,9 @@ describe('SensoryProfileInteraction', () => {
       ...mockWine,
       id: '',
       name: '',
+      description: '',
+      imageUrl: '',
+      pairings: [],
       vintages: [],
     };
 
@@ -299,6 +303,9 @@ describe('SensoryProfileInteraction', () => {
       ...mockWine,
       id: '',
       name: '',
+      description: '',
+      imageUrl: '',
+      pairings: [],
       vintages: [],
     };
 
@@ -338,7 +345,10 @@ describe('SensoryProfileInteraction', () => {
     fireEvent.focus(searchInput);
     fireEvent.click(await screen.findByRole('option', { name: /malbec/i }));
     fireEvent.click(screen.getByRole('button', { name: /publicar etiqueta/i }));
-    expect(await screen.findByText('Perfil sensorial incompleto')).toBeInTheDocument();
+    expect(await screen.findByText('Datos incompletos')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Todavía falta cargar: Descripción, Foto, Graduación, Guarda, Maridajes, Crianza, Persistencia\./i)
+    ).toBeInTheDocument();
 
     // 3. Elegir "Completar ahora" -> aparece el Alert con pendientes
     fireEvent.click(screen.getByRole('button', { name: /completar ahora/i }));
@@ -393,6 +403,9 @@ describe('SensoryProfileInteraction', () => {
       ...mockWine,
       id: '',
       name: '',
+      description: '',
+      imageUrl: '',
+      pairings: [],
       vintages: [],
     };
 
@@ -414,13 +427,18 @@ describe('SensoryProfileInteraction', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /publicar etiqueta/i }));
 
-    expect(await screen.findByText('Perfil sensorial incompleto')).toBeInTheDocument();
+    expect(await screen.findByText('Datos incompletos')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Todavía falta cargar: Descripción, Foto, Graduación, Guarda, Maridajes, Crianza, Persistencia. Podés completarlos ahora o publicar igual y seguir después: el vino va a quedar marcado como incompleto en tu catálogo.'
+      )
+    ).toBeInTheDocument();
     expect(wineApi.createWine).not.toHaveBeenCalled();
 
     // Botón "Completar ahora" cierra el diálogo sin publicar
     fireEvent.click(screen.getByRole('button', { name: /completar ahora/i }));
     await waitFor(() => {
-      expect(screen.queryByText('Perfil sensorial incompleto')).not.toBeInTheDocument();
+      expect(screen.queryByText('Datos incompletos')).not.toBeInTheDocument();
     });
     expect(wineApi.createWine).not.toHaveBeenCalled();
 
@@ -434,7 +452,7 @@ describe('SensoryProfileInteraction', () => {
     });
   });
 
-  it('publica directo sin abrir Dialog cuando no hay ejes pendientes en alta', async () => {
+  it('publica directo sin abrir Dialog cuando todos los datos opcionales están completos en alta', async () => {
     vi.mocked(wineApi.createWine).mockResolvedValue({ id: 505 } as unknown as WineResponseDto);
     vi.mocked(wineApi.getWineVintages).mockResolvedValue([
       { id: 601, wineId: 505, year: 2022 } as unknown as WineVintageResponseDto,
@@ -449,11 +467,17 @@ describe('SensoryProfileInteraction', () => {
         { key: 'persistence', value: null, source: 'None', calculatedValue: null },
       ],
     });
+    vi.mocked(pairingsApi.getPairingsCatalog).mockResolvedValue([
+      { id: 1, name: 'Asado criollo', category: 'Meat' },
+    ]);
 
     const emptyWine: EditorialWine = {
       ...mockWine,
       id: '',
       name: '',
+      description: '',
+      imageUrl: '',
+      pairings: [],
       vintages: [],
     };
 
@@ -483,6 +507,23 @@ describe('SensoryProfileInteraction', () => {
       { timeout: 1500 }
     );
 
+    // Completar descripción, foto, graduación, guarda, maridajes, crianza y persistencia
+    fireEvent.change(screen.getByLabelText(/Descripción del vino/i), {
+      target: { value: 'Etiqueta con datos completos.' },
+    });
+    const fileInput = screen.getByLabelText('Subir foto de botella');
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['img'], 'botella.png', { type: 'image/png' })] },
+    });
+    fireEvent.change(screen.getByLabelText(/Graduación alcohólica/i), {
+      target: { value: '14,2' },
+    });
+    fireEvent.change(screen.getByLabelText(/Tiempo de guarda/i), {
+      target: { value: '10' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Asado criollo/i }));
+
     // Completar manualmente Crianza y Persistencia
     fireEvent.change(screen.getByLabelText(/ajustar crianza/i), { target: { value: '3.5' } });
     fireEvent.change(screen.getByLabelText(/ajustar persistencia/i), { target: { value: '4.2' } });
@@ -496,7 +537,7 @@ describe('SensoryProfileInteraction', () => {
     await waitFor(() => {
       expect(wineApi.createWine).toHaveBeenCalledTimes(1);
     });
-    expect(screen.queryByText('Perfil sensorial incompleto')).not.toBeInTheDocument();
+    expect(screen.queryByText('Datos incompletos')).not.toBeInTheDocument();
     // Asegurar que la fruta calculada NO se persistió como manual
     expect(sensoryApi.updateVintageSensory).toHaveBeenCalledWith(
       505,

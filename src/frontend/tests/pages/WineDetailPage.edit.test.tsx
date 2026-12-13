@@ -249,9 +249,11 @@ describe('Modo Editar Vino (Paso 2)', () => {
 
     const nameInput = await screen.findByDisplayValue('Enzo Bianchi Gran Corte');
     fireEvent.change(nameInput, { target: { value: 'Enzo Bianchi Sin Uvas Editado' } });
+    fireEvent.change(screen.getByLabelText(/Descripción del vino/i), { target: { value: '' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Guardar edición/i }));
 
+    expect(screen.queryByText('Datos incompletos')).not.toBeInTheDocument();
     await waitFor(() => {
       expect(wineApi.updateWine).toHaveBeenCalledWith(
         101,

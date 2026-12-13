@@ -58,6 +58,7 @@ import {
   getTypeSensoryFallback,
   type SensoryAttribute,
 } from '../utils/sensoryUtils';
+import { getMissingWineData } from '../utils/wineCompletenessUtils';
 import {
   previewSensory,
   updateVintageSensory,
@@ -402,7 +403,7 @@ export default function WineDetailView({
   const grapesSectionRef = useRef<HTMLDivElement>(null);
   const isSubmittingRef = useRef<boolean>(false);
   const [isPublished, setIsPublished] = useState<boolean>(false);
-  const [isIncompleteSensoryDialogOpen, setIsIncompleteSensoryDialogOpen] = useState<boolean>(false);
+  const [isIncompleteDataDialogOpen, setIsIncompleteDataDialogOpen] = useState<boolean>(false);
   const [showSensoryPendingAlert, setShowSensoryPendingAlert] = useState<boolean>(false);
 
   // Estados de vista
@@ -997,7 +998,7 @@ export default function WineDetailView({
   // ==========================================
   const handlePublish = async (options?: {
     confirmNewLabel?: boolean;
-    skipIncompleteSensoryCheck?: boolean;
+    skipIncompleteDataCheck?: boolean;
   }) => {
     if (isSubmittingRef.current || isSaving) return;
     const confirmNewLabel = options?.confirmNewLabel ?? false;
@@ -1064,14 +1065,14 @@ export default function WineDetailView({
       return;
     }
 
-    // Aviso de confirmación solo en alta cuando faltan ejes sensoriales (manual o calculado)
+    // Aviso de confirmación solo en alta cuando faltan datos opcionales del vino/cosecha
     if (
       isNewMode &&
       !confirmNewLabel &&
-      !options?.skipIncompleteSensoryCheck &&
-      pendingSensoryAxes.length > 0
+      !options?.skipIncompleteDataCheck &&
+      missingWineData.length > 0
     ) {
-      setIsIncompleteSensoryDialogOpen(true);
+      setIsIncompleteDataDialogOpen(true);
       return;
     }
 
@@ -1413,6 +1414,27 @@ export default function WineDetailView({
   }, [sensoryAttributes]);
 
   const pendingSensoryAxes = getPendingSensoryAxes(sensoryAttributes);
+
+  const activeTechnicalResolution = useMemo(
+    () => resolveVintageTechnicalPayload(activeVintageDraft, draftType),
+    [activeVintageDraft, draftType]
+  );
+
+  const hasActiveVintageImage = Boolean(
+    activeVintageDraft.imageFile ||
+      (!activeVintageDraft.imageRemoved &&
+        (activeVintageDraft.previewUrl || activeVintage.imageUrl))
+  );
+
+  const missingWineData = getMissingWineData({
+    description: draftDescription,
+    hasImage: hasActiveVintageImage,
+    hasAlcohol: activeTechnicalResolution.alcoholValidation.value != null,
+    hasServing: activeTechnicalResolution.servingValidation.minNum != null,
+    hasAging: Boolean(activeTechnicalResolution.resolvedAgingAdvice),
+    pairingsCount: draftPairings.length,
+    pendingSensoryKeys: pendingSensoryAxes.map((axis) => axis.key),
+  });
 
   // Inicializar borradores de cosechas a partir de wine.vintages
   const initVintageDrafts = () => {
@@ -3694,12 +3716,12 @@ export default function WineDetailView({
           />
         )}
 
-        {/* Confirmación al publicar con perfil sensorial incompleto (solo en alta) */}
-        {isIncompleteSensoryDialogOpen && (
+        {/* Confirmación al publicar con datos incompletos (solo en alta) */}
+        {isIncompleteDataDialogOpen && (
           <Dialog
-            open={isIncompleteSensoryDialogOpen}
-            onClose={() => setIsIncompleteSensoryDialogOpen(false)}
-            aria-labelledby="incomplete-sensory-dialog-title"
+            open={isIncompleteDataDialogOpen}
+            onClose={() => setIsIncompleteDataDialogOpen(false)}
+            aria-labelledby="incomplete-data-dialog-title"
             slotProps={{
               transition: { timeout: 0 },
               paper: {
@@ -3712,21 +3734,26 @@ export default function WineDetailView({
               },
             }}
           >
-            <DialogTitle id="incomplete-sensory-dialog-title" sx={{ fontFamily: 'serif', fontWeight: 600 }}>
-              Perfil sensorial incompleto
+            <DialogTitle id="incomplete-data-dialog-title" sx={{ fontFamily: 'serif', fontWeight: 600 }}>
+              Datos incompletos
             </DialogTitle>
             <DialogContent>
               <Typography sx={{ fontSize: '0.875rem', color: '#d4d4d4', lineHeight: 1.6 }}>
-                {`Todavía falta cargar: ${pendingSensoryAxes.map((a) => a.label).join(', ')}. Podés completarlos ahora o publicar igual y ajustarlos más adelante.`}
+                {`Todavía falta cargar: ${missingWineData.map((d) => d.label).join(', ')}. Podés completarlos ahora o publicar igual y seguir después: el vino va a quedar marcado como incompleto en tu catálogo.`}
               </Typography>
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
               <Button
                 variant="outlined"
                 onClick={() => {
-                  setIsIncompleteSensoryDialogOpen(false);
-                  setShowSensoryPendingAlert(true);
-                  sensorySectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+                  setIsIncompleteDataDialogOpen(false);
+                  const hasPendingSensory = missingWineData.some(
+                    (d) => d.key === 'oak' || d.key === 'persistence'
+                  );
+                  if (hasPendingSensory) {
+                    setShowSensoryPendingAlert(true);
+                    sensorySectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+                  }
                 }}
                 sx={{ color: '#e5e5e5', borderColor: 'rgba(255,255,255,0.2)' }}
               >
@@ -3735,8 +3762,8 @@ export default function WineDetailView({
               <Button
                 variant="contained"
                 onClick={() => {
-                  setIsIncompleteSensoryDialogOpen(false);
-                  void handlePublish({ skipIncompleteSensoryCheck: true });
+                  setIsIncompleteDataDialogOpen(false);
+                  void handlePublish({ skipIncompleteDataCheck: true });
                 }}
                 sx={{ bgcolor: '#6e1a24', '&:hover': { bgcolor: '#85222e' } }}
               >
