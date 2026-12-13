@@ -5,6 +5,15 @@ import WineryNavbar from '@/features/winery/components/WineryNavbar';
 import type { WineryResponseDto } from '@/features/winery/types';
 
 const mockLogout = vi.fn().mockResolvedValue(undefined);
+const mockNavigate = vi.fn();
+
+vi.mock('react-router-dom', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-router-dom')>();
+  return {
+    ...actual,
+    useNavigate: () => mockNavigate,
+  };
+});
 
 vi.mock('@/features/auth', () => ({
   useAuth: () => ({
@@ -95,34 +104,64 @@ describe('WineryNavbar Component', () => {
     expect(screen.queryByText('Oficial')).not.toBeInTheDocument();
   });
 
-  it('abre el menú desplegable institucional con exactamente 3 opciones y sin "Explorar como usuario"', async () => {
+  it('abre el menú desplegable MUI de bodega al hacer clic en el logo, muestra cabecera a /bodega/perfil, estado Aprobada y sin Ver perfil público', async () => {
     renderComponent();
 
     const menuTrigger = screen.getByRole('button', { name: /abrir menú de bodega/i });
     fireEvent.click(menuTrigger);
 
-    await waitFor(() => {
-      expect(screen.getByText('Bodega El Terruño')).toBeInTheDocument();
-      expect(screen.getByText('alberto@bodegaelterruno.com')).toBeInTheDocument();
-    });
+    const menu = await screen.findByRole('menu');
+    expect(menu).toBeInTheDocument();
 
-    // Enlaces permitidos dentro del dropdown
-    expect(screen.getByRole('link', { name: /configuración de bodega/i })).toHaveAttribute(
+    const headerItem = screen.getByRole('menuitem', { name: /bodega el terruño/i });
+    expect(headerItem).toHaveAttribute('href', '/bodega/perfil');
+    expect(screen.getByText('Aprobada')).toBeInTheDocument();
+    expect(screen.getByText('alberto@bodegaelterruno.com')).toBeInTheDocument();
+
+    expect(screen.getByRole('menuitem', { name: /configuración de bodega/i })).toHaveAttribute(
       'href',
       '/bodega/configuracion'
     );
-    expect(screen.getByRole('link', { name: /ver perfil público/i })).toHaveAttribute(
-      'href',
-      '/bodegas/42'
-    );
-    expect(screen.getByRole('button', { name: /cerrar sesión/i })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /cerrar sesión/i })).toBeInTheDocument();
 
-    // Debe haberse eliminado "Explorar como usuario"
+    // No debe existir "Ver perfil público" ni opciones de usuario
+    expect(screen.queryByText(/ver perfil público/i)).not.toBeInTheDocument();
     expect(screen.queryByText('Explorar como usuario')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /explorar como usuario/i })).not.toBeInTheDocument();
   });
 
-  it('el menú móvil no contiene "Explorar catálogo", "Explorar como usuario", "Reclamar vinos" ni "Maridaje"', async () => {
+  it('muestra el chip "En revisión" en Pending y "Rechazada" en Rejected dentro del desplegable', async () => {
+    const { rerender } = render(
+      <MemoryRouter initialEntries={['/bodega/dashboard']}>
+        <WineryNavbar />
+      </MemoryRouter>
+    );
+
+    currentWinery = { ...currentWinery, status: 'Pending' };
+    rerender(
+      <MemoryRouter initialEntries={['/bodega/dashboard']}>
+        <WineryNavbar />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /abrir menú de bodega/i }));
+    const pendingMenu = await screen.findByRole('menu');
+    expect(pendingMenu).toHaveTextContent('En revisión');
+
+    fireEvent.keyDown(pendingMenu, { key: 'Escape' });
+
+    currentWinery = { ...currentWinery, status: 'Rejected' };
+    rerender(
+      <MemoryRouter initialEntries={['/bodega/dashboard']}>
+        <WineryNavbar />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /abrir menú de bodega/i }));
+    const rejectedMenu = await screen.findByRole('menu');
+    expect(rejectedMenu).toHaveTextContent('Rechazada');
+  });
+
+  it('el menú móvil no contiene "Explorar catálogo", "Explorar como usuario", "Ver perfil público", "Reclamar vinos" ni "Maridaje"', async () => {
     renderComponent();
 
     const mobileToggle = screen.getByRole('button', { name: /abrir navegación móvil/i });
@@ -134,21 +173,23 @@ describe('WineryNavbar Component', () => {
 
     expect(screen.queryByText('Explorar catálogo')).not.toBeInTheDocument();
     expect(screen.queryByText('Explorar como usuario')).not.toBeInTheDocument();
+    expect(screen.queryByText(/ver perfil público/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^reclamar vinos$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^maridaje$/i })).not.toBeInTheDocument();
   });
 
-  it('ejecuta el cierre de sesión al hacer clic en Cerrar sesión', async () => {
+  it('ejecuta el cierre de sesión al hacer clic en Cerrar sesión y navega a "/"', async () => {
     renderComponent();
 
     const menuTrigger = screen.getByRole('button', { name: /abrir menú de bodega/i });
     fireEvent.click(menuTrigger);
 
-    const logoutBtn = screen.getByRole('button', { name: /cerrar sesión/i });
+    const logoutBtn = await screen.findByRole('menuitem', { name: /cerrar sesión/i });
     fireEvent.click(logoutBtn);
 
     await waitFor(() => {
       expect(mockLogout).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true });
     });
   });
 });

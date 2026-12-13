@@ -1,6 +1,7 @@
 export { default as WineryLayout } from './WineryLayout';
 export { default as WineryAppShell } from './WineryAppShell';
 export { default as WineryNavbar } from './WineryNavbar';
+export { default as WineryProfileMenu } from './WineryProfileMenu';
 export { default as WineryTopBar } from './WineryTopBar';
 export { default as WineryPublicLayout } from './WineryPublicLayout';
 export { default as WineryStatusBanner } from './WineryStatusBanner';
