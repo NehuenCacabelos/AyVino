@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
+import Badge from '@mui/material/Badge';
 import { Plus, Sparkles, ArrowUpRight } from 'lucide-react';
+import { useClaimCandidatesCount } from '../hooks';
 
 export interface WineryQuickActionsProps {
   wineryId?: number;
@@ -12,6 +14,7 @@ export interface WineryQuickActionsProps {
  */
 export default function WineryQuickActions({ wineryId, isApproved }: WineryQuickActionsProps) {
   const canViewPublicProfile = Boolean(isApproved && wineryId);
+  const { count: claimCount } = useClaimCandidatesCount(wineryId, canViewPublicProfile);
 
   const actions = [
     {
@@ -92,25 +95,60 @@ export default function WineryQuickActions({ wineryId, isApproved }: WineryQuick
             );
           }
 
+          const isClaimCard = act.to === '/bodega/reclamar';
+          const showClaimBadge = isClaimCard && claimCount > 0;
+          const footerLabel = showClaimBadge
+            ? `${claimCount} para revisar`
+            : 'Ingresar';
+
+          const iconBox = (
+            <div
+              className={`w-9 h-9 rounded-xl flex items-center justify-center border shadow-sm transition-colors ${
+                act.color === 'rose'
+                  ? 'bg-rose-950/30 border-rose-900/40 text-rose-300 group-hover:bg-rose-950/50'
+                  : act.color === 'amber'
+                    ? 'bg-amber-950/30 border-amber-900/40 text-amber-300 group-hover:bg-amber-950/50'
+                    : 'bg-stone-900 border-white/10 text-neutral-300 group-hover:bg-stone-800'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+            </div>
+          );
+
           return (
             <Link
               key={act.title}
               to={act.to}
+              aria-label={
+                showClaimBadge
+                  ? `Reclamar vinos comunitarios, ${claimCount} para revisar`
+                  : undefined
+              }
               className="group p-5 rounded-2xl bg-[#121015] border border-white/10 hover:border-white/20 transition-all flex flex-col justify-between shadow-lg hover:-translate-y-0.5 duration-200"
             >
               <div>
                 <div className="flex items-center justify-between mb-4">
-                  <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center border shadow-sm transition-colors ${
-                      act.color === 'rose'
-                        ? 'bg-rose-950/30 border-rose-900/40 text-rose-300 group-hover:bg-rose-950/50'
-                        : act.color === 'amber'
-                          ? 'bg-amber-950/30 border-amber-900/40 text-amber-300 group-hover:bg-amber-950/50'
-                          : 'bg-stone-900 border-white/10 text-neutral-300 group-hover:bg-stone-800'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                  </div>
+                  {showClaimBadge ? (
+                    <Badge
+                      badgeContent={claimCount}
+                      max={99}
+                      sx={{
+                        '& .MuiBadge-badge': {
+                          bgcolor: '#e11d48',
+                          color: '#ffffff',
+                          fontWeight: 700,
+                          fontSize: '0.68rem',
+                          minWidth: 18,
+                          height: 18,
+                          px: 0.5,
+                        },
+                      }}
+                    >
+                      {iconBox}
+                    </Badge>
+                  ) : (
+                    iconBox
+                  )}
                   <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-500">
                     {act.badge}
                   </span>
@@ -125,7 +163,7 @@ export default function WineryQuickActions({ wineryId, isApproved }: WineryQuick
               </div>
 
               <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-xs font-mono uppercase tracking-wider text-neutral-400 group-hover:text-neutral-200">
-                <span>Ingresar</span>
+                <span>{footerLabel}</span>
                 <span className="transition-transform group-hover:translate-x-1">→</span>
               </div>
             </Link>

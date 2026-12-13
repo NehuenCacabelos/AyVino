@@ -38,5 +38,11 @@ Documentación viva de los ajustes de interfaz en el área de bodega (`/bodega/*
   - `WineryCatalogBottleSilhouette.tsx` se mantiene porque es importado por `WineryClaimCandidateCard.tsx` y `WineryVintageCard.tsx`.
   - `getVintageYearsRange` y `getMainGrape` en `catalogUtils.ts` se conservan sin eliminar.
 
+## Aviso de vinos para reclamar
+
+- **`useClaimCandidatesCount`** (`features/winery/hooks/useClaimCandidatesCount.ts`, reexportado en `hooks/index.ts` y `features/winery/index.ts`): consulta silenciosamente `getClaimCandidates(wineryId)` únicamente cuando `enabled && Boolean(wineryId)` (bodega aprobada), evitando 403 en bodegas pendientes o rechazadas. Ante fallos devuelve `0` en silencio y protege contra actualizaciones tras desmontar.
+- **`WineryQuickActions`**: en la card `"Reclamar vinos comunitarios"`, cuando `count > 0`, muestra un `Badge` de MUI (`max={99}`, fondo `#e11d48`, texto blanco) sobre el ícono, reemplaza el pie `"Ingresar"` por `"{count} para revisar"` y asigna `aria-label="Reclamar vinos comunitarios, {count} para revisar"`. Sin candidatos o sin aprobación, la card conserva el aspecto previo.
+
+
 
 
