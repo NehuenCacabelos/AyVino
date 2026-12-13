@@ -43,6 +43,13 @@ Documentación viva de los ajustes de interfaz en el área de bodega (`/bodega/*
 - **`useClaimCandidatesCount`** (`features/winery/hooks/useClaimCandidatesCount.ts`, reexportado en `hooks/index.ts` y `features/winery/index.ts`): consulta silenciosamente `getClaimCandidates(wineryId)` únicamente cuando `enabled && Boolean(wineryId)` (bodega aprobada), evitando 403 en bodegas pendientes o rechazadas. Ante fallos devuelve `0` en silencio y protege contra actualizaciones tras desmontar.
 - **`WineryQuickActions`**: en la card `"Reclamar vinos comunitarios"`, cuando `count > 0`, muestra un `Badge` de MUI (`max={99}`, fondo `#e11d48`, texto blanco) sobre el ícono, reemplaza el pie `"Ingresar"` por `"{count} para revisar"` y asigna `aria-label="Reclamar vinos comunitarios, {count} para revisar"`. Sin candidatos o sin aprobación, la card conserva el aspecto previo.
 
+## Navegación de retorno y estado en la URL
+
+- **Estado de filtros y página en URL (`WineryCatalogPage.tsx`)**: los filtros y paginación se leen y escriben exclusivamente desde `useSearchParams` (eliminando el estado interno duplicado) usando los query params `q`, `tipo`, `uva`, `anio`, `estado`, `orden` y `pagina`. Los valores por defecto se omiten de la URL, las actualizaciones utilizan `{ replace: true }`, cambiar cualquier filtro/orden/búsqueda vuelve a página `1`, los valores inválidos o fuera de rango se ignoran hacia sus valores por defecto, y la redirección de `?action=new` / `?nuevo=1` se conserva intacta.
+- **Botón `"← Volver"` en modo dueño (`WineDetailView.tsx`)**: en `ownerMode` (tanto en `/bodega/vinos/:id`, `/bodega/vinos/nuevo` como en `/admin/vinos/:wineId`), el enlace fijo anterior se reemplazó por un botón `"← Volver"` que vuelve con `navigate(-1)` cuando existe historial previo en la aplicación (`useLocation().key !== 'default'`), o navega a `ownerBackTo` al acceder por URL directa. La rama no `ownerMode` permanece sin modificaciones.
+- **Publicación sin regreso al formulario (`WineDetailView.tsx`)**: tanto el alta de etiqueta nueva (`created.id`) como la confirmación de agregar cosecha a una etiqueta existente (`confirmAddVintage.existingWineId`) ejecutan `navigate('/bodega/vinos/<id>', { replace: true })` para que presionar `"← Volver"` desde el detalle creado no reingrese al formulario `/bodega/vinos/nuevo`.
+
+
 
 
 

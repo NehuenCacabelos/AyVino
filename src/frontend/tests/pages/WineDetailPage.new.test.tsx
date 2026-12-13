@@ -491,7 +491,7 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     fireEvent.change(nameInput, { target: { value: 'Borrador sin publicar' } });
 
     // Intentar navegar hacia atrás
-    const backLink = screen.getByText(/← Volver a explorar/i);
+    const backLink = screen.getByRole('button', { name: /← Volver/i });
     fireEvent.click(backLink);
 
     // Se solicita confirmación

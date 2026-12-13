@@ -121,7 +121,8 @@ describe('AdminWineEditPage (Bloque 10)', () => {
     });
 
     expect(screen.queryByRole('heading', { name: /acceso denegado/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /volver a explorar/i })).toHaveAttribute('href', '/admin/vinos');
+    const backBtn = screen.getByRole('button', { name: /← volver/i });
+    expect(backBtn).toBeInTheDocument();
 
     const editBtn = screen.getByRole('button', { name: /editar vino/i });
     fireEvent.click(editBtn);
@@ -194,5 +195,25 @@ describe('AdminWineEditPage (Bloque 10)', () => {
     });
 
     expect(screen.getByRole('link', { name: /volver al catálogo/i })).toHaveAttribute('href', '/admin/vinos');
+  });
+
+  it('el botón "← Volver" en /admin/vinos/:wineId regresa a /admin/vinos al entrar por URL directa', async () => {
+    vi.mocked(wineApi.getWineById).mockResolvedValue(mockOfficialWine);
+
+    render(
+      <MemoryRouter initialEntries={['/admin/vinos/101']}>
+        <Routes>
+          <Route path="/admin/vinos/:wineId" element={<AdminWineEditPage />} />
+          <Route path="/admin/vinos" element={<div>Listado Admin Vinos</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Enzo Bianchi Gran Corte' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /← volver/i }));
+    expect(await screen.findByText('Listado Admin Vinos')).toBeInTheDocument();
   });
 });

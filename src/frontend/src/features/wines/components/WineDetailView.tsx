@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import {
   BookmarkPlus,
   Share2,
@@ -391,6 +391,7 @@ export default function WineDetailView({
 }: WineDetailViewProps) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const routeLocation = useLocation();
   const [searchParams] = useSearchParams();
   const outletCtx = useOutletContext<AppOutletContext | null>();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1138,7 +1139,7 @@ export default function WineDetailView({
         }
       }
 
-      navigate(`/bodega/vinos/${created.id}`);
+      navigate(`/bodega/vinos/${created.id}`, { replace: true });
     } catch (err: unknown) {
       const maybeAxios = err as {
         response?: {
@@ -1262,7 +1263,7 @@ export default function WineDetailView({
       }
 
       setConfirmAddVintage(null);
-      navigate(`/bodega/vinos/${confirmAddVintage.existingWineId}`);
+      navigate(`/bodega/vinos/${confirmAddVintage.existingWineId}`, { replace: true });
     } catch (err: unknown) {
       const maybeAxios = err as { response?: { data?: { detail?: string } } };
       showToast(maybeAxios?.response?.data?.detail || 'No se pudo agregar la cosecha a la etiqueta existente.');
@@ -1800,12 +1801,19 @@ export default function WineDetailView({
         {/* Navegación de Retorno Minimalista */}
         <div className="mb-8">
           {ownerMode ? (
-            <Link
-              to={ownerBackTo}
-              className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-neutral-400 hover:text-white transition-colors"
+            <button
+              type="button"
+              onClick={() => {
+                if (routeLocation.key !== 'default') {
+                  navigate(-1);
+                } else {
+                  navigate(ownerBackTo);
+                }
+              }}
+              className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-neutral-400 hover:text-white transition-colors cursor-pointer"
             >
-              ← Volver a explorar
-            </Link>
+              ← Volver
+            </button>
           ) : (
             <button
               type="button"

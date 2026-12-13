@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import WineryCatalogPage from '@/pages/WineryCatalogPage';
 import * as wineryModule from '@/features/winery';
 import type {
@@ -257,6 +257,101 @@ describe('WineryCatalogPage', () => {
     );
 
     expect(mockNavigate).toHaveBeenCalledWith('/bodega/vinos/nuevo', { replace: true });
+  });
+
+  it('lee filtros y página inicial desde ?tipo=Red&pagina=2 en la URL', () => {
+    const manyRedWines = Array.from({ length: 14 }, (_, idx) => ({
+      ...mockCatalog.wines[0],
+      id: 400 + idx,
+      wineType: 'Red',
+      name: `Malbec ${String(idx + 1).padStart(2, '0')}`,
+    }));
+    const mixedWines = [
+      ...manyRedWines,
+      {
+        ...mockCatalog.wines[1],
+        id: 500,
+        wineType: 'White',
+        name: 'Blanco Fuera de Filtro',
+      },
+    ];
+
+    vi.mocked(wineryModule.useWineryCatalog).mockReturnValue({
+      ...mockUseCatalog,
+      catalog: {
+        ...mockCatalog,
+        wines: mixedWines,
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/bodega/vinos?tipo=Red&pagina=2']}>
+        <WineryCatalogPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByLabelText(/Filtrar por tipo/i)).toHaveValue('Red');
+    expect(screen.getByText('Página 2 de 2 (14 etiquetas)')).toBeInTheDocument();
+    expect(screen.getByText('Malbec 13')).toBeInTheDocument();
+    expect(screen.queryByText('Blanco Fuera de Filtro')).not.toBeInTheDocument();
+  });
+
+  it('actualiza la URL al cambiar filtros sin valores por defecto y vuelve a página 1', () => {
+    const manyWines = Array.from({ length: 14 }, (_, idx) => ({
+      ...mockCatalog.wines[0],
+      id: 600 + idx,
+      wineType: idx === 13 ? 'White' : 'Red',
+      name: `Etiqueta ${String(idx + 1).padStart(2, '0')}`,
+    }));
+
+    vi.mocked(wineryModule.useWineryCatalog).mockReturnValue({
+      ...mockUseCatalog,
+      catalog: {
+        ...mockCatalog,
+        wines: manyWines,
+      },
+    });
+
+    let currentSearch = '';
+    function SearchSpy() {
+      const location = useLocation();
+      currentSearch = location.search;
+      return null;
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/bodega/vinos?pagina=2']}>
+        <SearchSpy />
+        <WineryCatalogPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Página 2 de 2 (14 etiquetas)')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Filtrar por tipo/i), {
+      target: { value: 'White' },
+    });
+
+    expect(currentSearch).toBe('?tipo=White');
+    expect(screen.getByText('Etiqueta 14')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Restablecer/i }));
+    expect(currentSearch).toBe('');
+  });
+
+  it('ignora parámetros inválidos en la URL aplicando valores por defecto sin error', () => {
+    render(
+      <MemoryRouter initialEntries={['/bodega/vinos?tipo=Inexistente&uva=UvaFalsa&anio=abc&estado=NoValido&orden=raro&pagina=xyz']}>
+        <WineryCatalogPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByLabelText(/Filtrar por tipo/i)).toHaveValue('All');
+    expect(screen.getByLabelText(/Filtrar por uva/i)).toHaveValue('All');
+    expect(screen.getByLabelText(/Filtrar por año/i)).toHaveValue('All');
+    expect(screen.getByLabelText(/Filtrar por estado de añada/i)).toHaveValue('All');
+    expect(screen.getByLabelText(/Ordenar etiquetas/i)).toHaveValue('name_asc');
+    expect(screen.getByText('Enzo Bianchi Gran Corte')).toBeInTheDocument();
   });
 
   it('soporta ordenamiento y paginación de 12 etiquetas por página', () => {
