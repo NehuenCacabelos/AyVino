@@ -31,5 +31,12 @@ La vista `/cava` ([CavaPage.tsx](../../src/frontend/src/pages/CavaPage.tsx)) fue
 - Selector de cantidad de botellas a descontar del stock. Cuando el stock llega a `0`, el vino se retira inmediatamente de la grilla con notificación.
 - **Control de reseñas duplicadas**: consulta `getMyVintageReview(vintageId)`. Si el usuario ya calificó esa añada previamente, muestra su reseña en modo solo lectura con el mismo formato de `WineDetailView` y descorcha el stock sin enviar ni sobrescribir la calificación existente.
 
+### 6. Modal de Alta de Vino / Botella (`QuickAddBottleModal`)
+- Adaptado a dos contextos mediante `mode: 'cava' | 'catalog'`:
+  - **`mode="cava"`**: título `"Agregar botella a mi cava"`, selector de cantidad `- 1 +` en MUI, sin switch redundante, botón `"Guardar en mi cava"`. Disparado desde `+ Agregar botella` en `VaultHeader`.
+  - **`mode="catalog"`**: título `"Cargar nuevo vino al catálogo"`, oculta el banner de catálogo, pre-carga `initialName` desde la búsqueda sin resultados (`?q=...`), muestra el `Switch` `"Sumar también a mi cava personal"` (desplegando el selector de cantidad recién al activarlo) y botón `"Cargar vino"` / `"Cargar y sumar a cava"`.
+- **Prevención de duplicados**: verifica `/wines/check-duplicate` y, ante coincidencia exacta de etiqueta, bodega y añada, bloquea la creación de un nuevo registro y vincula directamente al vino existente (impactando únicamente el stock en `user_cellar`).
+- Rediseñado íntegramente con MUI (`Dialog` con `borderRadius: '8px'`, `Autocomplete`, `TextField`, `ToggleButtonGroup` para tipo de vino, dropzone compacto con thumbnail y botones rectangulares con `borderRadius: '6px'`).
+
 ## Tests
-- Suite unitaria en `src/frontend/tests/cavaComponents.test.tsx` (5 tests con Vitest + Testing Library).
+- Suite unitaria en `src/frontend/tests/cavaComponents.test.tsx` (10 tests con Vitest + Testing Library).

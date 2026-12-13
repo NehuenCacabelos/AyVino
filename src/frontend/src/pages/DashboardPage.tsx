@@ -1346,7 +1346,8 @@ export default function DashboardPage() {
       {/* Modal de Alta Rápida e Ingreso a Cava */}
       <QuickAddBottleModal
         isOpen={isCreateModalOpen}
-        initialName={createInitialName}
+        mode={activeCellarWine ? 'cava' : 'catalog'}
+        initialName={createInitialName || searchParams.get('q') || ''}
         initialWine={activeCellarWine}
         showToast={showNotification}
         onClose={handleCloseQuickAdd}

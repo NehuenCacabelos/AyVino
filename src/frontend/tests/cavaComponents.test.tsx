@@ -7,18 +7,42 @@ import VaultHeader from '../src/features/cava/components/VaultHeader';
 import VaultVitals from '../src/features/cava/components/VaultVitals';
 import VaultTabs from '../src/features/cava/components/VaultTabs';
 import VaultLogbookModule from '../src/features/cava/components/VaultLogbookModule';
+import QuickAddBottleModal from '../src/features/cava/components/QuickAddBottleModal';
 import CavaUncorkDialog from '../src/features/cava/components/CavaUncorkDialog';
 import DashboardWineCard from '../src/features/dashboard/components/DashboardWineCard';
 import type { CellarVitals, CellarWine } from '../src/features/cava/types';
 import type { DashboardWine } from '../src/types/wine';
 
 const mockGetMyVintageReview = vi.fn();
+const mockApiGet = vi.fn();
+const mockApiPost = vi.fn();
 
 vi.mock('../src/features/wines', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/features/wines')>();
   return {
     ...actual,
     getMyVintageReview: (...args: unknown[]) => mockGetMyVintageReview(...args),
+  };
+});
+
+vi.mock('../src/services/apiClient', () => ({
+  apiClient: {
+    get: (...args: unknown[]) => mockApiGet(...args),
+    post: (...args: unknown[]) => mockApiPost(...args),
+    put: vi.fn(),
+  },
+}));
+
+vi.mock('../src/features/cava/api/grapesCatalogCache', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/features/cava/api/grapesCatalogCache')>();
+  return {
+    ...actual,
+    fetchGrapesCatalogOnce: () =>
+      Promise.resolve([
+        { id: 1, name: 'Malbec', colorType: 'Red' },
+        { id: 2, name: 'Sauvignon Blanc', colorType: 'White' },
+        { id: 3, name: 'Pinot Grigio', colorType: 'Rose' },
+      ]),
   };
 });
 
@@ -33,6 +57,8 @@ function renderWithTheme(ui: React.ReactElement) {
 describe('Cava refactored components', () => {
   beforeEach(() => {
     mockGetMyVintageReview.mockReset();
+    mockApiGet.mockReset();
+    mockApiPost.mockReset();
   });
 
   it('VaultHeader renders dynamic user title and updated subtitle', () => {
@@ -44,7 +70,7 @@ describe('Cava refactored components', () => {
       screen.getByText(/Aquí podrás llevar el registro de las botellas en tu poder/i)
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Ingresar Lote \/ Botella/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Agregar botella/i }));
     expect(onAdd).toHaveBeenCalledTimes(1);
   });
 
@@ -288,5 +314,139 @@ describe('Cava refactored components', () => {
     expect(screen.getByRole('heading', { name: /Historial de descorches/i })).toBeInTheDocument();
     const link = screen.getByRole('link', { name: /Ver 1 nota registrada/i });
     expect(link).toHaveAttribute('href', '/perfil/nehuen?tab=historial');
+  });
+
+  it('QuickAddBottleModal in cava mode shows quantity stepper, hides switch and catalog banner', () => {
+    renderWithTheme(
+      <QuickAddBottleModal isOpen mode="cava" onClose={vi.fn()} />
+    );
+
+    expect(screen.getByRole('heading', { name: /Agregar botella a mi cava/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Explorar en Catálogo/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId('quickadd-units-value')).toHaveTextContent('1');
+    expect(screen.queryByLabelText(/Sumar también a mi cava personal/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Guardar en mi cava/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText(/Aumentar cantidad de botellas/i));
+    expect(screen.getByTestId('quickadd-units-value')).toHaveTextContent('2');
+  });
+
+  it('QuickAddBottleModal deduplicates autocomplete suggestions and displays vintage year', async () => {
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/wines/search') {
+        return Promise.resolve({
+          data: [
+            { id: 1, name: 'Santa Julia Cuvee', wineryName: 'Santa Julia', regionName: 'Mendoza', vintage: 2016, grapeName: 'Malbec' },
+            { id: 2, name: 'Santa Julia Cuvee', wineryName: 'Santa Julia', regionName: 'Mendoza', vintage: 2016, grapeName: 'Malbec' },
+            { id: 3, name: 'Santa Julia Cuvee', wineryName: 'Santa Julia', regionName: 'Mendoza', vintage: 2018, grapeName: 'Malbec' },
+          ],
+        });
+      }
+      return Promise.resolve({ data: [] });
+    });
+
+    renderWithTheme(<QuickAddBottleModal isOpen mode="cava" onClose={vi.fn()} />);
+
+    const input = screen.getByLabelText(/Nombre de la etiqueta/i);
+    fireEvent.change(input, { target: { value: 'santa julia' } });
+
+    await waitFor(() => {
+      expect(screen.getByText('Santa Julia Cuvee · 2016')).toBeInTheDocument();
+    });
+    expect(screen.getAllByText('Santa Julia Cuvee · 2016')).toHaveLength(1);
+    expect(screen.getByText('Santa Julia Cuvee · 2018')).toBeInTheDocument();
+  });
+
+  it('QuickAddBottleModal in catalog mode pre-fills initialName, hides banner, and toggles quantity with switch', () => {
+    renderWithTheme(
+      <QuickAddBottleModal isOpen mode="catalog" initialName="san" onClose={vi.fn()} />
+    );
+
+    expect(screen.getByRole('heading', { name: /Cargar nuevo vino al catálogo/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Explorar en Catálogo/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Nombre de la etiqueta/i)).toHaveValue('san');
+    expect(screen.queryByTestId('quickadd-units-value')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Cargar vino$/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText(/Sumar también a mi cava personal/i));
+    expect(screen.getByTestId('quickadd-units-value')).toHaveTextContent('1');
+    expect(screen.getByRole('button', { name: /Cargar y sumar a cava/i })).toBeInTheDocument();
+  });
+
+  it('QuickAddBottleModal blocks creating a duplicate when exact label+winery+vintage exists', async () => {
+    const currentVintage = new Date().getFullYear() - 3;
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/wines/check-duplicate') {
+        return Promise.resolve({
+          data: {
+            hasMatch: true,
+            matchedWine: {
+              id: 99,
+              name: 'San Felipe',
+              wineryNameText: 'La Rural',
+              wineType: 'Red',
+              sourceType: 'Official',
+              averageRating: 4.2,
+              reviewCount: 12,
+            },
+            existingYears: [currentVintage],
+          },
+        });
+      }
+      return Promise.resolve({ data: [] });
+    });
+
+    renderWithTheme(
+      <QuickAddBottleModal isOpen mode="cava" onClose={vi.fn()} />
+    );
+
+    fireEvent.change(screen.getByLabelText(/Nombre de la etiqueta/i), { target: { value: 'San Felipe' } });
+    fireEvent.change(screen.getByLabelText(/Bodega productora/i), { target: { value: 'La Rural' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Guardar en mi cava/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Este vino ya existe en el catálogo/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('button', { name: /Crear como nuevo vino/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Vincular y guardar en cava/i })).toBeInTheDocument();
+  });
+
+  it('QuickAddBottleModal translates wine type chips to Spanish, filters grapes by type, and clamps future vintage', async () => {
+    const currentYear = new Date().getFullYear();
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/wines/search') {
+        return Promise.resolve({
+          data: [
+            { id: 10, name: 'Chandon Extra Brut', wineryName: 'Chandon', regionName: 'Mendoza', vintage: 2021, wineType: 'Sparkling' },
+            { id: 11, name: 'Rosé de Verano', wineryName: 'Norton', regionName: 'Mendoza', vintage: 2022, wineType: 'Rosé' },
+          ],
+        });
+      }
+      return Promise.resolve({ data: [] });
+    });
+
+    renderWithTheme(<QuickAddBottleModal isOpen mode="cava" onClose={vi.fn()} />);
+
+    // 1. Spanish chips in autocomplete
+    fireEvent.change(screen.getByLabelText(/Nombre de la etiqueta/i), { target: { value: 'chan' } });
+    await waitFor(() => {
+      expect(screen.getByText('Espumante')).toBeInTheDocument();
+      expect(screen.getByText('Rosado')).toBeInTheDocument();
+    });
+
+    // 2. Switching from Tinto (Malbec selected) to Blanco clears incompatible grape
+    const grapeInput = screen.getByLabelText(/Uva principal/i);
+    await waitFor(() => {
+      expect(grapeInput).toHaveValue('Malbec');
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Blanco' }));
+    expect(grapeInput).toHaveValue('');
+
+    // 3. Future vintage year is clamped to currentYear
+    const vintageInput = screen.getByLabelText(/Añada \(Cosecha\)/i);
+    expect(vintageInput).toHaveAttribute('max', String(currentYear));
+    fireEvent.change(vintageInput, { target: { value: String(currentYear + 5) } });
+    expect(vintageInput).toHaveValue(currentYear);
   });
 });

@@ -63,8 +63,8 @@ export default function VaultHeader({ userName = 'Usuario', onAddBottle }: Vault
           onClick={onAddBottle}
           sx={{
             px: 2.5,
-            py: 1.25,
-            borderRadius: 2,
+            py: 1.15,
+            borderRadius: '6px',
             fontWeight: 600,
             fontSize: { xs: '0.8rem', sm: '0.875rem' },
             border: '1px solid rgba(244, 63, 94, 0.3)',
@@ -75,7 +75,7 @@ export default function VaultHeader({ userName = 'Usuario', onAddBottle }: Vault
             },
           }}
         >
-          Ingresar Lote / Botella
+          Agregar botella
         </Button>
       </Stack>
     </Box>

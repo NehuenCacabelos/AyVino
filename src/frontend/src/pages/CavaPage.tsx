@@ -797,6 +797,7 @@ export default function CavaPage() {
       {/* 3. Modales Interactivos */}
       <QuickAddBottleModal
         isOpen={isQuickAddOpen}
+        mode="cava"
         onClose={() => setIsQuickAddOpen(false)}
         onAddBottle={handleAddBottle}
         showToast={showNotification}
