@@ -48,7 +48,9 @@ public class WineServiceAuthorizationTests
             Description: "Notas especiadas",
             WineType: "Red",
             LocationId: 1,
-            FirstVintage: new CreateWineVintageRequestDto(Year: 2021)
+            FirstVintage: new CreateWineVintageRequestDto(
+                Year: 2021,
+                Grapes: wineryId.HasValue ? [new WineGrapeRequestDto(GrapeId: 1, Percentage: 100)] : null)
         );
 
     private static UpdateWineRequestDto UpdateWineDto(int? wineryId, string name = "Gran Corte Modificado") =>
@@ -102,7 +104,10 @@ public class WineServiceAuthorizationTests
         var locationRepo = Substitute.For<ILocationRepository>();
         locationRepo.ExistsByIdAsync(1, Arg.Any<CancellationToken>()).Returns(true);
 
-        var service = new WineService(wineRepo, wineryRepo, locationRepo, Substitute.For<IGrapeRepository>());
+        var grapeRepo = Substitute.For<IGrapeRepository>();
+        grapeRepo.ExistsByIdAsync(1, Arg.Any<CancellationToken>()).Returns(true);
+
+        var service = new WineService(wineRepo, wineryRepo, locationRepo, grapeRepo);
         var actor = new Actor(10, AppRoles.Winery);
 
         // Act
@@ -135,7 +140,10 @@ public class WineServiceAuthorizationTests
         var locationRepo = Substitute.For<ILocationRepository>();
         locationRepo.ExistsByIdAsync(1, Arg.Any<CancellationToken>()).Returns(true);
 
-        var service = new WineService(wineRepo, wineryRepo, locationRepo, Substitute.For<IGrapeRepository>());
+        var grapeRepo = Substitute.For<IGrapeRepository>();
+        grapeRepo.ExistsByIdAsync(1, Arg.Any<CancellationToken>()).Returns(true);
+
+        var service = new WineService(wineRepo, wineryRepo, locationRepo, grapeRepo);
         var actor = new Actor(10, AppRoles.Winery);
 
         // Act
@@ -183,7 +191,10 @@ public class WineServiceAuthorizationTests
         var locationRepo = Substitute.For<ILocationRepository>();
         locationRepo.ExistsByIdAsync(1, Arg.Any<CancellationToken>()).Returns(true);
 
-        var service = new WineService(wineRepo, wineryRepo, locationRepo, Substitute.For<IGrapeRepository>());
+        var grapeRepo = Substitute.For<IGrapeRepository>();
+        grapeRepo.ExistsByIdAsync(1, Arg.Any<CancellationToken>()).Returns(true);
+
+        var service = new WineService(wineRepo, wineryRepo, locationRepo, grapeRepo);
         var actor = new Actor(99, AppRoles.Admin);
 
         // Act
@@ -468,7 +479,10 @@ public class WineServiceAuthorizationTests
         var locationRepo = Substitute.For<ILocationRepository>();
         locationRepo.ExistsByIdAsync(1, Arg.Any<CancellationToken>()).Returns(true);
 
-        var service = new WineService(wineRepo, wineryRepo, locationRepo, Substitute.For<IGrapeRepository>());
+        var grapeRepo = Substitute.For<IGrapeRepository>();
+        grapeRepo.ExistsByIdAsync(1, Arg.Any<CancellationToken>()).Returns(true);
+
+        var service = new WineService(wineRepo, wineryRepo, locationRepo, grapeRepo);
         var actor = new Actor(99, AppRoles.Admin);
 
         // Act

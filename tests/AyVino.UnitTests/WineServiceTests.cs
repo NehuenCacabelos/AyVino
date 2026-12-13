@@ -172,6 +172,146 @@ public class WineServiceTests
     }
 
     [Fact]
+    public async Task CreateAsync_OfficialWine_WithoutYear_ThrowsValidationException()
+    {
+        var fakeWineRepo = new FakeWineRepository();
+        var fakeWineryRepo = new FakeWineryRepository { ExistingWineryId = 10 };
+        var service = new WineService(fakeWineRepo, fakeWineryRepo, new FakeLocationRepository(), new FakeGrapeRepository { ExistingGrapeId = 5 });
+
+        var wineDto = new CreateWineRequestDto(
+            Name: "Malbec Sin Año",
+            WineType: "Red",
+            FirstVintage: new CreateWineVintageRequestDto(
+                Year: null,
+                Grapes: [new WineGrapeRequestDto(GrapeId: 5, Percentage: 100)]),
+            WineryId: 10
+        );
+
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            service.CreateAsync(wineDto, new Actor(1, AppRoles.Admin)));
+    }
+
+    [Theory]
+    [InlineData(1700)]
+    [InlineData(2200)]
+    public async Task CreateAsync_OfficialWine_YearOutOfRange_ThrowsValidationException(int invalidYear)
+    {
+        var fakeWineRepo = new FakeWineRepository();
+        var fakeWineryRepo = new FakeWineryRepository { ExistingWineryId = 10 };
+        var service = new WineService(fakeWineRepo, fakeWineryRepo, new FakeLocationRepository(), new FakeGrapeRepository { ExistingGrapeId = 5 });
+
+        var wineDto = new CreateWineRequestDto(
+            Name: "Malbec Año Inválido",
+            WineType: "Red",
+            FirstVintage: new CreateWineVintageRequestDto(
+                Year: invalidYear,
+                Grapes: [new WineGrapeRequestDto(GrapeId: 5, Percentage: 100)]),
+            WineryId: 10
+        );
+
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            service.CreateAsync(wineDto, new Actor(1, AppRoles.Admin)));
+    }
+
+    [Fact]
+    public async Task CreateAsync_OfficialWine_WithoutGrapes_ThrowsValidationException()
+    {
+        var fakeWineRepo = new FakeWineRepository();
+        var fakeWineryRepo = new FakeWineryRepository { ExistingWineryId = 10 };
+        var service = new WineService(fakeWineRepo, fakeWineryRepo, new FakeLocationRepository(), new FakeGrapeRepository { ExistingGrapeId = 5 });
+
+        var dtoNullGrapes = new CreateWineRequestDto(
+            Name: "Malbec Sin Uva",
+            WineType: "Red",
+            FirstVintage: new CreateWineVintageRequestDto(Year: 2021, Grapes: null),
+            WineryId: 10
+        );
+        var dtoEmptyGrapes = dtoNullGrapes with
+        {
+            FirstVintage = new CreateWineVintageRequestDto(Year: 2021, Grapes: [])
+        };
+
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            service.CreateAsync(dtoNullGrapes, new Actor(1, AppRoles.Admin)));
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            service.CreateAsync(dtoEmptyGrapes, new Actor(1, AppRoles.Admin)));
+    }
+
+    [Theory]
+    [InlineData(60)]
+    [InlineData(120)]
+    public async Task CreateAsync_OfficialWine_GrapePercentageSumNot100_ThrowsValidationException(decimal percentage)
+    {
+        var fakeWineRepo = new FakeWineRepository();
+        var fakeWineryRepo = new FakeWineryRepository { ExistingWineryId = 10 };
+        var fakeGrapeRepo = new FakeGrapeRepository { ExistingGrapeIds = [5, 6] };
+        var service = new WineService(fakeWineRepo, fakeWineryRepo, new FakeLocationRepository(), fakeGrapeRepo);
+
+        var wineDto = new CreateWineRequestDto(
+            Name: "Corte Incorrecto",
+            WineType: "Red",
+            FirstVintage: new CreateWineVintageRequestDto(
+                Year: 2021,
+                Grapes: [new WineGrapeRequestDto(GrapeId: 5, Percentage: percentage)]),
+            WineryId: 10
+        );
+
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            service.CreateAsync(wineDto, new Actor(1, AppRoles.Admin)));
+    }
+
+    [Fact]
+    public async Task CreateAsync_OfficialWine_MultipleGrapesSumming100_Succeeds()
+    {
+        var fakeWineRepo = new FakeWineRepository();
+        var fakeWineryRepo = new FakeWineryRepository { ExistingWineryId = 10 };
+        var fakeGrapeRepo = new FakeGrapeRepository { ExistingGrapeIds = [5, 6, 7] };
+        var service = new WineService(fakeWineRepo, fakeWineryRepo, new FakeLocationRepository(), fakeGrapeRepo);
+
+        var wineDto = new CreateWineRequestDto(
+            Name: "Gran Corte Tres Cepas",
+            WineType: "Red",
+            FirstVintage: new CreateWineVintageRequestDto(
+                Year: 2021,
+                Grapes:
+                [
+                    new WineGrapeRequestDto(GrapeId: 5, Percentage: 33.33m),
+                    new WineGrapeRequestDto(GrapeId: 6, Percentage: 33.33m),
+                    new WineGrapeRequestDto(GrapeId: 7, Percentage: 33.34m)
+                ]),
+            WineryId: 10
+        );
+
+        var result = await service.CreateAsync(wineDto, new Actor(1, AppRoles.Admin));
+
+        Assert.NotNull(result);
+        Assert.Equal("Gran Corte Tres Cepas", result.Name);
+        Assert.Equal(3, fakeWineRepo.CapturedGrapes?.Count);
+    }
+
+    [Fact]
+    public async Task CreateAsync_CommunityWine_WithoutYearOrGrapes_Succeeds()
+    {
+        var fakeWineRepo = new FakeWineRepository();
+        var service = new WineService(fakeWineRepo, new FakeWineryRepository(), new FakeLocationRepository(), new FakeGrapeRepository());
+
+        var wineDto = new CreateWineRequestDto(
+            Name: "Vino Artesanal de Barrio",
+            WineType: "Red",
+            WineryId: null,
+            WineryNameText: "Productor Local",
+            FirstVintage: new CreateWineVintageRequestDto(Year: null, Grapes: null)
+        );
+
+        var result = await service.CreateAsync(wineDto, new Actor(7, AppRoles.User));
+
+        Assert.NotNull(result);
+        Assert.Equal(SourceType.Community.ToString(), result.SourceType);
+        Assert.Null(fakeWineRepo.CapturedFirstVintage?.Year);
+        Assert.Empty(fakeWineRepo.CapturedGrapes ?? []);
+    }
+
+    [Fact]
     public async Task UpdateAsync_WineExists_MapsToEntityAndReturnsUpdatedResponseDto()
     {
         // Arrange
@@ -607,6 +747,7 @@ public class WineServiceTests
     private sealed class FakeGrapeRepository : IGrapeRepository
     {
         public int? ExistingGrapeId { get; set; }
+        public HashSet<int> ExistingGrapeIds { get; init; } = [];
 
         public Task<Grape?> GetByIdAsync(int id, CancellationToken ct = default) =>
             Task.FromResult<Grape?>(null);
@@ -624,7 +765,7 @@ public class WineServiceTests
             Task.FromResult(true);
 
         public Task<bool> ExistsByIdAsync(int id, CancellationToken ct = default) =>
-            Task.FromResult(ExistingGrapeId == id);
+            Task.FromResult(ExistingGrapeId == id || ExistingGrapeIds.Contains(id));
     }
 
     #endregion

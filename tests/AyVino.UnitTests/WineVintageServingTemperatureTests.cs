@@ -49,6 +49,7 @@ public class WineVintageServingTemperatureTests
             SourceType = SourceType.Official
         });
         _vintageRepo.GetAllByWineIdAsync(100, Arg.Any<CancellationToken>()).Returns([]);
+        _grapeRepo.ExistsByIdAsync(1, Arg.Any<CancellationToken>()).Returns(true);
     }
 
     [Fact]
@@ -57,7 +58,7 @@ public class WineVintageServingTemperatureTests
         var dto = new CreateWineRequestDto(
             Name: "Malbec Test",
             WineType: "Red",
-            FirstVintage: new CreateWineVintageRequestDto(Year: 2022, ServingTemperature: null, ServingTemperatureMax: 18),
+            FirstVintage: new CreateWineVintageRequestDto(Year: 2022, ServingTemperature: null, ServingTemperatureMax: 18, Grapes: [new WineGrapeRequestDto(1, 100)]),
             WineryId: 10);
 
         await Assert.ThrowsAsync<ValidationException>(() =>
@@ -70,7 +71,7 @@ public class WineVintageServingTemperatureTests
         var dto = new CreateWineRequestDto(
             Name: "Malbec Test",
             WineType: "Red",
-            FirstVintage: new CreateWineVintageRequestDto(Year: 2022, ServingTemperature: 18, ServingTemperatureMax: 16),
+            FirstVintage: new CreateWineVintageRequestDto(Year: 2022, ServingTemperature: 18, ServingTemperatureMax: 16, Grapes: [new WineGrapeRequestDto(1, 100)]),
             WineryId: 10);
 
         await Assert.ThrowsAsync<ValidationException>(() =>
@@ -92,7 +93,7 @@ public class WineVintageServingTemperatureTests
         var dtoRange = new CreateWineRequestDto(
             Name: "Malbec Test",
             WineType: "Red",
-            FirstVintage: new CreateWineVintageRequestDto(Year: 2022, ServingTemperature: 16, ServingTemperatureMax: 18),
+            FirstVintage: new CreateWineVintageRequestDto(Year: 2022, ServingTemperature: 16, ServingTemperatureMax: 18, Grapes: [new WineGrapeRequestDto(1, 100)]),
             WineryId: 10);
 
         await _wineService.CreateAsync(dtoRange, new Actor(1, AppRoles.Admin));
@@ -103,7 +104,7 @@ public class WineVintageServingTemperatureTests
         var dtoSingle = new CreateWineRequestDto(
             Name: "Malbec Test",
             WineType: "Red",
-            FirstVintage: new CreateWineVintageRequestDto(Year: 2023, ServingTemperature: 16, ServingTemperatureMax: null),
+            FirstVintage: new CreateWineVintageRequestDto(Year: 2023, ServingTemperature: 16, ServingTemperatureMax: null, Grapes: [new WineGrapeRequestDto(1, 100)]),
             WineryId: 10);
 
         await _wineService.CreateAsync(dtoSingle, new Actor(1, AppRoles.Admin));

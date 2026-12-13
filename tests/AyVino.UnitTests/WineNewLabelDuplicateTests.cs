@@ -103,6 +103,8 @@ public class WineNewLabelDuplicateTests
             .Returns(CreateApprovedWinery(10, 5));
         locationRepo.ExistsByIdAsync(1, Arg.Any<CancellationToken>()).Returns(true);
 
+        grapeRepo.ExistsByIdAsync(1, Arg.Any<CancellationToken>()).Returns(true);
+
         bool? capturedConfirmNewLabel = null;
         wineRepo.CreateWithFirstVintageAsync(
             Arg.Any<Wine>(),
@@ -118,7 +120,9 @@ public class WineNewLabelDuplicateTests
         var request = new CreateWineRequestDto(
             Name: "Cordero con piel de lobo",
             WineType: "Red",
-            FirstVintage: new CreateWineVintageRequestDto(Year: 2022),
+            FirstVintage: new CreateWineVintageRequestDto(
+                Year: 2022,
+                Grapes: [new WineGrapeRequestDto(GrapeId: 1, Percentage: 100)]),
             WineryId: 10,
             LocationId: 1,
             ConfirmNewLabel: true);

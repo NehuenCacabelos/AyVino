@@ -91,8 +91,11 @@ public class WineService(
             approvalStatus = ApprovalStatus.Pending;
         }
 
+        if (dto.WineryId.HasValue)
+            ValidateOfficialFirstVintage(dto.FirstVintage);
+
         WineVintageService.ValidateServingTemperatureRange(dto.FirstVintage.ServingTemperature, dto.FirstVintage.ServingTemperatureMax);
-        await ValidateGrapesAsync(dto.FirstVintage.Grapes, ct);
+        await ValidateGrapesAsync(dto.FirstVintage.Grapes, requireExactSum100: dto.WineryId.HasValue, ct);
         var grapes = ToWineGrapes(dto.FirstVintage.Grapes);
         var sourceType = dto.WineryId.HasValue ? SourceType.Official : SourceType.Community;
 
@@ -235,7 +238,20 @@ public class WineService(
         return parsedType;
     }
 
-    private async Task ValidateGrapesAsync(List<WineGrapeRequestDto>? grapes, CancellationToken ct)
+    // Exige año y al menos una uva únicamente para altas oficiales de bodega; el alta comunitaria conserva campos opcionales.
+    private static void ValidateOfficialFirstVintage(CreateWineVintageRequestDto firstVintage)
+    {
+        if (!firstVintage.Year.HasValue)
+            throw new ValidationException("El año de la primera cosecha es obligatorio para vinos oficiales.");
+
+        if (firstVintage.Year.Value is < 1800 or > 2100)
+            throw new ValidationException("El año de la primera cosecha debe estar entre 1800 y 2100.");
+
+        if (firstVintage.Grapes is not { Count: > 0 })
+            throw new ValidationException("Debe indicar al menos una uva para vinos oficiales.");
+    }
+
+    private async Task ValidateGrapesAsync(List<WineGrapeRequestDto>? grapes, bool requireExactSum100, CancellationToken ct)
     {
         if (grapes is not { Count: > 0 }) return;
 
@@ -251,8 +267,15 @@ public class WineService(
         }
 
         var total = grapes.Sum(g => g.Percentage ?? 0);
-        if (total > 100)
+        if (requireExactSum100)
+        {
+            if (Math.Abs(total - 100m) > 0.01m)
+                throw new ValidationException("La suma de los porcentajes de las uvas debe ser 100% para vinos oficiales.");
+        }
+        else if (total > 100)
+        {
             throw new ValidationException("The sum of the grape percentages cannot exceed 100%.");
+        }
     }
 
     public async Task<IEnumerable<WineResponseDto>> SearchAsync(string? name, string? winery, int? year, string? wineType, int pageNumber, int pageSize, Actor? actor = null, CancellationToken ct = default)
