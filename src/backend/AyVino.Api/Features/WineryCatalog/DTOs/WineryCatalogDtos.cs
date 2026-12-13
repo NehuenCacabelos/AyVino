@@ -8,7 +8,8 @@ public record WineryCatalogTotalsDto(
     int Vintages,
     int VintagesApproved,
     int VintagesPending,
-    int VintagesRejected);
+    int VintagesRejected,
+    int LabelsIncomplete = 0);
 
 public record WineryCatalogGrapeDto(
     int GrapeId,
@@ -27,7 +28,11 @@ public record WineryCatalogVintageDto(
     int ReviewCount,
     DateTime RegisterDate,
     IReadOnlyList<WineryCatalogGrapeDto> Grapes,
-    int? ServingTemperatureMax = null);
+    int? ServingTemperatureMax = null,
+    IReadOnlyList<string>? MissingData = null)
+{
+    public IReadOnlyList<string> MissingData { get; init; } = MissingData ?? Array.Empty<string>();
+}
 
 public record WineryCatalogWineDto(
     int Id,
@@ -37,7 +42,12 @@ public record WineryCatalogWineDto(
     string SourceType,
     [property: JsonConverter(typeof(NullableDecimalOnePlaceJsonConverter))] decimal? AverageRating,
     int ReviewCount,
-    IReadOnlyList<WineryCatalogVintageDto> Vintages);
+    IReadOnlyList<WineryCatalogVintageDto> Vintages,
+    IReadOnlyList<string>? MissingData = null,
+    bool IsComplete = true)
+{
+    public IReadOnlyList<string> MissingData { get; init; } = MissingData ?? Array.Empty<string>();
+}
 
 public record WineryCatalogResponseDto(
     int WineryId,

@@ -103,6 +103,10 @@ public class WineryCatalogTests
         };
         _repository.GetGrapesByVintageIdsAsync(Arg.Any<IEnumerable<int>>(), Arg.Any<CancellationToken>())
             .Returns(grapes);
+        _repository.GetPairingCountsByWineIdsAsync(Arg.Any<IEnumerable<int>>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<WineryCatalogWinePairingCountRow>());
+        _repository.GetManualSensoryFlagsByVintageIdsAsync(Arg.Any<IEnumerable<int>>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<WineryCatalogVintageSensoryFlagsRow>());
 
         // Act
         var result = await _service.GetMyCatalogAsync(9);
@@ -173,6 +177,10 @@ public class WineryCatalogTests
             .Returns(Array.Empty<WineryCatalogVintageRow>());
         _repository.GetGrapesByVintageIdsAsync(Arg.Any<IEnumerable<int>>(), Arg.Any<CancellationToken>())
             .Returns(Array.Empty<WineryCatalogGrapeRow>());
+        _repository.GetPairingCountsByWineIdsAsync(Arg.Any<IEnumerable<int>>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<WineryCatalogWinePairingCountRow>());
+        _repository.GetManualSensoryFlagsByVintageIdsAsync(Arg.Any<IEnumerable<int>>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<WineryCatalogVintageSensoryFlagsRow>());
 
         // Act
         var result = await _service.GetMyCatalogAsync(15);
@@ -182,5 +190,59 @@ public class WineryCatalogTests
         Assert.Equal(200, result.Wines.Count);
         Assert.Equal(350, result.Totals.Labels);
         Assert.Equal(400, result.Totals.Vintages);
+        Assert.Equal(200, result.Totals.LabelsIncomplete);
+    }
+
+    [Fact]
+    public async Task GetMyCatalogAsync_CalculatesMissingDataIsCompleteAndLabelsIncomplete()
+    {
+        var winery = new WineryCatalogOwnerWinery(10, WineryStatus.Approved);
+        _repository.GetWineryByUserIdAsync(1, Arg.Any<CancellationToken>()).Returns(winery);
+
+        _repository.GetTotalsByWineryIdAsync(10, Arg.Any<CancellationToken>())
+            .Returns(new WineryCatalogTotalsRow(2, 3, 2, 0, 1));
+
+        _repository.GetWinesByWineryIdAsync(10, 201, Arg.Any<CancellationToken>())
+            .Returns([
+                new WineryCatalogWineRow(1, "Vino Completo", "Descripción completa", WineType.Red, SourceType.Official, 0m, 0),
+                new WineryCatalogWineRow(2, "Vino Incompleto", null, WineType.White, SourceType.Official, 0m, 0),
+            ]);
+
+        _repository.GetVintagesByWineIdsAsync(Arg.Any<IEnumerable<int>>(), Arg.Any<CancellationToken>())
+            .Returns([
+                new WineryCatalogVintageRow(10, 1, 2021, 14m, 16, "12 meses", Guid.NewGuid(), ApprovalStatus.Approved, DateTime.UtcNow, 0m, 0),
+                new WineryCatalogVintageRow(11, 1, null, null, null, null, null, ApprovalStatus.Rejected, DateTime.UtcNow, 0m, 0),
+                new WineryCatalogVintageRow(20, 2, 2022, 12.5m, 10, "6 meses", null, ApprovalStatus.Approved, DateTime.UtcNow, 0m, 0),
+            ]);
+
+        _repository.GetGrapesByVintageIdsAsync(Arg.Any<IEnumerable<int>>(), Arg.Any<CancellationToken>())
+            .Returns([
+                new WineryCatalogGrapeRow(10, 1, "Malbec", 100m),
+                new WineryCatalogGrapeRow(20, 2, "Chardonnay", 100m),
+            ]);
+
+        _repository.GetPairingCountsByWineIdsAsync(Arg.Any<IEnumerable<int>>(), Arg.Any<CancellationToken>())
+            .Returns([new WineryCatalogWinePairingCountRow(1, 2)]);
+
+        _repository.GetManualSensoryFlagsByVintageIdsAsync(Arg.Any<IEnumerable<int>>(), Arg.Any<CancellationToken>())
+            .Returns([
+                new WineryCatalogVintageSensoryFlagsRow(10, HasOak: true, HasPersistence: true),
+                new WineryCatalogVintageSensoryFlagsRow(20, HasOak: false, HasPersistence: true),
+            ]);
+
+        var result = await _service.GetMyCatalogAsync(1);
+
+        Assert.Equal(1, result.Totals.LabelsIncomplete);
+
+        var completeWine = result.Wines[0];
+        Assert.True(completeWine.IsComplete);
+        Assert.Empty(completeWine.MissingData);
+        Assert.Empty(completeWine.Vintages[0].MissingData);
+        Assert.Empty(completeWine.Vintages[1].MissingData); // cosecha rechazada no cuenta
+
+        var incompleteWine = result.Wines[1];
+        Assert.False(incompleteWine.IsComplete);
+        Assert.Equal(["description", "image", "pairings", "oak"], incompleteWine.MissingData);
+        Assert.Equal(["image", "oak"], incompleteWine.Vintages[0].MissingData);
     }
 }

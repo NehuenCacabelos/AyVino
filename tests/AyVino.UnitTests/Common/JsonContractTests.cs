@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using AyVino.Api.Features.Cellars.DTOs;
 using AyVino.Api.Features.Grapes.DTOs;
 using AyVino.Api.Features.Grapes.Enums;
+using AyVino.Api.Features.WineryCatalog.DTOs;
 using AyVino.Api.Features.Wines.DTOs;
 using AyVino.UnitTests.Validation;
 
@@ -184,5 +185,43 @@ public class JsonContractTests
 
         var json = JsonSerializer.Serialize(dto, JsonOptions);
         Assert.Contains("\"typicalFruit\":\"MediumHigh\"", json);
+    }
+
+    [Fact]
+    public void Serialize_WineryCatalogDtos_UsesExpectedCamelCaseNames()
+    {
+        var totals = new WineryCatalogTotalsDto(2, 2, 1, 1, 0, LabelsIncomplete: 1);
+        var vintage = new WineryCatalogVintageDto(
+            Id: 10,
+            Year: 2022,
+            AlcoholContent: 14m,
+            ServingTemperature: 16,
+            AgingAdvice: "12 meses",
+            ImageId: null,
+            ApprovalStatus: "Approved",
+            AverageRating: null,
+            ReviewCount: 0,
+            RegisterDate: DateTime.UtcNow,
+            Grapes: [],
+            ServingTemperatureMax: 18,
+            MissingData: ["image"]);
+        var wine = new WineryCatalogWineDto(
+            Id: 1,
+            Name: "Malbec",
+            Description: "Nota",
+            WineType: "Red",
+            SourceType: "Official",
+            AverageRating: null,
+            ReviewCount: 0,
+            Vintages: [vintage],
+            MissingData: ["image"],
+            IsComplete: false);
+        var response = new WineryCatalogResponseDto(5, "Approved", totals, false, [wine]);
+
+        var json = JsonSerializer.Serialize(response, JsonOptions);
+
+        Assert.Contains("\"labelsIncomplete\":1", json);
+        Assert.Contains("\"missingData\":[\"image\"]", json);
+        Assert.Contains("\"isComplete\":false", json);
     }
 }
