@@ -24,7 +24,7 @@ Documentación viva de los ajustes de interfaz en el área de bodega (`/bodega/*
 - **Utilidades en `catalogUtils.ts`**:
   - `getVintageStatusSummary` ampliado a tipo estructural `{ approvalStatus?: string | null }[]` para aceptar tanto cosechas de dueño como públicas.
   - Nueva función pura `getAttentionStatusChips(vintages, wineryStatus)` que filtra los chips `'emerald'` (publicadas) y devuelve solo borradores / en revisión / rechazadas.
-  - `getWineTypeSpanish` centralizada en `catalogUtils.ts` y reutilizada por `WineryCatalogCard.tsx` y `publicCatalogAdapter.ts`.
+  - `getWineTypeSpanish` centralizada en `catalogUtils.ts` y reutilizada por `publicCatalogAdapter.ts`.
 - **`adaptWineryPublicCatalogWineToDashboardWine` (`publicCatalogAdapter.ts`)**: cuando el vino no tiene uvas cargadas, utiliza el tipo de vino en español vía `getWineTypeSpanish` (en lugar de inventar `"Malbec"` o `"Blancos"`).
 
 ## Cards de catálogo en bodega
@@ -48,8 +48,5 @@ Documentación viva de los ajustes de interfaz en el área de bodega (`/bodega/*
 - **Estado de filtros y página en URL (`WineryCatalogPage.tsx`)**: los filtros y paginación se leen y escriben exclusivamente desde `useSearchParams` (eliminando el estado interno duplicado) usando los query params `q`, `tipo`, `uva`, `anio`, `estado`, `orden` y `pagina`. Los valores por defecto se omiten de la URL, las actualizaciones utilizan `{ replace: true }`, cambiar cualquier filtro/orden/búsqueda vuelve a página `1`, los valores inválidos o fuera de rango se ignoran hacia sus valores por defecto, y la redirección de `?action=new` / `?nuevo=1` se conserva intacta.
 - **Botón `"← Volver"` en modo dueño (`WineDetailView.tsx`)**: en `ownerMode` (tanto en `/bodega/vinos/:id`, `/bodega/vinos/nuevo` como en `/admin/vinos/:wineId`), el enlace fijo anterior se reemplazó por un botón `"← Volver"` que vuelve con `navigate(-1)` cuando existe historial previo en la aplicación (`useLocation().key !== 'default'`), o navega a `ownerBackTo` al acceder por URL directa. La rama no `ownerMode` permanece sin modificaciones.
 - **Publicación sin regreso al formulario (`WineDetailView.tsx`)**: tanto el alta de etiqueta nueva (`created.id`) como la confirmación de agregar cosecha a una etiqueta existente (`confirmAddVintage.existingWineId`) ejecutan `navigate('/bodega/vinos/<id>', { replace: true })` para que presionar `"← Volver"` desde el detalle creado no reingrese al formulario `/bodega/vinos/nuevo`.
-
-
-
 
 
