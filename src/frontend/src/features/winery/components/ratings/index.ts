@@ -6,7 +6,3 @@ export { default as RatedWinesRankingCard } from './RatedWinesRankingCard';
 export type { RatedWinesRankingCardProps } from './RatedWinesRankingCard';
 export { default as LatestReviewsCard } from './LatestReviewsCard';
 export type { LatestReviewsCardProps } from './LatestReviewsCard';
-export { default as WineTypePerformanceCard } from './WineTypePerformanceCard';
-export type { WineTypePerformanceCardProps } from './WineTypePerformanceCard';
-export { default as CellarVsRatingCard } from './CellarVsRatingCard';
-export type { CellarVsRatingCardProps } from './CellarVsRatingCard';

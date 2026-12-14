@@ -166,7 +166,7 @@ describe('WineryRatingsPage (/bodega/puntajes)', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('renderiza puntaje, actividad, ranking con solapa En cavas, reseñas con Ver más y analítica', () => {
+  it('renderiza únicamente las 2 filas definidas: puntaje, actividad, ranking con En cavas y últimas reseñas con scroll', () => {
     mockUseWineryRatingsOverview.mockReturnValue({
       data: sampleOverview,
       catalog: sampleCatalog,
@@ -189,14 +189,14 @@ describe('WineryRatingsPage (/bodega/puntajes)', () => {
     expect(screen.getByText('9 cavas')).toBeInTheDocument();
     expect(screen.getByText('22 botellas')).toBeInTheDocument();
 
-    // Tope de reseñas + Ver más
+    // Últimas reseñas con contenedor scrolleable
+    expect(screen.getByTestId('latest-reviews-scroll-area')).toBeInTheDocument();
     expect(screen.getByText('catadora_1')).toBeInTheDocument();
-    expect(screen.queryByText('catadora_4')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Ver más · 18 reseñas' }));
     expect(screen.getByText('catadora_4')).toBeInTheDocument();
+    expect(screen.getByText('Mostrando las 4 reseñas más recientes de 18')).toBeInTheDocument();
 
-    // Fila 3 analítica
-    expect(screen.getByText('Desempeño por tipo de vino')).toBeInTheDocument();
-    expect(screen.getByText('Cavas vs. calificación')).toBeInTheDocument();
+    // Fila 3 eliminada
+    expect(screen.queryByText('Desempeño por tipo de vino')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Cavas vs\./i)).not.toBeInTheDocument();
   });
 });

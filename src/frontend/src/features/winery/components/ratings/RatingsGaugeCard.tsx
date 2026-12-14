@@ -13,7 +13,7 @@ export interface RatingsGaugeCardProps {
 }
 
 /**
- * Tarjeta de resumen con Gauge semicircular fino del puntaje global de la bodega.
+ * Tarjeta de resumen con Gauge semicircular amplio y lectura protagonista del puntaje global.
  */
 export default function RatingsGaugeCard({ summary }: RatingsGaugeCardProps) {
   const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
@@ -52,9 +52,9 @@ export default function RatingsGaugeCard({ summary }: RatingsGaugeCardProps) {
             valueMax={5}
             startAngle={-90}
             endAngle={90}
-            height={165}
+            height={215}
             cornerRadius="50%"
-            innerRadius="86%"
+            innerRadius="85%"
             outerRadius="100%"
             skipAnimation={prefersReducedMotion}
             text=""
@@ -75,7 +75,7 @@ export default function RatingsGaugeCard({ summary }: RatingsGaugeCardProps) {
           <Box
             sx={{
               position: 'absolute',
-              bottom: 12,
+              bottom: 18,
               left: 0,
               right: 0,
               textAlign: 'center',
@@ -83,12 +83,12 @@ export default function RatingsGaugeCard({ summary }: RatingsGaugeCardProps) {
             }}
           >
             {hasAverage ? (
-              <Stack direction="row" spacing={0.75} sx={{ alignItems: 'baseline', justifyContent: 'center' }}>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline', justifyContent: 'center' }}>
                 <Typography
                   component="span"
                   sx={{
                     fontFamily: RATINGS_CHART_FONTS.serif,
-                    fontSize: '2.25rem',
+                    fontSize: { xs: '2.75rem', sm: '3.25rem' },
                     fontWeight: 600,
                     lineHeight: 1,
                     color: RATINGS_CHART_COLORS.textPrimary,
@@ -100,7 +100,7 @@ export default function RatingsGaugeCard({ summary }: RatingsGaugeCardProps) {
                   component="span"
                   sx={{
                     fontFamily: RATINGS_CHART_FONTS.mono,
-                    fontSize: '0.75rem',
+                    fontSize: '0.95rem',
                     color: RATINGS_CHART_COLORS.textMuted,
                   }}
                 >
@@ -111,7 +111,7 @@ export default function RatingsGaugeCard({ summary }: RatingsGaugeCardProps) {
               <Typography
                 sx={{
                   fontFamily: RATINGS_CHART_FONTS.serif,
-                  fontSize: '1.35rem',
+                  fontSize: '1.5rem',
                   fontWeight: 400,
                   color: RATINGS_CHART_COLORS.textMuted,
                 }}
@@ -127,16 +127,16 @@ export default function RatingsGaugeCard({ summary }: RatingsGaugeCardProps) {
             value={hasAverage ? averageRating : 0}
             precision={0.1}
             readOnly
-            size="small"
             aria-label={hasAverage ? `Calificación ${averageRating.toFixed(1)} de 5` : 'Sin calificación'}
             sx={{
+              fontSize: '1.4rem',
               '& .MuiRating-iconFilled': { color: RATINGS_CHART_COLORS.champagne },
               '& .MuiRating-iconEmpty': { color: RATINGS_CHART_COLORS.starEmpty },
             }}
           />
           <Typography
-            variant="caption"
-            sx={{ color: RATINGS_CHART_COLORS.textSecondary, textAlign: 'center' }}
+            variant="body2"
+            sx={{ color: RATINGS_CHART_COLORS.textSecondary, textAlign: 'center', fontSize: '0.8125rem' }}
           >
             {reviewsCaption}
           </Typography>

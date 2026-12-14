@@ -1,9 +1,7 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Avatar,
   Box,
-  Button,
   Card,
   CardContent,
   Divider,
@@ -23,8 +21,6 @@ export interface LatestReviewsCardProps {
   latestReviews: WineryLatestReviewDto[];
   totalReviews?: number;
 }
-
-const INITIAL_VISIBLE_REVIEWS = 3;
 
 const relativeTimeFormatter = new Intl.RelativeTimeFormat('es', { numeric: 'auto' });
 
@@ -66,27 +62,39 @@ function getUserInitial(username: string): string {
 }
 
 /**
- * Tarjeta que muestra un tope inicial de reseñas y permite expandir a un contenedor
- * con desplazamiento interno ("Ver más") para no estirar la columna.
+ * Tarjeta que iguala la altura del ranking en escritorio y habilita desplazamiento vertical
+ * interno cuando la cantidad de reseñas supera la altura disponible.
  */
 export default function LatestReviewsCard({
   latestReviews,
   totalReviews,
 }: LatestReviewsCardProps) {
-  const [isExpanded, setIsExpanded] = useState(false);
-  const allItems = latestReviews.slice(0, 10);
-  const hasToggle = allItems.length > INITIAL_VISIBLE_REVIEWS;
-  const visibleItems = isExpanded ? allItems : allItems.slice(0, INITIAL_VISIBLE_REVIEWS);
-  const effectiveTotal = Math.max(totalReviews ?? allItems.length, allItems.length);
+  const items = latestReviews.slice(0, 10);
+  const effectiveTotal = Math.max(totalReviews ?? items.length, items.length);
 
   return (
-    <Card sx={ratingsCardSx}>
-      <CardContent sx={{ p: 2.5, display: 'flex', flexDirection: 'column' }}>
-        <Typography component="h2" sx={{ ...ratingsCardTitleSx, mb: 2 }}>
+    <Card
+      sx={{
+        ...ratingsCardSx,
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
+      <CardContent
+        sx={{
+          p: 2.5,
+          flex: 1,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        <Typography component="h2" sx={{ ...ratingsCardTitleSx, mb: 2, flexShrink: 0 }}>
           Últimas reseñas
         </Typography>
 
-        {allItems.length === 0 ? (
+        {items.length === 0 ? (
           <Typography
             variant="body2"
             sx={{ py: 3, textAlign: 'center', color: RATINGS_CHART_COLORS.textMuted }}
@@ -97,26 +105,24 @@ export default function LatestReviewsCard({
           <>
             <Box
               data-testid="latest-reviews-scroll-area"
-              sx={
-                isExpanded
-                  ? {
-                      maxHeight: 380,
-                      overflowY: 'auto',
-                      pr: 0.75,
-                      scrollbarWidth: 'thin',
-                      scrollbarColor: `${RATINGS_CHART_COLORS.baseline} transparent`,
-                      '&::-webkit-scrollbar': { width: 6 },
-                      '&::-webkit-scrollbar-track': { background: 'transparent' },
-                      '&::-webkit-scrollbar-thumb': {
-                        backgroundColor: RATINGS_CHART_COLORS.baseline,
-                        borderRadius: 3,
-                      },
-                    }
-                  : undefined
-              }
+              sx={{
+                flex: 1,
+                minHeight: 0,
+                maxHeight: { xs: 440, lg: 'none' },
+                overflowY: 'auto',
+                pr: 0.75,
+                scrollbarWidth: 'thin',
+                scrollbarColor: `${RATINGS_CHART_COLORS.baseline} transparent`,
+                '&::-webkit-scrollbar': { width: 6 },
+                '&::-webkit-scrollbar-track': { background: 'transparent' },
+                '&::-webkit-scrollbar-thumb': {
+                  backgroundColor: RATINGS_CHART_COLORS.baseline,
+                  borderRadius: 3,
+                },
+              }}
             >
               <Stack spacing={2} divider={<Divider sx={{ borderColor: RATINGS_CHART_COLORS.grid }} />}>
-                {visibleItems.map((review) => {
+                {items.map((review) => {
                   const wineLabel = review.vintageYear
                     ? `${review.wineName} · ${review.vintageYear}`
                     : review.wineName;
@@ -232,42 +238,22 @@ export default function LatestReviewsCard({
               </Stack>
             </Box>
 
-            {hasToggle && (
-              <>
-                <Divider sx={{ borderColor: RATINGS_CHART_COLORS.grid, mt: 2 }} />
-                <Stack spacing={0.5} sx={{ pt: 1.5, alignItems: 'center' }}>
-                  <Button
-                    type="button"
-                    variant="text"
-                    size="small"
-                    onClick={() => setIsExpanded((prev) => !prev)}
-                    aria-expanded={isExpanded}
-                    sx={{
-                      color: RATINGS_CHART_COLORS.rose,
-                      fontWeight: 500,
-                      textTransform: 'none',
-                      fontSize: '0.8125rem',
-                      '&:hover': {
-                        bgcolor: 'rgba(253, 164, 175, 0.08)',
-                      },
-                    }}
-                  >
-                    {isExpanded ? 'Ver menos' : `Ver más · ${effectiveTotal} reseñas`}
-                  </Button>
-                  {isExpanded && effectiveTotal > allItems.length && (
-                    <Typography
-                      variant="caption"
-                      sx={{
-                        fontFamily: RATINGS_CHART_FONTS.mono,
-                        fontSize: '0.6875rem',
-                        color: RATINGS_CHART_COLORS.textMuted,
-                      }}
-                    >
-                      Mostrando las {allItems.length} reseñas más recientes
-                    </Typography>
-                  )}
-                </Stack>
-              </>
+            {effectiveTotal > items.length && (
+              <Typography
+                variant="caption"
+                sx={{
+                  pt: 1.5,
+                  mt: 1.5,
+                  borderTop: `1px solid ${RATINGS_CHART_COLORS.grid}`,
+                  flexShrink: 0,
+                  textAlign: 'center',
+                  fontFamily: RATINGS_CHART_FONTS.mono,
+                  fontSize: '0.6875rem',
+                  color: RATINGS_CHART_COLORS.textMuted,
+                }}
+              >
+                Mostrando las {items.length} reseñas más recientes de {effectiveTotal}
+              </Typography>
             )}
           </>
         )}

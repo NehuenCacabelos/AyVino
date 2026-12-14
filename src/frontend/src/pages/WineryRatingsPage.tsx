@@ -17,14 +17,12 @@ import {
   ActivityTrendCard,
   RatedWinesRankingCard,
   LatestReviewsCard,
-  WineTypePerformanceCard,
-  CellarVsRatingCard,
 } from '../features/winery/components/ratings';
 
 /**
  * WineryRatingsPage (/bodega/puntajes)
- * Panel estadístico de la bodega: puntaje global, actividad semanal, ranking unificado
- * (incluyendo presencia en cavas), reseñas acotadas y comparativas analíticas.
+ * Panel de puntajes, actividad semanal, ranking unificado (incluyendo cavas)
+ * y últimas reseñas con altura alineada al ranking.
  */
 export default function WineryRatingsPage() {
   const { data, catalog = null, isLoading, error, reload } = useWineryRatingsOverview();
@@ -95,12 +93,12 @@ export default function WineryRatingsPage() {
           >
             <Skeleton
               variant="rounded"
-              height={320}
+              height={340}
               sx={{ borderRadius: 4, bgcolor: 'rgba(255,255,255,0.06)' }}
             />
             <Skeleton
               variant="rounded"
-              height={320}
+              height={340}
               sx={{ borderRadius: 4, bgcolor: 'rgba(255,255,255,0.06)' }}
             />
           </Box>
@@ -109,17 +107,16 @@ export default function WineryRatingsPage() {
               display: 'grid',
               gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1.5fr) minmax(0, 1fr)' },
               gap: 2.5,
-              alignItems: 'start',
             }}
           >
             <Skeleton
               variant="rounded"
-              height={340}
+              height={380}
               sx={{ borderRadius: 4, bgcolor: 'rgba(255,255,255,0.06)' }}
             />
             <Skeleton
               variant="rounded"
-              height={340}
+              height={380}
               sx={{ borderRadius: 4, bgcolor: 'rgba(255,255,255,0.06)' }}
             />
           </Box>
@@ -152,7 +149,7 @@ export default function WineryRatingsPage() {
         </Alert>
       )}
 
-      {/* Fila 1: Puntaje global + Actividad | Fila 2: Ranking unificado + Últimas reseñas | Fila 3: Analítica */}
+      {/* Fila 1: Puntaje global + Actividad | Fila 2: Ranking unificado + Últimas reseñas con misma altura */}
       {!isLoading && !error && data && (
         <Stack spacing={3}>
           <Box
@@ -182,7 +179,7 @@ export default function WineryRatingsPage() {
               display: 'grid',
               gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1.5fr) minmax(0, 1fr)' },
               gap: 2.5,
-              alignItems: 'start',
+              alignItems: 'stretch',
             }}
           >
             <Box sx={{ minWidth: 0 }}>
@@ -192,27 +189,19 @@ export default function WineryRatingsPage() {
                 mostInCellars={data.mostInCellars}
               />
             </Box>
-            <Box sx={{ minWidth: 0 }}>
-              <LatestReviewsCard
-                latestReviews={data.latestReviews}
-                totalReviews={data.summary.totalReviews}
-              />
-            </Box>
-          </Box>
-
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' },
-              gap: 2.5,
-              alignItems: 'stretch',
-            }}
-          >
-            <Box sx={{ minWidth: 0 }}>
-              <WineTypePerformanceCard overview={data} catalog={catalog} />
-            </Box>
-            <Box sx={{ minWidth: 0 }}>
-              <CellarVsRatingCard overview={data} catalog={catalog} />
+            <Box sx={{ minWidth: 0, position: { lg: 'relative' } }}>
+              <Box
+                sx={{
+                  height: '100%',
+                  position: { lg: 'absolute' },
+                  inset: { lg: 0 },
+                }}
+              >
+                <LatestReviewsCard
+                  latestReviews={data.latestReviews}
+                  totalReviews={data.summary.totalReviews}
+                />
+              </Box>
             </Box>
           </Box>
         </Stack>

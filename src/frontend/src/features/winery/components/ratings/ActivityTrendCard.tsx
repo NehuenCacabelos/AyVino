@@ -74,7 +74,7 @@ export default function ActivityTrendCard({
                 component="span"
                 sx={{
                   fontFamily: RATINGS_CHART_FONTS.serif,
-                  fontSize: '2.25rem',
+                  fontSize: { xs: '2.35rem', sm: '2.65rem' },
                   fontWeight: 600,
                   lineHeight: 1,
                   color: RATINGS_CHART_COLORS.textPrimary,
@@ -134,7 +134,7 @@ export default function ActivityTrendCard({
               <Typography
                 sx={{
                   fontFamily: RATINGS_CHART_FONTS.serif,
-                  fontSize: '1.5rem',
+                  fontSize: '1.75rem',
                   fontWeight: 600,
                   lineHeight: 1.1,
                   color: RATINGS_CHART_COLORS.textPrimary,
@@ -153,7 +153,7 @@ export default function ActivityTrendCard({
                   component="span"
                   sx={{
                     fontFamily: RATINGS_CHART_FONTS.serif,
-                    fontSize: '1.5rem',
+                    fontSize: '1.75rem',
                     fontWeight: 600,
                     lineHeight: 1.1,
                     color: RATINGS_CHART_COLORS.textPrimary,
@@ -166,7 +166,7 @@ export default function ActivityTrendCard({
                     component="span"
                     sx={{
                       fontFamily: RATINGS_CHART_FONTS.serif,
-                      fontSize: '1.1rem',
+                      fontSize: '1.25rem',
                       color: RATINGS_CHART_COLORS.textSecondary,
                     }}
                   >
@@ -200,7 +200,7 @@ export default function ActivityTrendCard({
 
           {reviewsByWeek.length > 0 ? (
             <LineChart
-              height={138}
+              height={150}
               hideLegend
               grid={{ horizontal: true }}
               skipAnimation={prefersReducedMotion}

@@ -5,8 +5,6 @@ import { ThemeProvider } from '@mui/material/styles';
 import {
   RatedWinesRankingCard,
   LatestReviewsCard,
-  WineTypePerformanceCard,
-  CellarVsRatingCard,
 } from '@/features/winery/components/ratings';
 import { ayvinoTheme } from '@/theme/ayvinoTheme';
 import type { WineryLatestReviewDto, WineryRatingsOverviewDto } from '@/features/winery/types';
@@ -97,7 +95,7 @@ const sampleOverview: WineryRatingsOverviewDto = {
   ],
 };
 
-describe('Fila 2 y 3 - Rankings unificados, Últimas reseñas con scroll y Analítica', () => {
+describe('Fila 2 - Ranking unificado y Últimas reseñas con scroll', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -148,8 +146,8 @@ describe('Fila 2 y 3 - Rankings unificados, Últimas reseñas con scroll y Anal�
     });
   });
 
-  describe('LatestReviewsCard (tope inicial 3 + Ver más con scroll)', () => {
-    it('muestra hasta 3 reseñas inicialmente y expande a scroll con "Ver más · N reseñas"', () => {
+  describe('LatestReviewsCard', () => {
+    it('muestra todas las reseñas recientes dentro del contenedor scrolleable y aclara si hay más totales', () => {
       const fiveReviews = [1, 2, 3, 4, 5].map(buildReview);
 
       render(
@@ -160,93 +158,22 @@ describe('Fila 2 y 3 - Rankings unificados, Últimas reseñas con scroll y Anal�
         </ThemeProvider>,
       );
 
+      expect(screen.getByTestId('latest-reviews-scroll-area')).toBeInTheDocument();
       expect(screen.getByText('catador_1')).toBeInTheDocument();
-      expect(screen.getByText('catador_3')).toBeInTheDocument();
-      expect(screen.queryByText('catador_4')).not.toBeInTheDocument();
-
-      const expandBtn = screen.getByRole('button', { name: 'Ver más · 15 reseñas' });
-      fireEvent.click(expandBtn);
-
-      expect(screen.getByText('catador_4')).toBeInTheDocument();
       expect(screen.getByText('catador_5')).toBeInTheDocument();
-      expect(screen.getByText('Mostrando las 5 reseñas más recientes')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Ver menos' })).toBeInTheDocument();
+      expect(screen.getByText('Mostrando las 5 reseñas más recientes de 15')).toBeInTheDocument();
     });
 
-    it('no muestra botón "Ver más" cuando hay 3 o menos reseñas', () => {
+    it('muestra estado vacío cuando no hay reseñas', () => {
       render(
         <ThemeProvider theme={ayvinoTheme}>
           <MemoryRouter>
-            <LatestReviewsCard latestReviews={[buildReview(1), buildReview(2)]} totalReviews={2} />
+            <LatestReviewsCard latestReviews={[]} />
           </MemoryRouter>
         </ThemeProvider>,
       );
 
-      expect(screen.getByText('catador_1')).toBeInTheDocument();
-      expect(screen.getByText('catador_2')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Ver más/i })).not.toBeInTheDocument();
-    });
-  });
-
-  describe('WineTypePerformanceCard', () => {
-    it('muestra el comparativo por tipo de vino y los promedios por estilo', () => {
-      render(
-        <ThemeProvider theme={ayvinoTheme}>
-          <WineTypePerformanceCard overview={sampleOverview} />
-        </ThemeProvider>,
-      );
-
-      expect(screen.getByText('Desempeño por tipo de vino')).toBeInTheDocument();
-      expect(screen.getByText('4.8 ★')).toBeInTheDocument();
-      expect(screen.getByText('sin prom.')).toBeInTheDocument();
-    });
-
-    it('muestra estado vacío cuando no hay actividad por tipo', () => {
-      render(
-        <ThemeProvider theme={ayvinoTheme}>
-          <WineTypePerformanceCard
-            overview={{
-              ...sampleOverview,
-              topRated: [],
-              mostReviewed: [],
-              mostInCellars: [],
-            }}
-          />
-        </ThemeProvider>,
-      );
-
-      expect(screen.getByText('Todavía no hay actividad suficiente por tipo de vino.')).toBeInTheDocument();
-    });
-  });
-
-  describe('CellarVsRatingCard', () => {
-    it('muestra "Cavas vs. calificación" cuando hay vinos con promedio', () => {
-      render(
-        <ThemeProvider theme={ayvinoTheme}>
-          <CellarVsRatingCard overview={sampleOverview} />
-        </ThemeProvider>,
-      );
-
-      expect(screen.getByText('Cavas vs. calificación')).toBeInTheDocument();
-      expect(screen.getByText('Eje Y: promedio (★)')).toBeInTheDocument();
-    });
-
-    it('cambia a "Cavas vs. reseñas" si ninguna etiqueta alcanzó 5 reseñas', () => {
-      render(
-        <ThemeProvider theme={ayvinoTheme}>
-          <CellarVsRatingCard
-            overview={{
-              ...sampleOverview,
-              topRated: [],
-              mostReviewed: [sampleOverview.mostReviewed[1]],
-              mostInCellars: [sampleOverview.mostInCellars[1]],
-            }}
-          />
-        </ThemeProvider>,
-      );
-
-      expect(screen.getByText('Cavas vs. reseñas')).toBeInTheDocument();
-      expect(screen.getByText('Eje Y: cantidad de reseñas')).toBeInTheDocument();
+      expect(screen.getByText('Todavía no recibiste reseñas.')).toBeInTheDocument();
     });
   });
 });
