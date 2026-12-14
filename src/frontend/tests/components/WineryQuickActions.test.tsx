@@ -75,7 +75,6 @@ describe('WineryQuickActions', () => {
       </MemoryRouter>
     );
 
-<<<<<<< HEAD
     const claimLink = await screen.findByRole('link', {
       name: 'Reclamar vinos comunitarios, 3 para revisar',
     });
