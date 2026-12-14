@@ -19,13 +19,13 @@ beforeAll(() => {
   }
 });
 
-describe('Bloque 5 - Rankings, Últimas reseñas y Más elegidos en cavas', () => {
+describe('Bloque 5/7 - Rankings, Últimas reseñas y Más elegidos en cavas', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   describe('RatedWinesRankingCard', () => {
-    it('muestra "Mejor puntuados" con nota de mínimo 5 reseñas, enlaces y fallback BottleVector', () => {
+    it('arranca en "Mejor puntuados" cuando topRated tiene datos, muestra la nota y enlaza a los vinos', () => {
       render(
         <ThemeProvider theme={ayvinoTheme}>
           <MemoryRouter>
@@ -56,6 +56,10 @@ describe('Bloque 5 - Rankings, Últimas reseñas y Más elegidos en cavas', () =
         </ThemeProvider>,
       );
 
+      expect(screen.getByRole('tab', { name: 'Mejor puntuados' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
       expect(screen.getByText('Solo vinos con al menos 5 reseñas')).toBeInTheDocument();
       expect(screen.getByText('Gran Malbec Reserva')).toBeInTheDocument();
       expect(screen.getByText('Tinto · 2021')).toBeInTheDocument();
@@ -70,11 +74,11 @@ describe('Bloque 5 - Rankings, Últimas reseñas y Más elegidos en cavas', () =
       expect(img.tagName).toBe('IMG');
       expect(img.getAttribute('src')).toContain('/api/images/11111111-2222-3333-4444-555555555555');
 
-      const svgFallback = screen.getByRole('img', { name: 'Chardonnay de Altura' });
-      expect(svgFallback).toBeInTheDocument();
+      const fallbackIcon = screen.getByRole('img', { name: 'Chardonnay de Altura' });
+      expect(fallbackIcon).toBeInTheDocument();
     });
 
-    it('muestra estado vacío en "Mejor puntuados" y cambia a "Más reseñados" con promedio ausente "—"', () => {
+    it('deriva la pestaña inicial a "Más reseñados" cuando topRated está vacío, muestra nota sin promedio y "promedio —"', () => {
       render(
         <ThemeProvider theme={ayvinoTheme}>
           <MemoryRouter>
@@ -96,20 +100,37 @@ describe('Bloque 5 - Rankings, Últimas reseñas y Más elegidos en cavas', () =
         </ThemeProvider>,
       );
 
+      expect(screen.getByRole('tab', { name: 'Más reseñados' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
       expect(
-        screen.getByText('Todavía ningún vino alcanzó 5 reseñas. Mirá la pestaña Más reseñados.'),
+        screen.getByText('Ningún vino llegó a 5 reseñas, así que no hay promedio todavía.'),
       ).toBeInTheDocument();
-
-      fireEvent.click(screen.getByRole('tab', { name: 'Más reseñados' }));
-
-      expect(screen.queryByText('Solo vinos con al menos 5 reseñas')).not.toBeInTheDocument();
       expect(screen.getByText('Rosado Experimental')).toBeInTheDocument();
       expect(screen.getByText('3 reseñas')).toBeInTheDocument();
-      expect(screen.getByText('—')).toBeInTheDocument();
+      expect(screen.getByText('promedio —')).toBeInTheDocument();
       expect(screen.getByRole('link', { name: /Rosado Experimental/i })).toHaveAttribute(
         'href',
         '/bodega/vinos/205',
       );
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Mejor puntuados' }));
+      expect(
+        screen.getByText('Todavía ningún vino alcanzó 5 reseñas. Mirá la pestaña Más reseñados.'),
+      ).toBeInTheDocument();
+    });
+
+    it('muestra vacío en una sola línea en "Más reseñados" cuando ambas listas están vacías', () => {
+      render(
+        <ThemeProvider theme={ayvinoTheme}>
+          <MemoryRouter>
+            <RatedWinesRankingCard topRated={[]} mostReviewed={[]} />
+          </MemoryRouter>
+        </ThemeProvider>,
+      );
+
+      expect(screen.getByText('Todavía ningún vino recibió reseñas.')).toBeInTheDocument();
     });
   });
 
@@ -223,9 +244,8 @@ describe('Bloque 5 - Rankings, Últimas reseñas y Más elegidos en cavas', () =
       expect(
         screen.getByText('Usuarios que tienen el vino en su cava. Solo se muestran totales.'),
       ).toBeInTheDocument();
-      expect(
-        screen.getByText('Malbec Reserva Edición Limitada 2021: 14 usuarios · 31 botellas'),
-      ).toBeInTheDocument();
+      const srSummary = screen.getByText('Malbec Reserva Edición Limitada 2021: 14 usuarios · 31 botellas');
+      expect(srSummary).toHaveClass('sr-only');
       expect(container.textContent).not.toMatch(/userId|username|email/i);
     });
   });

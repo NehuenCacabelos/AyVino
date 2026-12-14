@@ -5,6 +5,7 @@ import {
   RATINGS_CHART_COLORS,
   RATINGS_CHART_FONTS,
   ratingsCardSx,
+  ratingsCardTitleSx,
 } from '../../utils/ratingsChartTheme';
 
 export interface RatingsGaugeCardProps {
@@ -12,7 +13,7 @@ export interface RatingsGaugeCardProps {
 }
 
 /**
- * Tarjeta de resumen con Gauge semicircular dorado del puntaje global de la bodega.
+ * Tarjeta de resumen con Gauge semicircular fino del puntaje global de la bodega.
  */
 export default function RatingsGaugeCard({ summary }: RatingsGaugeCardProps) {
   const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
@@ -20,7 +21,7 @@ export default function RatingsGaugeCard({ summary }: RatingsGaugeCardProps) {
   const hasAverage = averageRating !== null && averageRating > 0;
 
   const reviewsCaption = hasAverage
-    ? `${totalReviews} ${totalReviews === 1 ? 'reseña' : 'reseñas'} de la comunidad`
+    ? `${totalReviews} ${totalReviews === 1 ? 'reseña' : 'reseñas'}`
     : totalReviews > 0
       ? `${totalReviews} ${totalReviews === 1 ? 'reseña' : 'reseñas'} registradas`
       : 'Aguardando primeras catas';
@@ -30,19 +31,17 @@ export default function RatingsGaugeCard({ summary }: RatingsGaugeCardProps) {
     : `Aún sin valoración oficial. ${reviewsCaption}.`;
 
   return (
-    <Card sx={ratingsCardSx}>
-      <CardContent sx={{ p: 2.5, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-        <Typography
-          component="h2"
-          sx={{
-            fontFamily: RATINGS_CHART_FONTS.mono,
-            fontSize: '0.625rem',
-            letterSpacing: '0.2em',
-            textTransform: 'uppercase',
-            color: RATINGS_CHART_COLORS.textMuted,
-            fontWeight: 500,
-          }}
-        >
+    <Card sx={{ ...ratingsCardSx, height: '100%' }}>
+      <CardContent
+        sx={{
+          p: 2.5,
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+        }}
+      >
+        <Typography component="h2" sx={ratingsCardTitleSx}>
           Puntaje Global
         </Typography>
 
@@ -55,7 +54,7 @@ export default function RatingsGaugeCard({ summary }: RatingsGaugeCardProps) {
             endAngle={90}
             height={140}
             cornerRadius="50%"
-            innerRadius="78%"
+            innerRadius="86%"
             outerRadius="100%"
             skipAnimation={prefersReducedMotion}
             text=""
@@ -64,10 +63,11 @@ export default function RatingsGaugeCard({ summary }: RatingsGaugeCardProps) {
             desc={chartDescription}
             sx={{
               [`& .${gaugeClasses.valueArc}`]: {
-                fill: RATINGS_CHART_COLORS.gold,
+                fill: RATINGS_CHART_COLORS.champagne,
+                fillOpacity: 0.9,
               },
               [`& .${gaugeClasses.referenceArc}`]: {
-                fill: 'rgba(255, 255, 255, 0.08)',
+                fill: RATINGS_CHART_COLORS.track,
               },
             }}
           />
@@ -91,7 +91,7 @@ export default function RatingsGaugeCard({ summary }: RatingsGaugeCardProps) {
                     fontSize: '2.25rem',
                     fontWeight: 600,
                     lineHeight: 1,
-                    color: RATINGS_CHART_COLORS.goldSoft,
+                    color: RATINGS_CHART_COLORS.textPrimary,
                   }}
                 >
                   {averageRating.toFixed(1)}
@@ -101,7 +101,7 @@ export default function RatingsGaugeCard({ summary }: RatingsGaugeCardProps) {
                   sx={{
                     fontFamily: RATINGS_CHART_FONTS.mono,
                     fontSize: '0.75rem',
-                    color: 'rgba(253, 230, 138, 0.65)',
+                    color: RATINGS_CHART_COLORS.textMuted,
                   }}
                 >
                   / 5.0
@@ -113,7 +113,7 @@ export default function RatingsGaugeCard({ summary }: RatingsGaugeCardProps) {
                   fontFamily: RATINGS_CHART_FONTS.serif,
                   fontSize: '1.35rem',
                   fontWeight: 400,
-                  color: 'text.secondary',
+                  color: RATINGS_CHART_COLORS.textMuted,
                 }}
               >
                 Aún sin valoración
@@ -130,11 +130,14 @@ export default function RatingsGaugeCard({ summary }: RatingsGaugeCardProps) {
             size="small"
             aria-label={hasAverage ? `Calificación ${averageRating.toFixed(1)} de 5` : 'Sin calificación'}
             sx={{
-              '& .MuiRating-iconFilled': { color: RATINGS_CHART_COLORS.gold },
-              '& .MuiRating-iconEmpty': { color: 'rgba(255, 255, 255, 0.15)' },
+              '& .MuiRating-iconFilled': { color: RATINGS_CHART_COLORS.champagne },
+              '& .MuiRating-iconEmpty': { color: RATINGS_CHART_COLORS.starEmpty },
             }}
           />
-          <Typography variant="caption" sx={{ color: RATINGS_CHART_COLORS.textMuted, textAlign: 'center' }}>
+          <Typography
+            variant="caption"
+            sx={{ color: RATINGS_CHART_COLORS.textSecondary, textAlign: 'center' }}
+          >
             {reviewsCaption}
           </Typography>
         </Stack>

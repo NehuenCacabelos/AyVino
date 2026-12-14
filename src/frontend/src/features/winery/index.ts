@@ -9,3 +9,4 @@ export * from './utils/catalogAdapter';
 export * from './utils/publicCatalogAdapter';
 export * from './utils/grapeBlendUtils';
 export * from './utils/ratingsChartTheme';
+export * from './utils/ratingsHelpers';

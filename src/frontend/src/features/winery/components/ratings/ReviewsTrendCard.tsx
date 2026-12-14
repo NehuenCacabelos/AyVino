@@ -1,12 +1,14 @@
 import { Box, Card, CardContent, Stack, Typography, useMediaQuery } from '@mui/material';
-import { SparkLineChart } from '@mui/x-charts/SparkLineChart';
+import { BarChart } from '@mui/x-charts/BarChart';
 import type { WeeklyReviewCountDto } from '../../types/ratings';
 import {
   RATINGS_CHART_COLORS,
   RATINGS_CHART_FONTS,
   ratingsCardSx,
+  ratingsCardTitleSx,
   ratingsChartTooltipSlotProps,
 } from '../../utils/ratingsChartTheme';
+import { getAxisMax } from '../../utils/ratingsHelpers';
 
 export interface ReviewsTrendCardProps {
   reviewsByWeek: WeeklyReviewCountDto[];
@@ -39,34 +41,43 @@ function formatWeekTooltip(isoDate: string): string {
 }
 
 /**
- * Tarjeta de tendencia semanal (últimas 12 semanas) y actividad en los últimos 30 días.
+ * Tarjeta de tendencia semanal (12 semanas) en barras apiladas con eje base visible.
  */
 export default function ReviewsTrendCard({
   reviewsByWeek,
   reviewsLast30Days,
 }: ReviewsTrendCardProps) {
   const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const hasActivity = reviewsByWeek.length > 0 && reviewsByWeek.some((item) => item.count > 0);
-  const counts = reviewsByWeek.map((item) => item.count);
   const weekStarts = reviewsByWeek.map((item) => item.weekStart);
+  const counts = reviewsByWeek.map((item) => item.count);
+  const lastIndex = reviewsByWeek.length - 1;
 
-  const chartDescription = `Tendencia de reseñas de las últimas 12 semanas. ${reviewsLast30Days} reseñas en los últimos 30 días.`;
+  // Separar semanas anteriores de la semana actual en dos series apiladas para destacar la semana vigente.
+  const previousWeeksData = reviewsByWeek.map((item, idx) => (idx < lastIndex ? item.count : 0));
+  const currentWeekData = reviewsByWeek.map((item, idx) => (idx === lastIndex ? item.count : 0));
+  const axisMax = getAxisMax(counts, 0.15);
+
+  const chartDescription = `Tendencia semanal de reseñas de las últimas 12 semanas. ${reviewsLast30Days} reseñas en los últimos 30 días.`;
+
+  const formatTooltipCount = (value: number | null, dataIndex: number): string => {
+    const count = value ?? 0;
+    const weekLabel = formatWeekTooltip(weekStarts[dataIndex] ?? '');
+    return `${weekLabel}: ${count} ${count === 1 ? 'reseña' : 'reseñas'}`;
+  };
 
   return (
-    <Card sx={ratingsCardSx}>
-      <CardContent sx={{ p: 2.5, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+    <Card sx={{ ...ratingsCardSx, height: '100%' }}>
+      <CardContent
+        sx={{
+          p: 2.5,
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+        }}
+      >
         <Stack spacing={1}>
-          <Typography
-            component="h2"
-            sx={{
-              fontFamily: RATINGS_CHART_FONTS.mono,
-              fontSize: '0.625rem',
-              letterSpacing: '0.2em',
-              textTransform: 'uppercase',
-              color: RATINGS_CHART_COLORS.textMuted,
-              fontWeight: 500,
-            }}
-          >
+          <Typography component="h2" sx={ratingsCardTitleSx}>
             Tendencia reciente
           </Typography>
 
@@ -78,45 +89,69 @@ export default function ReviewsTrendCard({
                 fontSize: '2.25rem',
                 fontWeight: 600,
                 lineHeight: 1,
-                color: 'text.primary',
+                color: RATINGS_CHART_COLORS.textPrimary,
               }}
             >
               {reviewsLast30Days}
             </Typography>
-            <Typography variant="body2" sx={{ color: RATINGS_CHART_COLORS.textMuted }}>
+            <Typography variant="body2" sx={{ color: RATINGS_CHART_COLORS.textSecondary }}>
               reseñas en los últimos 30 días
             </Typography>
           </Stack>
         </Stack>
 
-        <Box sx={{ my: 2 }}>
-          {hasActivity ? (
-            <SparkLineChart
-              data={counts}
+        <Box sx={{ my: 1.5 }}>
+          {reviewsByWeek.length > 0 ? (
+            <BarChart
               height={80}
-              plotType="line"
-              area
-              curve="monotoneX"
-              color={RATINGS_CHART_COLORS.gold}
-              showTooltip
-              showHighlight
+              hideLegend
+              borderRadius={3}
               skipAnimation={prefersReducedMotion}
-              xAxis={{
-                scaleType: 'point',
-                data: weekStarts,
-                valueFormatter: (value) => formatWeekTooltip(String(value)),
-              }}
-              valueFormatter={(value) => {
-                const count = value ?? 0;
-                return `${count} ${count === 1 ? 'reseña' : 'reseñas'}`;
-              }}
+              margin={{ top: 6, right: 4, bottom: 8, left: 4 }}
+              xAxis={[
+                {
+                  scaleType: 'band',
+                  data: weekStarts,
+                  position: 'bottom',
+                  height: 8,
+                  disableTicks: true,
+                  tickLabelStyle: { display: 'none' },
+                  categoryGapRatio: 0.32,
+                  valueFormatter: (value) => formatWeekTooltip(String(value)),
+                },
+              ]}
+              yAxis={[{ position: 'none', min: 0, max: axisMax }]}
+              series={[
+                {
+                  id: 'previous-weeks',
+                  label: 'Semanas anteriores',
+                  data: previousWeeksData,
+                  stack: 'weekly',
+                  color: 'rgba(180, 140, 54, 0.35)',
+                  valueFormatter: (value, context) =>
+                    context.dataIndex < lastIndex ? formatTooltipCount(value, context.dataIndex) : null,
+                },
+                {
+                  id: 'current-week',
+                  label: 'Esta semana',
+                  data: currentWeekData,
+                  stack: 'weekly',
+                  color: RATINGS_CHART_COLORS.gold,
+                  valueFormatter: (value, context) =>
+                    context.dataIndex === lastIndex ? formatTooltipCount(value, context.dataIndex) : null,
+                },
+              ]}
               slotProps={ratingsChartTooltipSlotProps}
               aria-label={chartDescription}
               title="Tendencia semanal de reseñas"
               desc={chartDescription}
               sx={{
-                '& .MuiAreaElement-root': {
-                  fillOpacity: 0.2,
+                '& .MuiChartsAxis-line': {
+                  stroke: RATINGS_CHART_COLORS.baseline,
+                  strokeWidth: 1,
+                },
+                '& .MuiChartsAxis-tick, & .MuiChartsAxis-tickLabel': {
+                  display: 'none',
                 },
               }}
             />
@@ -124,32 +159,47 @@ export default function ReviewsTrendCard({
             <Box
               sx={{
                 height: 80,
-                borderRadius: 2,
-                border: `1px dashed ${RATINGS_CHART_COLORS.border}`,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                px: 2,
-                textAlign: 'center',
+                borderBottom: `1px solid ${RATINGS_CHART_COLORS.baseline}`,
               }}
             >
               <Typography variant="caption" sx={{ color: RATINGS_CHART_COLORS.textMuted }}>
-                Sin reseñas registradas en las últimas 12 semanas
+                Sin historial semanal disponible
               </Typography>
             </Box>
           )}
         </Box>
 
-        <Typography
-          variant="caption"
+        <Stack
+          direction="row"
           sx={{
-            fontFamily: RATINGS_CHART_FONTS.mono,
-            fontSize: '0.6875rem',
-            color: RATINGS_CHART_COLORS.textMuted,
+            justifyContent: 'space-between',
+            alignItems: 'center',
           }}
         >
-          Últimas 12 semanas
-        </Typography>
+          <Typography
+            variant="caption"
+            sx={{
+              fontFamily: RATINGS_CHART_FONTS.mono,
+              fontSize: '0.6875rem',
+              color: RATINGS_CHART_COLORS.textMuted,
+            }}
+          >
+            hace 12 sem
+          </Typography>
+          <Typography
+            variant="caption"
+            sx={{
+              fontFamily: RATINGS_CHART_FONTS.mono,
+              fontSize: '0.6875rem',
+              color: RATINGS_CHART_COLORS.textMuted,
+            }}
+          >
+            esta sem
+          </Typography>
+        </Stack>
       </CardContent>
     </Card>
   );

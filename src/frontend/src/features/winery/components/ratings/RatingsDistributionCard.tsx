@@ -5,9 +5,11 @@ import {
   RATINGS_CHART_COLORS,
   RATINGS_CHART_FONTS,
   ratingsCardSx,
+  ratingsCardTitleSx,
   ratingsChartAxisSx,
   ratingsChartTooltipSlotProps,
 } from '../../utils/ratingsChartTheme';
+import { getAxisMax, getLeaderIndexes } from '../../utils/ratingsHelpers';
 
 export interface RatingsDistributionCardProps {
   distribution: RatingDistributionItemDto[];
@@ -16,7 +18,7 @@ export interface RatingsDistributionCardProps {
 const STAR_ORDER = [5, 4, 3, 2, 1] as const;
 
 /**
- * Tarjeta de distribución de calificaciones (5★ a 1★) con gráfico de barras horizontales.
+ * Tarjeta de distribución de calificaciones (5★ a 1★) con barras horizontales en bordó apagado.
  */
 export default function RatingsDistributionCard({
   distribution,
@@ -34,25 +36,28 @@ export default function RatingsDistributionCard({
     count: countByStar.get(stars) ?? 0,
   }));
 
-  const total = ordered.reduce((acc, item) => acc + item.count, 0);
+  const labels = ordered.map((item) => item.label);
+  const counts = ordered.map((item) => item.count);
+  const total = counts.reduce((acc, value) => acc + value, 0);
+  const axisMax = getAxisMax(counts, 0.2);
+  const leaderIndexes = new Set(getLeaderIndexes(counts));
+
   const summaryText = ordered.map((item) => `${item.label}: ${item.count}`).join(' · ');
   const chartDescription = `Distribución de ${total} reseñas por estrellas: ${summaryText}.`;
 
   return (
-    <Card sx={ratingsCardSx}>
-      <CardContent sx={{ p: 2.5, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+    <Card sx={{ ...ratingsCardSx, height: '100%' }}>
+      <CardContent
+        sx={{
+          p: 2.5,
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+        }}
+      >
         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-          <Typography
-            component="h2"
-            sx={{
-              fontFamily: RATINGS_CHART_FONTS.mono,
-              fontSize: '0.625rem',
-              letterSpacing: '0.2em',
-              textTransform: 'uppercase',
-              color: RATINGS_CHART_COLORS.textMuted,
-              fontWeight: 500,
-            }}
-          >
+          <Typography component="h2" sx={ratingsCardTitleSx}>
             Distribución de estrellas
           </Typography>
           <Typography
@@ -74,25 +79,34 @@ export default function RatingsDistributionCard({
                 layout="horizontal"
                 height={220}
                 hideLegend
-                borderRadius={6}
+                borderRadius={4}
                 grid={{ vertical: true }}
                 skipAnimation={prefersReducedMotion}
-                margin={{ top: 6, right: 36, bottom: 6, left: 4 }}
+                margin={{ top: 6, right: 44, bottom: 6, left: 4 }}
                 yAxis={[
                   {
                     scaleType: 'band',
-                    data: ordered.map((item) => item.label),
+                    data: labels,
                     width: 38,
                     disableLine: true,
                     disableTicks: true,
+                    categoryGapRatio: 0.35,
+                    colorMap: {
+                      type: 'ordinal',
+                      values: labels,
+                      colors: labels.map((_, idx) =>
+                        leaderIndexes.has(idx)
+                          ? RATINGS_CHART_COLORS.wineLight
+                          : RATINGS_CHART_COLORS.wine,
+                      ),
+                    },
                   },
                 ]}
-                xAxis={[{ position: 'none' }]}
+                xAxis={[{ min: 0, max: axisMax, position: 'none' }]}
                 series={[
                   {
-                    data: ordered.map((item) => item.count),
-                    color: RATINGS_CHART_COLORS.gold,
-                    barLabel: 'value',
+                    data: counts,
+                    barLabel: (item) => String(item.value ?? 0),
                     barLabelPlacement: 'outside',
                     valueFormatter: (value) => {
                       const count = value ?? 0;
@@ -107,7 +121,7 @@ export default function RatingsDistributionCard({
                 sx={{
                   ...ratingsChartAxisSx,
                   '& .MuiBarLabel-root': {
-                    fill: RATINGS_CHART_COLORS.goldSoft,
+                    fill: RATINGS_CHART_COLORS.textSecondary,
                     fontFamily: RATINGS_CHART_FONTS.mono,
                     fontSize: 11,
                     fontWeight: 600,
@@ -115,24 +129,14 @@ export default function RatingsDistributionCard({
                 }}
               />
             </Box>
-            <Typography
-              variant="caption"
-              sx={{
-                fontFamily: RATINGS_CHART_FONTS.mono,
-                fontSize: '0.65rem',
-                color: RATINGS_CHART_COLORS.textMuted,
-                textAlign: 'center',
-              }}
-            >
+            <Box component="span" className="sr-only">
               {summaryText}
-            </Typography>
+            </Box>
           </>
         ) : (
           <Box
             sx={{
               minHeight: 220,
-              borderRadius: 2,
-              border: `1px dashed ${RATINGS_CHART_COLORS.border}`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',

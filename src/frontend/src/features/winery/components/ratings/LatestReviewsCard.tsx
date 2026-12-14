@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom';
-import { Avatar, Box, Card, CardContent, Divider, Rating, Stack, Typography } from '@mui/material';
+import { Avatar, Card, CardContent, Divider, Rating, Stack, Typography } from '@mui/material';
 import type { WineryLatestReviewDto } from '../../types/ratings';
 import {
   RATINGS_CHART_COLORS,
   RATINGS_CHART_FONTS,
   ratingsCardSx,
+  ratingsCardTitleSx,
 } from '../../utils/ratingsChartTheme';
 
 export interface LatestReviewsCardProps {
@@ -58,40 +59,18 @@ export default function LatestReviewsCard({ latestReviews }: LatestReviewsCardPr
 
   return (
     <Card sx={ratingsCardSx}>
-      <CardContent sx={{ p: 2.5, height: '100%', display: 'flex', flexDirection: 'column' }}>
-        <Typography
-          component="h2"
-          sx={{
-            fontFamily: RATINGS_CHART_FONTS.mono,
-            fontSize: '0.625rem',
-            letterSpacing: '0.2em',
-            textTransform: 'uppercase',
-            color: RATINGS_CHART_COLORS.textMuted,
-            fontWeight: 500,
-            mb: 2,
-          }}
-        >
+      <CardContent sx={{ p: 2.5, display: 'flex', flexDirection: 'column' }}>
+        <Typography component="h2" sx={{ ...ratingsCardTitleSx, mb: 2 }}>
           Últimas reseñas
         </Typography>
 
         {items.length === 0 ? (
-          <Box
-            sx={{
-              flex: 1,
-              minHeight: 220,
-              borderRadius: 2,
-              border: `1px dashed ${RATINGS_CHART_COLORS.border}`,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              px: 2,
-              textAlign: 'center',
-            }}
+          <Typography
+            variant="body2"
+            sx={{ py: 3, textAlign: 'center', color: RATINGS_CHART_COLORS.textMuted }}
           >
-            <Typography variant="body2" sx={{ color: RATINGS_CHART_COLORS.textMuted }}>
-              Todavía no recibiste reseñas.
-            </Typography>
-          </Box>
+            Todavía no recibiste reseñas.
+          </Typography>
         ) : (
           <Stack spacing={2} divider={<Divider sx={{ borderColor: RATINGS_CHART_COLORS.grid }} />}>
             {items.map((review) => {
@@ -109,23 +88,26 @@ export default function LatestReviewsCard({ latestReviews }: LatestReviewsCardPr
                         height: 32,
                         fontSize: '0.85rem',
                         fontWeight: 600,
-                        bgcolor: RATINGS_CHART_COLORS.wineDeep,
-                        color: '#f5f5f5',
+                        bgcolor: RATINGS_CHART_COLORS.wineAvatar,
+                        color: RATINGS_CHART_COLORS.rose,
                       }}
                     >
                       {getUserInitial(review.userName)}
                     </Avatar>
 
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Stack sx={{ flex: 1, minWidth: 0 }} spacing={0.25}>
                       <Stack
                         direction="row"
                         spacing={1}
                         sx={{ justifyContent: 'space-between', alignItems: 'baseline' }}
                       >
                         <Typography
-                          variant="body2"
                           noWrap
-                          sx={{ fontWeight: 600, color: 'text.primary' }}
+                          sx={{
+                            fontSize: '0.8125rem',
+                            fontWeight: 500,
+                            color: RATINGS_CHART_COLORS.textPrimary,
+                          }}
                         >
                           {review.userName}
                         </Typography>
@@ -133,7 +115,7 @@ export default function LatestReviewsCard({ latestReviews }: LatestReviewsCardPr
                           variant="caption"
                           sx={{
                             fontFamily: RATINGS_CHART_FONTS.mono,
-                            fontSize: '0.65rem',
+                            fontSize: '0.6875rem',
                             color: RATINGS_CHART_COLORS.textMuted,
                             flexShrink: 0,
                           }}
@@ -149,14 +131,17 @@ export default function LatestReviewsCard({ latestReviews }: LatestReviewsCardPr
                         sx={{
                           display: 'block',
                           fontSize: '0.75rem',
-                          color: RATINGS_CHART_COLORS.goldSoft,
+                          color: RATINGS_CHART_COLORS.textSecondary,
                           textDecoration: 'none',
-                          '&:hover': { textDecoration: 'underline' },
+                          '&:hover': {
+                            textDecoration: 'underline',
+                            color: RATINGS_CHART_COLORS.textPrimary,
+                          },
                         }}
                       >
                         {wineLabel}
                       </Typography>
-                    </Box>
+                    </Stack>
                   </Stack>
 
                   <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
@@ -167,16 +152,16 @@ export default function LatestReviewsCard({ latestReviews }: LatestReviewsCardPr
                       size="small"
                       aria-label={`Puntaje ${review.rating.toFixed(1)} de 5`}
                       sx={{
-                        '& .MuiRating-iconFilled': { color: RATINGS_CHART_COLORS.gold },
-                        '& .MuiRating-iconEmpty': { color: 'rgba(255, 255, 255, 0.15)' },
+                        '& .MuiRating-iconFilled': { color: RATINGS_CHART_COLORS.champagne },
+                        '& .MuiRating-iconEmpty': { color: RATINGS_CHART_COLORS.starEmpty },
                       }}
                     />
                     <Typography
                       variant="caption"
                       sx={{
                         fontFamily: RATINGS_CHART_FONTS.mono,
-                        fontSize: '0.7rem',
-                        color: RATINGS_CHART_COLORS.gold,
+                        fontSize: '0.6875rem',
+                        color: RATINGS_CHART_COLORS.textSecondary,
                       }}
                     >
                       {review.rating.toFixed(1)}
@@ -185,9 +170,8 @@ export default function LatestReviewsCard({ latestReviews }: LatestReviewsCardPr
 
                   {commentText && (
                     <Typography
-                      variant="body2"
                       sx={{
-                        color: 'text.secondary',
+                        color: RATINGS_CHART_COLORS.textBody,
                         fontSize: '0.8125rem',
                         lineHeight: 1.45,
                         display: '-webkit-box',

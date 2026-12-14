@@ -149,10 +149,12 @@ describe('WineryRatingsPage (/bodega/puntajes)', () => {
     renderPage();
 
     expect(screen.getByText('4.7')).toBeInTheDocument();
-    expect(screen.getByText('18 reseñas de la comunidad')).toBeInTheDocument();
+    expect(screen.getByText('18 reseñas')).toBeInTheDocument();
     expect(screen.getByText('reseñas en los últimos 30 días')).toBeInTheDocument();
+    expect(screen.getByText('hace 12 sem')).toBeInTheDocument();
+    expect(screen.getByText('esta sem')).toBeInTheDocument();
     expect(screen.getByText('18 total')).toBeInTheDocument();
-    expect(screen.getByText('5★: 12 · 4★: 4 · 3★: 2 · 2★: 0 · 1★: 0')).toBeInTheDocument();
+    expect(screen.getByText('5★: 12 · 4★: 4 · 3★: 2 · 2★: 0 · 1★: 0')).toHaveClass('sr-only');
     expect(screen.getByRole('tab', { name: 'Mejor puntuados' })).toBeInTheDocument();
     const wineLinks = screen.getAllByRole('link', { name: /Gran Malbec Reserva/i });
     expect(wineLinks.length).toBeGreaterThanOrEqual(2);

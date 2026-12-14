@@ -56,9 +56,9 @@ export default function WineryRatingsPage() {
               fontSize: '0.75rem',
               letterSpacing: '0.12em',
               textTransform: 'uppercase',
-              color: RATINGS_CHART_COLORS.textMuted,
+              color: '#a3a3a3',
               '&:hover': {
-                color: RATINGS_CHART_COLORS.goldSoft,
+                color: '#e5e5e5',
                 backgroundColor: 'transparent',
               },
             }}
@@ -71,13 +71,13 @@ export default function WineryRatingsPage() {
               fontFamily: RATINGS_CHART_FONTS.serif,
               fontSize: { xs: '2rem', sm: '2.5rem' },
               fontWeight: 600,
-              color: 'text.primary',
+              color: RATINGS_CHART_COLORS.textPrimary,
               lineHeight: 1.15,
             }}
           >
             Puntajes y reseñas
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          <Typography variant="body2" sx={{ mt: 0.5, color: RATINGS_CHART_COLORS.textSecondary }}>
             Evolución de calificaciones, reseñas recientes y presencia de tus etiquetas en cavas de la comunidad.
           </Typography>
         </Box>
@@ -97,27 +97,32 @@ export default function WineryRatingsPage() {
               </Grid>
             ))}
           </Grid>
-          <Grid container spacing={2.5}>
-            <Grid size={{ xs: 12, lg: 8 }}>
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1.7fr) minmax(0, 1fr)' },
+              gap: 2.5,
+              alignItems: 'start',
+            }}
+          >
+            <Stack spacing={2} sx={{ minWidth: 0 }}>
               <Skeleton
                 variant="rounded"
                 height={320}
                 sx={{ borderRadius: 4, bgcolor: 'rgba(255,255,255,0.06)' }}
               />
-            </Grid>
-            <Grid size={{ xs: 12, lg: 4 }}>
               <Skeleton
                 variant="rounded"
-                height={320}
+                height={240}
                 sx={{ borderRadius: 4, bgcolor: 'rgba(255,255,255,0.06)' }}
               />
-            </Grid>
-          </Grid>
-          <Skeleton
-            variant="rounded"
-            height={260}
-            sx={{ borderRadius: 4, bgcolor: 'rgba(255,255,255,0.06)' }}
-          />
+            </Stack>
+            <Skeleton
+              variant="rounded"
+              height={420}
+              sx={{ borderRadius: 4, bgcolor: 'rgba(255,255,255,0.06)' }}
+            />
+          </Box>
         </Stack>
       )}
 
@@ -139,14 +144,15 @@ export default function WineryRatingsPage() {
           sx={{
             borderRadius: 3,
             bgcolor: RATINGS_CHART_COLORS.card,
-            borderColor: 'rgba(251, 113, 133, 0.4)',
+            borderColor: RATINGS_CHART_COLORS.wine,
+            color: RATINGS_CHART_COLORS.textPrimary,
           }}
         >
           {error}
         </Alert>
       )}
 
-      {/* Fila 1: Resumen con gráficos */}
+      {/* Fila 1: Resumen con gráficos + Fila 2: Asimétrica (Rankings/Cavas a la izquierda, Últimas reseñas a la derecha) */}
       {!isLoading && !error && data && (
         <Stack spacing={3}>
           <Grid container spacing={2.5}>
@@ -164,21 +170,25 @@ export default function WineryRatingsPage() {
             </Grid>
           </Grid>
 
-          {/* Fila 2: Rankings (2/3) + Últimas reseñas (1/3) */}
-          <Grid container spacing={2.5}>
-            <Grid size={{ xs: 12, lg: 8 }}>
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1.7fr) minmax(0, 1fr)' },
+              gap: 2.5,
+              alignItems: 'start',
+            }}
+          >
+            <Stack spacing={2} sx={{ minWidth: 0 }}>
               <RatedWinesRankingCard
                 topRated={data.topRated}
                 mostReviewed={data.mostReviewed}
               />
-            </Grid>
-            <Grid size={{ xs: 12, lg: 4 }}>
+              <CellarsRankingCard mostInCellars={data.mostInCellars} />
+            </Stack>
+            <Box sx={{ minWidth: 0 }}>
               <LatestReviewsCard latestReviews={data.latestReviews} />
-            </Grid>
-          </Grid>
-
-          {/* Fila 3: Más elegidos en cavas (ancho completo) */}
-          <CellarsRankingCard mostInCellars={data.mostInCellars} />
+            </Box>
+          </Box>
         </Stack>
       )}
     </Stack>
