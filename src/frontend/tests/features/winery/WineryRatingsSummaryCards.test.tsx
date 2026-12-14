@@ -129,13 +129,15 @@ describe('Fila 1 - Puntaje Global y Actividad (RatingsGaugeCard, ActivityTrendCa
       expect(screen.getByText('Actividad')).toBeInTheDocument();
       expect(screen.getByText('7')).toBeInTheDocument();
       expect(screen.getByText('reseñas en los últimos 30 días')).toBeInTheDocument();
-      expect(screen.getByText(/6 más que en las 4 semanas anteriores/)).toBeInTheDocument();
+      expect(screen.getByText(/2 más esta semana que la semana anterior/)).toBeInTheDocument();
       expect(screen.getByText('10')).toBeInTheDocument();
       expect(screen.getByText('reseñas en total')).toBeInTheDocument();
       expect(screen.getByText('3')).toBeInTheDocument();
       expect(screen.getByText('de 5')).toBeInTheDocument();
       expect(screen.getByText('etiquetas con reseñas')).toBeInTheDocument();
-      expect(screen.getByText('Evolución semanal (últimas 8 semanas)')).toBeInTheDocument();
+      expect(screen.getByText('Reseñas por semana (últimas 8 semanas)')).toBeInTheDocument();
+      expect(screen.getByText('19/10')).toBeInTheDocument();
+      expect(screen.getByText('7/12')).toBeInTheDocument();
       expect(screen.queryByText('Sin historial semanal disponible')).not.toBeInTheDocument();
     });
 

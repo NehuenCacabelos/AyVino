@@ -1,27 +1,34 @@
 import { describe, it, expect } from 'vitest';
 import {
-  computeRecentFourWeeksComparison,
+  computeLatestWeekComparison,
   formatWeekAxisLabel,
   formatWeekTooltip,
   getAxisMax,
   getLeaderIndexes,
+  getStableRankingRowHeightPx,
   resolveRankingTab,
 } from '@/features/winery/utils/ratingsHelpers';
+import type { WineryRatingsOverviewDto } from '@/features/winery/types';
 
 const sampleWeeks = [
-  { weekStart: '2026-09-21', count: 0 },
-  { weekStart: '2026-09-28', count: 1 },
-  { weekStart: '2026-10-05', count: 0 },
-  { weekStart: '2026-10-12', count: 1 },
-  { weekStart: '2026-10-19', count: 1 },
-  { weekStart: '2026-10-26', count: 0 },
-  { weekStart: '2026-11-02', count: 1 },
-  { weekStart: '2026-11-09', count: 0 },
-  { weekStart: '2026-11-16', count: 2 },
-  { weekStart: '2026-11-23', count: 1 },
   { weekStart: '2026-11-30', count: 2 },
-  { weekStart: '2026-12-07', count: 3 },
+  { weekStart: '2026-12-07', count: 5 },
 ];
+
+const emptyOverview: WineryRatingsOverviewDto = {
+  summary: {
+    averageRating: null,
+    totalReviews: 0,
+    reviewsLast30Days: 0,
+    reviewedWines: 0,
+  },
+  distribution: [],
+  reviewsByWeek: [],
+  topRated: [],
+  mostReviewed: [],
+  latestReviews: [],
+  mostInCellars: [],
+};
 
 describe('ratingsHelpers', () => {
   describe('resolveRankingTab', () => {
@@ -45,23 +52,54 @@ describe('ratingsHelpers', () => {
   });
 
   describe('formatWeekAxisLabel y formatWeekTooltip', () => {
-    it('formatea fechas ISO UTC a español corto', () => {
-      expect(formatWeekAxisLabel('2026-10-14')).toBe('14 oct');
+    it('formatea fechas ISO UTC en eje compacto D/M y tooltip legible', () => {
+      expect(formatWeekAxisLabel('2026-09-28')).toBe('28/9');
+      expect(formatWeekAxisLabel('2026-12-14')).toBe('14/12');
       expect(formatWeekTooltip('2026-12-07')).toBe('Semana del 7 dic');
     });
   });
 
-  describe('computeRecentFourWeeksComparison', () => {
-    it('devuelve null si hay menos de 8 semanas', () => {
-      expect(computeRecentFourWeeksComparison(sampleWeeks.slice(0, 6))).toBeNull();
+  describe('computeLatestWeekComparison', () => {
+    it('devuelve null si hay menos de 2 semanas', () => {
+      expect(computeLatestWeekComparison(sampleWeeks.slice(0, 1))).toBeNull();
     });
 
-    it('compara las últimas 4 semanas contra las 4 anteriores', () => {
-      expect(computeRecentFourWeeksComparison(sampleWeeks)).toEqual({
-        current4Weeks: 8,
-        previous4Weeks: 2,
-        delta: 6,
+    it('compara la última semana frente a la semana anterior', () => {
+      expect(computeLatestWeekComparison(sampleWeeks)).toEqual({
+        currentWeek: 5,
+        previousWeek: 2,
+        delta: 3,
       });
+    });
+  });
+
+  describe('getStableRankingRowHeightPx', () => {
+    it('mantiene altura mínima y tope usando la pestaña más larga para no cambiar al alternar solapas', () => {
+      expect(getStableRankingRowHeightPx(emptyOverview)).toBe(380);
+
+      const withSixReviewedAndFourCellars: WineryRatingsOverviewDto = {
+        ...emptyOverview,
+        mostReviewed: Array.from({ length: 6 }, (_, i) => ({
+          wineId: i + 1,
+          name: `Vino ${i}`,
+          wineType: 'Red',
+          year: 2022,
+          imageId: null,
+          averageRating: null,
+          reviewCount: 1,
+        })),
+        mostInCellars: Array.from({ length: 4 }, (_, i) => ({
+          wineId: i + 1,
+          name: `Vino ${i}`,
+          wineType: 'Red',
+          year: 2022,
+          imageId: null,
+          usersCount: 2,
+          bottlesCount: 3,
+        })),
+      };
+
+      expect(getStableRankingRowHeightPx(withSixReviewedAndFourCellars)).toBe(640);
     });
   });
 

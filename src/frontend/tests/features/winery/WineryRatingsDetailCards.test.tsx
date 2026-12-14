@@ -127,7 +127,7 @@ describe('Fila 2 - Ranking unificado y Últimas reseñas con scroll', () => {
       expect(screen.getByText('9 botellas')).toBeInTheDocument();
     });
 
-    it('deriva la pestaña inicial a "Más reseñados" cuando topRated está vacío', () => {
+    it('deriva la pestaña inicial a "Más reseñados" cuando topRated está vacío sin mostrar la leyenda de Mejor puntuados', () => {
       render(
         <ThemeProvider theme={ayvinoTheme}>
           <MemoryRouter>
@@ -141,8 +141,16 @@ describe('Fila 2 - Ranking unificado y Últimas reseñas con scroll', () => {
       );
 
       expect(screen.getByRole('tab', { name: 'Más reseñados' })).toHaveAttribute('aria-selected', 'true');
-      expect(screen.getByText('Ningún vino llegó a 5 reseñas, así que no hay promedio todavía.')).toBeInTheDocument();
+      expect(screen.getByText('Etiquetas ordenadas por cantidad de reseñas recibidas')).toBeInTheDocument();
+      expect(
+        screen.queryByText('Ningún vino llegó a 5 reseñas, así que no hay promedio todavía.'),
+      ).not.toBeInTheDocument();
       expect(screen.getByText('promedio —')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Mejor puntuados' }));
+      expect(
+        screen.getByText('Ningún vino llegó a 5 reseñas, así que no hay promedio todavía.'),
+      ).toBeInTheDocument();
     });
   });
 

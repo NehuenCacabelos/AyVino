@@ -9,6 +9,7 @@ import {
 } from '@mui/material';
 import {
   useWineryRatingsOverview,
+  getStableRankingRowHeightPx,
   RATINGS_CHART_COLORS,
   RATINGS_CHART_FONTS,
 } from '../features/winery';
@@ -149,63 +150,59 @@ export default function WineryRatingsPage() {
         </Alert>
       )}
 
-      {/* Fila 1: Puntaje global + Actividad | Fila 2: Ranking unificado + Últimas reseñas con misma altura */}
-      {!isLoading && !error && data && (
-        <Stack spacing={3}>
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 0.9fr) minmax(0, 1.6fr)' },
-              gap: 2.5,
-              alignItems: 'stretch',
-            }}
-          >
-            <Box sx={{ minWidth: 0 }}>
-              <RatingsGaugeCard summary={data.summary} />
+      {/* Fila 1: Puntaje global + Actividad | Fila 2: Ranking unificado + Últimas reseñas con altura fija estable */}
+      {!isLoading && !error && data && (() => {
+        const rowTwoHeightLg = getStableRankingRowHeightPx(data);
+        return (
+          <Stack spacing={3}>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 0.9fr) minmax(0, 1.6fr)' },
+                gap: 2.5,
+                alignItems: 'stretch',
+              }}
+            >
+              <Box sx={{ minWidth: 0 }}>
+                <RatingsGaugeCard summary={data.summary} />
+              </Box>
+              <Box sx={{ minWidth: 0 }}>
+                <ActivityTrendCard
+                  reviewsLast30Days={data.summary.reviewsLast30Days}
+                  totalReviews={data.summary.totalReviews}
+                  reviewedWines={data.summary.reviewedWines}
+                  totalCatalogLabels={catalog?.totals.labels ?? null}
+                  reviewsByWeek={data.reviewsByWeek}
+                />
+              </Box>
             </Box>
-            <Box sx={{ minWidth: 0 }}>
-              <ActivityTrendCard
-                reviewsLast30Days={data.summary.reviewsLast30Days}
-                totalReviews={data.summary.totalReviews}
-                reviewedWines={data.summary.reviewedWines}
-                totalCatalogLabels={catalog?.totals.labels ?? null}
-                reviewsByWeek={data.reviewsByWeek}
-              />
-            </Box>
-          </Box>
 
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1.5fr) minmax(0, 1fr)' },
-              gap: 2.5,
-              alignItems: 'stretch',
-            }}
-          >
-            <Box sx={{ minWidth: 0 }}>
-              <RatedWinesRankingCard
-                topRated={data.topRated}
-                mostReviewed={data.mostReviewed}
-                mostInCellars={data.mostInCellars}
-              />
-            </Box>
-            <Box sx={{ minWidth: 0, position: { lg: 'relative' } }}>
-              <Box
-                sx={{
-                  height: '100%',
-                  position: { lg: 'absolute' },
-                  inset: { lg: 0 },
-                }}
-              >
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1.5fr) minmax(0, 1fr)' },
+                gap: 2.5,
+                height: { lg: rowTwoHeightLg },
+                alignItems: 'stretch',
+              }}
+            >
+              <Box sx={{ minWidth: 0, minHeight: 0, height: { lg: '100%' } }}>
+                <RatedWinesRankingCard
+                  topRated={data.topRated}
+                  mostReviewed={data.mostReviewed}
+                  mostInCellars={data.mostInCellars}
+                />
+              </Box>
+              <Box sx={{ minWidth: 0, minHeight: 0, height: { lg: '100%' } }}>
                 <LatestReviewsCard
                   latestReviews={data.latestReviews}
                   totalReviews={data.summary.totalReviews}
                 />
               </Box>
             </Box>
-          </Box>
-        </Stack>
-      )}
+          </Stack>
+        );
+      })()}
     </Stack>
   );
 }

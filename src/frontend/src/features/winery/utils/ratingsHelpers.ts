@@ -1,10 +1,10 @@
-import type { WeeklyReviewCountDto } from '../types/ratings';
+import type { WeeklyReviewCountDto, WineryRatingsOverviewDto } from '../types/ratings';
 
 export type RankingTabValue = 'top' | 'most' | 'cellars';
 
-export interface RecentWeeksComparison {
-  current4Weeks: number;
-  previous4Weeks: number;
+export interface WeeklyComparison {
+  currentWeek: number;
+  previousWeek: number;
   delta: number;
 }
 
@@ -29,7 +29,8 @@ function parseIsoUtcDate(isoDate: string): Date | null {
 }
 
 /**
- * Formatea una fecha ISO de inicio de semana en formato corto legible para ejes (ej. "14 oct").
+ * Formatea una fecha ISO de inicio de semana en formato compacto "D/M" (ej. "28/9")
+ * para mostrar todas las semanas en el eje X sin solapamientos.
  */
 export function formatWeekAxisLabel(isoDate: string): string {
   const parsed = parseIsoUtcDate(isoDate);
@@ -37,8 +38,8 @@ export function formatWeekAxisLabel(isoDate: string): string {
     return isoDate;
   }
   const day = parsed.getUTCDate();
-  const month = SPANISH_SHORT_MONTHS[parsed.getUTCMonth()] ?? '';
-  return `${day} ${month}`;
+  const month = parsed.getUTCMonth() + 1;
+  return `${day}/${month}`;
 }
 
 /**
@@ -49,7 +50,9 @@ export function formatWeekTooltip(isoDate: string): string {
   if (!parsed) {
     return `Semana del ${isoDate}`;
   }
-  return `Semana del ${formatWeekAxisLabel(isoDate)}`;
+  const day = parsed.getUTCDate();
+  const month = SPANISH_SHORT_MONTHS[parsed.getUTCMonth()] ?? '';
+  return `Semana del ${day} ${month}`;
 }
 
 /**
@@ -105,22 +108,34 @@ export function resolveRankingTab(
 }
 
 /**
- * Compara las últimas 4 semanas frente a las 4 semanas inmediatamente anteriores
- * sobre la serie semanal continua de 12 semanas.
+ * Compara la última semana frente a la semana inmediatamente anterior
+ * sobre la serie semanal continua.
  */
-export function computeRecentFourWeeksComparison(
+export function computeLatestWeekComparison(
   reviewsByWeek: readonly WeeklyReviewCountDto[],
-): RecentWeeksComparison | null {
-  if (reviewsByWeek.length < 8) {
+): WeeklyComparison | null {
+  if (reviewsByWeek.length < 2) {
     return null;
   }
-  const recentSlice = reviewsByWeek.slice(-4);
-  const previousSlice = reviewsByWeek.slice(-8, -4);
-  const current4Weeks = recentSlice.reduce((sum, item) => sum + item.count, 0);
-  const previous4Weeks = previousSlice.reduce((sum, item) => sum + item.count, 0);
+  const currentWeek = reviewsByWeek[reviewsByWeek.length - 1]?.count ?? 0;
+  const previousWeek = reviewsByWeek[reviewsByWeek.length - 2]?.count ?? 0;
   return {
-    current4Weeks,
-    previous4Weeks,
-    delta: current4Weeks - previous4Weeks,
+    currentWeek,
+    previousWeek,
+    delta: currentWeek - previousWeek,
   };
+}
+
+/**
+ * Calcula una altura estable en escritorio (lg+) para la Fila 2 usando la lista
+ * más larga entre las 3 pestañas del ranking, de modo que ni Ranking ni Últimas reseñas
+ * cambien de tamaño al alternar de solapa.
+ */
+export function getStableRankingRowHeightPx(overview: WineryRatingsOverviewDto): number {
+  const maxTabItems = Math.max(
+    Math.min(overview.topRated.length, 10),
+    Math.min(overview.mostReviewed.length, 10),
+    Math.min(overview.mostInCellars.length, 10),
+  );
+  return Math.min(640, Math.max(380, 112 + maxTabItems * 90));
 }

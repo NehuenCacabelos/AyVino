@@ -24,7 +24,7 @@ Como parte de la limpieza editorial y jerarquía visual de `/bodega/dashboard`:
   - `src/frontend/src/features/winery/api/ratingsApi.ts`: `getRatingsOverview(signal?)` consume `GET /api/wineries/me/ratings-overview` vía `apiClient`.
   - `src/frontend/src/features/winery/api/wineryCatalogApi.ts`: `getMyCatalog(signal?)` consume `GET /api/wineries/me/catalog` para enriquecer el total de etiquetas publicadas (`totals.labels`).
   - `src/frontend/src/features/winery/hooks/useWineryRatingsOverview.ts`: consulta ambas fuentes en paralelo con `Promise.allSettled` y `AbortController`, devolviendo `{ data, catalog, isLoading, error, reload }` (si falla el catálogo complementario, preserva la vista principal con `catalog = null`).
-- **Helpers puros (`ratingsHelpers.ts`)**: `resolveRankingTab`, `computeRecentFourWeeksComparison`, `formatWeekAxisLabel`, `formatWeekTooltip`, `getAxisMax`, `getLeaderIndexes`.
+- **Helpers puros (`ratingsHelpers.ts`)**: `resolveRankingTab`, `computeLatestWeekComparison`, `getStableRankingRowHeightPx`, `formatWeekAxisLabel`, `formatWeekTooltip`, `getAxisMax`, `getLeaderIndexes`.
 - **Tema de gráficos (`ratingsChartTheme.ts`)**: centraliza la paleta sobria `"Cava Nocturna"` (`card #121015`, `track #1c1c22`, `baseline #2a2a30`, `champagne #fde68a`, `gold #b48c36`, `wine #a24a55`, `wineAvatar #722f37`, `rose #fda4af`, `starEmpty #404040`), fuentes (`serif` y `mono`), títulos de card (`ratingsCardTitleSx`) y estilos de ejes (`ratingsChartAxisSx`).
 - **Página (`WineryRatingsPage.tsx`)**: implementa el encabezado editorial (`← Volver al panel`, título en serif `Puntajes y reseñas`), skeletons de carga, `Alert` de error con `"Reintentar"` y 2 filas limpias:
   - **Fila 1 (`0.9fr / 1.6fr` en `lg+`)**: `RatingsGaugeCard` + `ActivityTrendCard`.
@@ -71,9 +71,9 @@ La vista `/bodega/puntajes` sigue una estética sobria sin colores saturados, de
   - Centro protagonista con promedio en serif grande (`3.25rem` en desktop, `2.75rem` en móvil) + `"/ 5.0"` (`0.95rem`), `<Rating readOnly precision={0.1} />` ampliado (`1.4rem`) y `"N reseñas"`. Sin valoración oficial (`< 5` reseñas), muestra `"Aún sin valoración"`.
 - **`ActivityTrendCard`**:
   - KPI principal: `reviewsLast30Days` (`"reseñas en los últimos 30 días"`).
-  - Comparativa calculada sobre `reviewsByWeek`: últimas 4 semanas frente a las 4 anteriores (`▲ X más / ▼ X menos / Mismo ritmo`).
+  - Comparativa semanal calculada sobre `reviewsByWeek`: última semana frente a la semana anterior (`▲ X más / ▼ X menos / Igual que la semana anterior`).
   - KPIs secundarios: `totalReviews` (`"reseñas en total"`) y `reviewedWines` (`de totals.labels` cuando `catalog` está cargado y es consistente) `"etiquetas con reseñas"`.
-  - Gráfico inferior **`LineChart`** (`height={150}`, área + línea + puntos) de las últimas 12 semanas con **eje Y entero legible** (`tickMinStep: 1`), grilla horizontal y fechas espaciadas en español (`"DD mes"`).
+  - Gráfico inferior **`LineChart`** (`height={152}`, área + línea + puntos) con las 12 semanas visibles en el eje X (`"D/M"` en escritorio y semanas alternadas + actual en `< sm` para evitar truncamiento) y eje Y entero (`tickMinStep: 1`).
 
 ---
 
@@ -81,8 +81,8 @@ La vista `/bodega/puntajes` sigue una estética sobria sin colores saturados, de
 
 - **`RatedWinesRankingCard`**:
   - Unifica **3 pestañas** en una sola tarjeta: `"Mejor puntuados"` | `"Más reseñados"` | `"En cavas"`.
+  - Cada pestaña muestra su leyenda contextual propia (`"Solo vinos con al menos 5 reseñas"` / `"Ningún vino llegó a 5 reseñas, así que no hay promedio todavía."` únicamente en `"Mejor puntuados"`, `"Etiquetas ordenadas por cantidad de reseñas recibidas"` en `"Más reseñados"` y `"Etiquetas más guardadas por la comunidad (usuarios y botellas)"` en `"En cavas"`).
   - La pestaña inicial se deriva con `resolveRankingTab(selected, topRated, mostReviewed, mostInCellars)` sin `useEffect`.
   - En `"En cavas"` consume `mostInCellars` (hasta 10 etiquetas) mostrando miniatura, tipo, añada, cantidad de **`cavas` (`usersCount`)** y **`botellas` (`bottlesCount`)**, con barra proporcional en `wine` (`#a24a55`). Se muestran exclusivamente totales agregados, preservando la privacidad de usuarios.
-- **`LatestReviewsCard`**:
-  - Igual altura exacta que `RatedWinesRankingCard` en `lg+` (`position: absolute; inset: 0` sobre la celda derecha estirada) para mantener ambos bloques perfectamente alineados arriba y abajo.
-  - Muestra hasta las 10 reseñas más recientes con barra de desplazamiento vertical interna cuando exceden la altura del contenedor (`maxHeight: 440px` en `< lg`). Si `totalReviews > 10`, añade al pie `"Mostrando las 10 reseñas más recientes de N"`.
+- **`LatestReviewsCard` y estabilidad de Fila 2**:
+  - En `lg+`, `WineryRatingsPage` fija la altura de la Fila 2 usando `getStableRankingRowHeightPx(data)` (calculada a partir de la pestaña más larga entre las 3 solapas del ranking, entre `380px` y `640px`), de modo que ni `RatedWinesRankingCard` ni `LatestReviewsCard` cambien de tamaño al alternar entre `"Más reseñados"`, `"En cavas"` y `"Mejor puntuados"`. Ambas tarjetas usan scroll vertical interno (`flex: 1; min-height: 0; overflow-y: auto`) cuando sus elementos superan esa altura (`maxHeight: 440px` en `< lg`). Si `totalReviews > 10`, `LatestReviewsCard` añade al pie `"Mostrando las 10 reseñas más recientes de N"`.

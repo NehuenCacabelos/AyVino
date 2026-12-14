@@ -1,4 +1,4 @@
-import { Box, Card, CardContent, Divider, Stack, Typography, useMediaQuery } from '@mui/material';
+import { Box, Card, CardContent, Divider, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { LineChart } from '@mui/x-charts/LineChart';
 import type { WeeklyReviewCountDto } from '../../types/ratings';
 import {
@@ -10,7 +10,7 @@ import {
   ratingsChartTooltipSlotProps,
 } from '../../utils/ratingsChartTheme';
 import {
-  computeRecentFourWeeksComparison,
+  computeLatestWeekComparison,
   formatWeekAxisLabel,
   formatWeekTooltip,
   getAxisMax,
@@ -26,7 +26,7 @@ export interface ActivityTrendCardProps {
 
 /**
  * Tarjeta de actividad reciente: combina indicadores de lectura inmediata
- * con una serie semanal legible de área/línea en las últimas 12 semanas.
+ * con una serie semanal legible de área/línea mostrando todas las semanas.
  */
 export default function ActivityTrendCard({
   reviewsLast30Days,
@@ -35,20 +35,19 @@ export default function ActivityTrendCard({
   totalCatalogLabels = null,
   reviewsByWeek,
 }: ActivityTrendCardProps) {
+  const theme = useTheme();
+  const isCompact = useMediaQuery(theme.breakpoints.down('sm'));
   const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const weekStarts = reviewsByWeek.map((item) => item.weekStart);
   const counts = reviewsByWeek.map((item) => item.count);
-  const comparison = computeRecentFourWeeksComparison(reviewsByWeek);
+  const comparison = computeLatestWeekComparison(reviewsByWeek);
   const yAxisMax = Math.max(2, Math.ceil(getAxisMax(counts, 0.25)));
 
   const hasTotalLabels =
     totalCatalogLabels !== null && totalCatalogLabels > 0 && totalCatalogLabels >= reviewedWines;
   const chartDescription =
     `Actividad de la bodega: ${reviewsLast30Days} reseñas en los últimos 30 días, ${totalReviews} en total. ` +
-    `Evolución semanal de las últimas ${reviewsByWeek.length} semanas.`;
-
-  const lastIdx = weekStarts.length - 1;
-  const midIdx = Math.floor(lastIdx / 2);
+    `Evolución semana a semana de las últimas ${reviewsByWeek.length} semanas.`;
 
   return (
     <Card sx={{ ...ratingsCardSx, height: '100%' }}>
@@ -67,7 +66,7 @@ export default function ActivityTrendCard({
             Actividad
           </Typography>
 
-          {/* Indicador principal + comparativa de 4 semanas */}
+          {/* Indicador principal + comparativa semanal */}
           <Stack spacing={0.5}>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline', flexWrap: 'wrap' }}>
               <Typography
@@ -100,7 +99,7 @@ export default function ActivityTrendCard({
                     >
                       ▲
                     </Box>
-                    {comparison.delta} más que en las 4 semanas anteriores
+                    {comparison.delta} más esta semana que la semana anterior
                   </>
                 ) : comparison.delta < 0 ? (
                   <>
@@ -111,10 +110,10 @@ export default function ActivityTrendCard({
                     >
                       ▼
                     </Box>
-                    {Math.abs(comparison.delta)} menos que en las 4 semanas anteriores
+                    {Math.abs(comparison.delta)} menos esta semana que la semana anterior
                   </>
                 ) : (
-                  'Mismo ritmo que en las 4 semanas anteriores'
+                  `Esta semana: ${comparison.currentWeek} ${comparison.currentWeek === 1 ? 'reseña' : 'reseñas'} (igual que la semana anterior)`
                 )}
               </Typography>
             )}
@@ -183,7 +182,7 @@ export default function ActivityTrendCard({
           </Box>
         </Stack>
 
-        {/* Serie temporal legible */}
+        {/* Serie temporal semanal con todas las semanas visibles */}
         <Box>
           <Typography
             variant="caption"
@@ -195,22 +194,23 @@ export default function ActivityTrendCard({
               color: RATINGS_CHART_COLORS.textMuted,
             }}
           >
-            Evolución semanal (últimas {reviewsByWeek.length || 12} semanas)
+            Reseñas por semana (últimas {reviewsByWeek.length || 12} semanas)
           </Typography>
 
           {reviewsByWeek.length > 0 ? (
             <LineChart
-              height={150}
+              height={152}
               hideLegend
               grid={{ horizontal: true }}
               skipAnimation={prefersReducedMotion}
-              margin={{ top: 10, right: 26, bottom: 24, left: 4 }}
+              margin={{ top: 10, right: 18, bottom: 26, left: 4 }}
               xAxis={[
                 {
                   scaleType: 'point',
                   data: weekStarts,
                   tickInterval: (_value, index) =>
-                    weekStarts.length <= 4 || index === 0 || index === midIdx || index === lastIdx,
+                    isCompact ? index % 2 === 0 || index === weekStarts.length - 1 : true,
+                  tickLabelStyle: isCompact ? { fontSize: 9 } : { fontSize: 10 },
                   valueFormatter: (value, context) =>
                     context.location === 'tooltip'
                       ? formatWeekTooltip(String(value))
@@ -243,7 +243,7 @@ export default function ActivityTrendCard({
               ]}
               slotProps={ratingsChartTooltipSlotProps}
               aria-label={chartDescription}
-              title="Evolución semanal de reseñas"
+              title="Reseñas por semana"
               desc={chartDescription}
               sx={{
                 ...ratingsChartAxisSx,

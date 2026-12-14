@@ -97,15 +97,30 @@ export default function RatedWinesRankingCard({
 
   const subtitleText = isCellarsTab
     ? 'Etiquetas más guardadas por la comunidad (usuarios y botellas)'
-    : !hasTopRated
-      ? 'Ningún vino llegó a 5 reseñas, así que no hay promedio todavía.'
-      : isTopTab
+    : isTopTab
+      ? hasTopRated
         ? 'Solo vinos con al menos 5 reseñas'
-        : null;
+        : 'Ningún vino llegó a 5 reseñas, así que no hay promedio todavía.'
+      : 'Etiquetas ordenadas por cantidad de reseñas recibidas';
 
   return (
-    <Card sx={ratingsCardSx}>
-      <CardContent sx={{ p: 2.5 }}>
+    <Card
+      sx={{
+        ...ratingsCardSx,
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
+      <CardContent
+        sx={{
+          p: 2.5,
+          flex: 1,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
           spacing={1.5}
@@ -113,6 +128,7 @@ export default function RatedWinesRankingCard({
             justifyContent: 'space-between',
             alignItems: { xs: 'flex-start', sm: 'center' },
             mb: 1.5,
+            flexShrink: 0,
           }}
         >
           <Box sx={{ minWidth: 0 }}>
@@ -162,14 +178,32 @@ export default function RatedWinesRankingCard({
 
         {isCellarsTab ? (
           cellarItems.length === 0 ? (
-            <Typography
-              variant="body2"
-              sx={{ py: 3, textAlign: 'center', color: RATINGS_CHART_COLORS.textMuted }}
-            >
-              Todavía ningún vino fue guardado en cavas.
-            </Typography>
+            <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Typography
+                variant="body2"
+                sx={{ py: 3, textAlign: 'center', color: RATINGS_CHART_COLORS.textMuted }}
+              >
+                Todavía ningún vino fue guardado en cavas.
+              </Typography>
+            </Box>
           ) : (
-            <Stack spacing={1.25}>
+            <Box
+              sx={{
+                flex: 1,
+                minHeight: 0,
+                overflowY: 'auto',
+                pr: 0.5,
+                scrollbarWidth: 'thin',
+                scrollbarColor: `${RATINGS_CHART_COLORS.baseline} transparent`,
+                '&::-webkit-scrollbar': { width: 6 },
+                '&::-webkit-scrollbar-track': { background: 'transparent' },
+                '&::-webkit-scrollbar-thumb': {
+                  backgroundColor: RATINGS_CHART_COLORS.baseline,
+                  borderRadius: 3,
+                },
+              }}
+            >
+              <Stack spacing={1.25}>
               {cellarItems.map((wine, index) => {
                 const position = index + 1;
                 const isLeader = position === 1;
@@ -292,19 +326,38 @@ export default function RatedWinesRankingCard({
                   </Box>
                 );
               })}
-            </Stack>
+              </Stack>
+            </Box>
           )
         ) : ratingItems.length === 0 ? (
-          <Typography
-            variant="body2"
-            sx={{ py: 3, textAlign: 'center', color: RATINGS_CHART_COLORS.textMuted }}
-          >
-            {isTopTab
-              ? 'Todavía ningún vino alcanzó 5 reseñas. Mirá la pestaña Más reseñados.'
-              : 'Todavía ningún vino recibió reseñas.'}
-          </Typography>
+          <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Typography
+              variant="body2"
+              sx={{ py: 3, textAlign: 'center', color: RATINGS_CHART_COLORS.textMuted }}
+            >
+              {isTopTab
+                ? 'Todavía ningún vino alcanzó 5 reseñas. Mirá la pestaña Más reseñados.'
+                : 'Todavía ningún vino recibió reseñas.'}
+            </Typography>
+          </Box>
         ) : (
-          <Stack spacing={1.25}>
+          <Box
+            sx={{
+              flex: 1,
+              minHeight: 0,
+              overflowY: 'auto',
+              pr: 0.5,
+              scrollbarWidth: 'thin',
+              scrollbarColor: `${RATINGS_CHART_COLORS.baseline} transparent`,
+              '&::-webkit-scrollbar': { width: 6 },
+              '&::-webkit-scrollbar-track': { background: 'transparent' },
+              '&::-webkit-scrollbar-thumb': {
+                backgroundColor: RATINGS_CHART_COLORS.baseline,
+                borderRadius: 3,
+              },
+            }}
+          >
+            <Stack spacing={1.25}>
             {ratingItems.map((wine, index) => {
               const position = index + 1;
               const isLeader = position === 1;
@@ -499,7 +552,8 @@ export default function RatedWinesRankingCard({
                 </Box>
               );
             })}
-          </Stack>
+            </Stack>
+          </Box>
         )}
       </CardContent>
     </Card>
