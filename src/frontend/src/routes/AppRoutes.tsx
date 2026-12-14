@@ -36,6 +36,7 @@ const WineryNewWinePage = lazy(() => import('../pages/WineryNewWinePage'));
 const WineryWineDetailPage = lazy(() => import('../pages/WineryWineDetailPage'));
 const WineryClaimPage = lazy(() => import('../pages/WineryClaimPage'));
 const WineryFollowersPage = lazy(() => import('../pages/WineryFollowersPage'));
+const WineryRatingsPage = lazy(() => import('../pages/WineryRatingsPage'));
 
 // Layout y vistas del Panel de Administración
 const AdminLayout = lazy(() => import('../features/admin/components/AdminLayout'));
@@ -425,6 +426,14 @@ export const router = createBrowserRouter([
             element: (
               <Suspense fallback={<RouteFallbackLoader />}>
                 <WineryFollowersPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'puntajes',
+            element: (
+              <Suspense fallback={<RouteFallbackLoader />}>
+                <WineryRatingsPage />
               </Suspense>
             ),
           },

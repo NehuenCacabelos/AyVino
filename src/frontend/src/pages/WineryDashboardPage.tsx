@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import {
   MapPin,
   Calendar,
-  Plus,
   Clock,
   AlertTriangle,
 } from 'lucide-react';
@@ -143,7 +142,7 @@ export default function WineryDashboardPage() {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-200">
-      {/* 1. Encabezado Editorial y Acciones Principales */}
+      {/* 1. Encabezado Editorial */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-2 border-b border-white/5">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -203,18 +202,6 @@ export default function WineryDashboardPage() {
               </span>
             )}
           </div>
-        </div>
-
-        {/* Acciones de Cabecera: botón "+ Nueva etiqueta" que navega a la plantilla */}
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => navigate('/bodega/vinos/nuevo')}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#6e1a24] hover:bg-[#85222e] text-zinc-100 border border-rose-800/40 px-5 py-2.5 text-xs font-semibold uppercase tracking-wider transition-all active:scale-[0.98] cursor-pointer shadow-md"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Nueva etiqueta</span>
-          </button>
         </div>
       </div>
 

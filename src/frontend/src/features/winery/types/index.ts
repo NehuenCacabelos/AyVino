@@ -6,3 +6,4 @@ export * from './grape';
 export * from './image';
 export * from './catalog';
 export * from './publicCatalog';
+export * from './ratings';

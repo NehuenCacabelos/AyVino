@@ -6,3 +6,4 @@ export * from './imageApi';
 export * from './wineryCatalogApi';
 export * from './wineryWinePairingsApi';
 export * from './wineryPublicApi';
+export * from './ratingsApi';
