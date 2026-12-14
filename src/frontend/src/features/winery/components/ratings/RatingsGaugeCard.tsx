@@ -52,7 +52,7 @@ export default function RatingsGaugeCard({ summary }: RatingsGaugeCardProps) {
             valueMax={5}
             startAngle={-90}
             endAngle={90}
-            height={140}
+            height={165}
             cornerRadius="50%"
             innerRadius="86%"
             outerRadius="100%"

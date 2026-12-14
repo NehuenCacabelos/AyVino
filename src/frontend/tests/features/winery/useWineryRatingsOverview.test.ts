@@ -2,10 +2,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { useWineryRatingsOverview } from '@/features/winery/hooks/useWineryRatingsOverview';
 import * as ratingsApi from '@/features/winery/api/ratingsApi';
-import type { WineryRatingsOverviewDto } from '@/features/winery/types';
+import * as wineryCatalogApi from '@/features/winery/api/wineryCatalogApi';
+import type { WineryCatalogResponseDto, WineryRatingsOverviewDto } from '@/features/winery/types';
 
 vi.mock('@/features/winery/api/ratingsApi', () => ({
   getRatingsOverview: vi.fn(),
+}));
+
+vi.mock('@/features/winery/api/wineryCatalogApi', () => ({
+  getMyCatalog: vi.fn(),
 }));
 
 const mockOverview: WineryRatingsOverviewDto = {
@@ -29,18 +34,35 @@ const mockOverview: WineryRatingsOverviewDto = {
   mostInCellars: [],
 };
 
+const mockCatalog: WineryCatalogResponseDto = {
+  wineryId: 1,
+  wineryStatus: 'Approved',
+  totals: {
+    labels: 5,
+    vintages: 6,
+    vintagesApproved: 6,
+    vintagesPending: 0,
+    vintagesRejected: 0,
+    labelsIncomplete: 0,
+  },
+  hasMore: false,
+  wines: [],
+};
+
 describe('useWineryRatingsOverview', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(wineryCatalogApi.getMyCatalog).mockResolvedValue(mockCatalog);
   });
 
-  it('carga los datos iniciales correctamente', async () => {
+  it('carga puntajes y catálogo en paralelo correctamente', async () => {
     vi.mocked(ratingsApi.getRatingsOverview).mockResolvedValueOnce(mockOverview);
 
     const { result } = renderHook(() => useWineryRatingsOverview());
 
     expect(result.current.isLoading).toBe(true);
     expect(result.current.data).toBeNull();
+    expect(result.current.catalog).toBeNull();
     expect(result.current.error).toBeNull();
 
     await waitFor(() => {
@@ -48,10 +70,26 @@ describe('useWineryRatingsOverview', () => {
     });
 
     expect(result.current.data).toEqual(mockOverview);
+    expect(result.current.catalog).toEqual(mockCatalog);
     expect(result.current.error).toBeNull();
   });
 
-  it('maneja errores de la API y permite reintentar con reload', async () => {
+  it('preserva la vista de puntajes con catalog null si getMyCatalog falla', async () => {
+    vi.mocked(ratingsApi.getRatingsOverview).mockResolvedValueOnce(mockOverview);
+    vi.mocked(wineryCatalogApi.getMyCatalog).mockRejectedValueOnce(new Error('Falla catálogo'));
+
+    const { result } = renderHook(() => useWineryRatingsOverview());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    expect(result.current.data).toEqual(mockOverview);
+    expect(result.current.catalog).toBeNull();
+    expect(result.current.error).toBeNull();
+  });
+
+  it('maneja errores de la API principal y permite reintentar con reload', async () => {
     vi.mocked(ratingsApi.getRatingsOverview)
       .mockRejectedValueOnce(new Error('Error de red'))
       .mockResolvedValueOnce(mockOverview);
@@ -78,7 +116,7 @@ describe('useWineryRatingsOverview', () => {
     expect(ratingsApi.getRatingsOverview).toHaveBeenCalledTimes(2);
   });
 
-  it('aborta la petición y no actualiza estado al desmontar', async () => {
+  it('aborta las peticiones y no actualiza estado al desmontar', async () => {
     let capturedSignal: AbortSignal | undefined;
     vi.mocked(ratingsApi.getRatingsOverview).mockImplementationOnce(
       (signal) =>

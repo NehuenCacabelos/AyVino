@@ -3,7 +3,6 @@ import {
   Alert,
   Box,
   Button,
-  Grid,
   Skeleton,
   Stack,
   Typography,
@@ -15,19 +14,20 @@ import {
 } from '../features/winery';
 import {
   RatingsGaugeCard,
-  ReviewsTrendCard,
-  RatingsDistributionCard,
+  ActivityTrendCard,
   RatedWinesRankingCard,
   LatestReviewsCard,
-  CellarsRankingCard,
+  WineTypePerformanceCard,
+  CellarVsRatingCard,
 } from '../features/winery/components/ratings';
 
 /**
  * WineryRatingsPage (/bodega/puntajes)
- * Vista de análisis de puntajes, reseñas y presencia en cavas de la bodega.
+ * Panel estadístico de la bodega: puntaje global, actividad semanal, ranking unificado
+ * (incluyendo presencia en cavas), reseñas acotadas y comparativas analíticas.
  */
 export default function WineryRatingsPage() {
-  const { data, isLoading, error, reload } = useWineryRatingsOverview();
+  const { data, catalog = null, isLoading, error, reload } = useWineryRatingsOverview();
 
   return (
     <Stack spacing={4}>
@@ -56,7 +56,7 @@ export default function WineryRatingsPage() {
               fontSize: '0.75rem',
               letterSpacing: '0.12em',
               textTransform: 'uppercase',
-              color: '#a3a3a3',
+              color: RATINGS_CHART_COLORS.textSecondary,
               '&:hover': {
                 color: '#e5e5e5',
                 backgroundColor: 'transparent',
@@ -78,7 +78,7 @@ export default function WineryRatingsPage() {
             Puntajes y reseñas
           </Typography>
           <Typography variant="body2" sx={{ mt: 0.5, color: RATINGS_CHART_COLORS.textSecondary }}>
-            Evolución de calificaciones, reseñas recientes y presencia de tus etiquetas en cavas de la comunidad.
+            Evolución de calificaciones, ritmo de actividad, reseñas recientes y presencia en cavas.
           </Typography>
         </Box>
       </Stack>
@@ -86,40 +86,40 @@ export default function WineryRatingsPage() {
       {/* Estado de carga */}
       {isLoading && (
         <Stack spacing={3} aria-label="Cargando análisis de puntajes">
-          <Grid container spacing={2.5}>
-            {[1, 2, 3].map((item) => (
-              <Grid key={item} size={{ xs: 12, md: 6, lg: 4 }}>
-                <Skeleton
-                  variant="rounded"
-                  height={280}
-                  sx={{ borderRadius: 4, bgcolor: 'rgba(255,255,255,0.06)' }}
-                />
-              </Grid>
-            ))}
-          </Grid>
           <Box
             sx={{
               display: 'grid',
-              gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1.7fr) minmax(0, 1fr)' },
+              gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 0.9fr) minmax(0, 1.6fr)' },
+              gap: 2.5,
+            }}
+          >
+            <Skeleton
+              variant="rounded"
+              height={320}
+              sx={{ borderRadius: 4, bgcolor: 'rgba(255,255,255,0.06)' }}
+            />
+            <Skeleton
+              variant="rounded"
+              height={320}
+              sx={{ borderRadius: 4, bgcolor: 'rgba(255,255,255,0.06)' }}
+            />
+          </Box>
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1.5fr) minmax(0, 1fr)' },
               gap: 2.5,
               alignItems: 'start',
             }}
           >
-            <Stack spacing={2} sx={{ minWidth: 0 }}>
-              <Skeleton
-                variant="rounded"
-                height={320}
-                sx={{ borderRadius: 4, bgcolor: 'rgba(255,255,255,0.06)' }}
-              />
-              <Skeleton
-                variant="rounded"
-                height={240}
-                sx={{ borderRadius: 4, bgcolor: 'rgba(255,255,255,0.06)' }}
-              />
-            </Stack>
             <Skeleton
               variant="rounded"
-              height={420}
+              height={340}
+              sx={{ borderRadius: 4, bgcolor: 'rgba(255,255,255,0.06)' }}
+            />
+            <Skeleton
+              variant="rounded"
+              height={340}
               sx={{ borderRadius: 4, bgcolor: 'rgba(255,255,255,0.06)' }}
             />
           </Box>
@@ -152,41 +152,67 @@ export default function WineryRatingsPage() {
         </Alert>
       )}
 
-      {/* Fila 1: Resumen con gráficos + Fila 2: Asimétrica (Rankings/Cavas a la izquierda, Últimas reseñas a la derecha) */}
+      {/* Fila 1: Puntaje global + Actividad | Fila 2: Ranking unificado + Últimas reseñas | Fila 3: Analítica */}
       {!isLoading && !error && data && (
         <Stack spacing={3}>
-          <Grid container spacing={2.5}>
-            <Grid size={{ xs: 12, md: 6, lg: 4 }}>
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 0.9fr) minmax(0, 1.6fr)' },
+              gap: 2.5,
+              alignItems: 'stretch',
+            }}
+          >
+            <Box sx={{ minWidth: 0 }}>
               <RatingsGaugeCard summary={data.summary} />
-            </Grid>
-            <Grid size={{ xs: 12, md: 6, lg: 4 }}>
-              <ReviewsTrendCard
-                reviewsByWeek={data.reviewsByWeek}
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <ActivityTrendCard
                 reviewsLast30Days={data.summary.reviewsLast30Days}
+                totalReviews={data.summary.totalReviews}
+                reviewedWines={data.summary.reviewedWines}
+                totalCatalogLabels={catalog?.totals.labels ?? null}
+                reviewsByWeek={data.reviewsByWeek}
               />
-            </Grid>
-            <Grid size={{ xs: 12, md: 6, lg: 4 }}>
-              <RatingsDistributionCard distribution={data.distribution} />
-            </Grid>
-          </Grid>
+            </Box>
+          </Box>
 
           <Box
             sx={{
               display: 'grid',
-              gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1.7fr) minmax(0, 1fr)' },
+              gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1.5fr) minmax(0, 1fr)' },
               gap: 2.5,
               alignItems: 'start',
             }}
           >
-            <Stack spacing={2} sx={{ minWidth: 0 }}>
+            <Box sx={{ minWidth: 0 }}>
               <RatedWinesRankingCard
                 topRated={data.topRated}
                 mostReviewed={data.mostReviewed}
+                mostInCellars={data.mostInCellars}
               />
-              <CellarsRankingCard mostInCellars={data.mostInCellars} />
-            </Stack>
+            </Box>
             <Box sx={{ minWidth: 0 }}>
-              <LatestReviewsCard latestReviews={data.latestReviews} />
+              <LatestReviewsCard
+                latestReviews={data.latestReviews}
+                totalReviews={data.summary.totalReviews}
+              />
+            </Box>
+          </Box>
+
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' },
+              gap: 2.5,
+              alignItems: 'stretch',
+            }}
+          >
+            <Box sx={{ minWidth: 0 }}>
+              <WineTypePerformanceCard overview={data} catalog={catalog} />
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <CellarVsRatingCard overview={data} catalog={catalog} />
             </Box>
           </Box>
         </Stack>

@@ -14,7 +14,7 @@ import {
 import WineBarIcon from '@mui/icons-material/WineBar';
 import { imageUrl } from '../../../../lib/image';
 import { getRealWineTypeLabel } from '../../../wines/utils/wineTypeUtils';
-import type { WineryRankedWineDto } from '../../types/ratings';
+import type { WineryCellarWineDto, WineryRankedWineDto } from '../../types/ratings';
 import {
   RATINGS_CHART_COLORS,
   RATINGS_CHART_FONTS,
@@ -26,6 +26,7 @@ import { resolveRankingTab, type RankingTabValue } from '../../utils/ratingsHelp
 export interface RatedWinesRankingCardProps {
   topRated: WineryRankedWineDto[];
   mostReviewed: WineryRankedWineDto[];
+  mostInCellars?: WineryCellarWineDto[];
 }
 
 interface WineThumbnailProps {
@@ -75,19 +76,32 @@ function WineThumbnail({ imageId, name }: WineThumbnailProps) {
 }
 
 /**
- * Tarjeta con pestañas "Mejor puntuados" y "Más reseñados" (hasta 10 etiquetas).
- * La pestaña inicial se deriva de si existen vinos con >= 5 reseñas.
+ * Tarjeta unificada de ranking con 3 pestañas:
+ * "Mejor puntuados", "Más reseñados" y "En cavas" (hasta 10 etiquetas).
  */
 export default function RatedWinesRankingCard({
   topRated,
   mostReviewed,
+  mostInCellars = [],
 }: RatedWinesRankingCardProps) {
   const [selectedTab, setSelectedTab] = useState<RankingTabValue | null>(null);
-  const activeTab = resolveRankingTab(selectedTab, topRated);
+  const activeTab = resolveRankingTab(selectedTab, topRated, mostReviewed, mostInCellars);
 
-  const items = (activeTab === 'top' ? topRated : mostReviewed).slice(0, 10);
   const isTopTab = activeTab === 'top';
+  const isCellarsTab = activeTab === 'cellars';
   const hasTopRated = topRated.length > 0;
+
+  const ratingItems = (isTopTab ? topRated : mostReviewed).slice(0, 10);
+  const cellarItems = mostInCellars.slice(0, 10);
+  const maxCellarUsers = Math.max(1, ...cellarItems.map((item) => item.usersCount));
+
+  const subtitleText = isCellarsTab
+    ? 'Etiquetas más guardadas por la comunidad (usuarios y botellas)'
+    : !hasTopRated
+      ? 'Ningún vino llegó a 5 reseñas, así que no hay promedio todavía.'
+      : isTopTab
+        ? 'Solo vinos con al menos 5 reseñas'
+        : null;
 
   return (
     <Card sx={ratingsCardSx}>
@@ -101,40 +115,37 @@ export default function RatedWinesRankingCard({
             mb: 1.5,
           }}
         >
-          <Box>
+          <Box sx={{ minWidth: 0 }}>
             <Typography component="h2" sx={ratingsCardTitleSx}>
               Ranking de etiquetas
             </Typography>
-            {!hasTopRated ? (
+            {subtitleText && (
               <Typography
                 variant="caption"
                 sx={{ color: RATINGS_CHART_COLORS.textMuted, display: 'block', mt: 0.5 }}
               >
-                Ningún vino llegó a 5 reseñas, así que no hay promedio todavía.
+                {subtitleText}
               </Typography>
-            ) : isTopTab ? (
-              <Typography
-                variant="caption"
-                sx={{ color: RATINGS_CHART_COLORS.textMuted, display: 'block', mt: 0.5 }}
-              >
-                Solo vinos con al menos 5 reseñas
-              </Typography>
-            ) : null}
+            )}
           </Box>
 
           <Tabs
             value={activeTab}
             onChange={(_, next: RankingTabValue) => setSelectedTab(next)}
             aria-label="Ranking de vinos de la bodega"
+            variant="scrollable"
+            scrollButtons="auto"
             sx={{
               minHeight: 34,
+              maxWidth: '100%',
               '& .MuiTabs-indicator': {
-                bgcolor: RATINGS_CHART_COLORS.wineAvatar,
+                bgcolor: RATINGS_CHART_COLORS.wine,
               },
               '& .MuiTab-root': {
                 minHeight: 34,
+                minWidth: 'auto',
                 py: 0.5,
-                px: 1.5,
+                px: 1.25,
                 fontSize: '0.75rem',
                 color: RATINGS_CHART_COLORS.textMuted,
                 '&.Mui-selected': {
@@ -145,10 +156,145 @@ export default function RatedWinesRankingCard({
           >
             <Tab label="Mejor puntuados" value="top" />
             <Tab label="Más reseñados" value="most" />
+            <Tab label="En cavas" value="cellars" />
           </Tabs>
         </Stack>
 
-        {items.length === 0 ? (
+        {isCellarsTab ? (
+          cellarItems.length === 0 ? (
+            <Typography
+              variant="body2"
+              sx={{ py: 3, textAlign: 'center', color: RATINGS_CHART_COLORS.textMuted }}
+            >
+              Todavía ningún vino fue guardado en cavas.
+            </Typography>
+          ) : (
+            <Stack spacing={1.25}>
+              {cellarItems.map((wine, index) => {
+                const position = index + 1;
+                const isLeader = position === 1;
+                const typeLabel = getRealWineTypeLabel(wine.wineType);
+                const metaLine = wine.year ? `${typeLabel} · ${wine.year}` : typeLabel;
+                const progressValue = Math.min(100, Math.max(0, (wine.usersCount / maxCellarUsers) * 100));
+                const cellarsLabel = `${wine.usersCount} ${wine.usersCount === 1 ? 'cava' : 'cavas'}`;
+                const bottlesLabel = `${wine.bottlesCount} ${wine.bottlesCount === 1 ? 'botella' : 'botellas'}`;
+
+                return (
+                  <Box
+                    key={wine.wineId}
+                    component={Link}
+                    to={`/bodega/vinos/${wine.wineId}`}
+                    sx={{
+                      display: 'block',
+                      textDecoration: 'none',
+                      color: 'inherit',
+                      p: 1.5,
+                      borderRadius: 2.5,
+                      border: `1px solid ${RATINGS_CHART_COLORS.grid}`,
+                      bgcolor: 'rgba(255, 255, 255, 0.015)',
+                      transition: 'border-color 0.2s, background-color 0.2s',
+                      '&:hover': {
+                        borderColor: 'rgba(255, 255, 255, 0.2)',
+                        bgcolor: 'rgba(255, 255, 255, 0.03)',
+                      },
+                      '&:focus-visible': {
+                        outline: `2px solid ${RATINGS_CHART_COLORS.rose}`,
+                        outlineOffset: 2,
+                      },
+                    }}
+                  >
+                    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+                      <Typography
+                        component="span"
+                        sx={{
+                          width: 24,
+                          textAlign: 'center',
+                          fontFamily: RATINGS_CHART_FONTS.serif,
+                          fontSize: '1.35rem',
+                          fontWeight: 600,
+                          lineHeight: 1,
+                          color: isLeader
+                            ? RATINGS_CHART_COLORS.champagne
+                            : RATINGS_CHART_COLORS.textMuted,
+                          flexShrink: 0,
+                        }}
+                      >
+                        {position}
+                      </Typography>
+
+                      <WineThumbnail imageId={wine.imageId} name={wine.name} />
+
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography
+                          noWrap
+                          sx={{
+                            fontFamily: RATINGS_CHART_FONTS.serif,
+                            fontSize: '1.05rem',
+                            fontWeight: 600,
+                            color: RATINGS_CHART_COLORS.textPrimary,
+                          }}
+                        >
+                          {wine.name}
+                        </Typography>
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            fontFamily: RATINGS_CHART_FONTS.mono,
+                            fontSize: '0.6875rem',
+                            color: RATINGS_CHART_COLORS.textMuted,
+                            display: 'block',
+                          }}
+                        >
+                          {metaLine}
+                        </Typography>
+                      </Box>
+
+                      <Stack sx={{ alignItems: 'flex-end', flexShrink: 0 }} spacing={0.25}>
+                        <Typography
+                          component="span"
+                          sx={{
+                            fontFamily: RATINGS_CHART_FONTS.serif,
+                            fontSize: '1.05rem',
+                            fontWeight: 600,
+                            color: RATINGS_CHART_COLORS.textPrimary,
+                          }}
+                        >
+                          {cellarsLabel}
+                        </Typography>
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            fontFamily: RATINGS_CHART_FONTS.mono,
+                            fontSize: '0.6875rem',
+                            color: RATINGS_CHART_COLORS.textSecondary,
+                          }}
+                        >
+                          {bottlesLabel}
+                        </Typography>
+                      </Stack>
+                    </Stack>
+
+                    <LinearProgress
+                      variant="determinate"
+                      value={progressValue}
+                      aria-label={`Presencia en cavas de ${wine.name}`}
+                      sx={{
+                        mt: 1.25,
+                        height: 3,
+                        borderRadius: 2,
+                        bgcolor: RATINGS_CHART_COLORS.track,
+                        '& .MuiLinearProgress-bar': {
+                          bgcolor: RATINGS_CHART_COLORS.wine,
+                          borderRadius: 2,
+                        },
+                      }}
+                    />
+                  </Box>
+                );
+              })}
+            </Stack>
+          )
+        ) : ratingItems.length === 0 ? (
           <Typography
             variant="body2"
             sx={{ py: 3, textAlign: 'center', color: RATINGS_CHART_COLORS.textMuted }}
@@ -159,7 +305,7 @@ export default function RatedWinesRankingCard({
           </Typography>
         ) : (
           <Stack spacing={1.25}>
-            {items.map((wine, index) => {
+            {ratingItems.map((wine, index) => {
               const position = index + 1;
               const isLeader = position === 1;
               const typeLabel = getRealWineTypeLabel(wine.wineType);
@@ -250,6 +396,7 @@ export default function RatedWinesRankingCard({
                               readOnly
                               size="small"
                               sx={{
+                                display: { xs: 'none', sm: 'inline-flex' },
                                 '& .MuiRating-iconFilled': { color: RATINGS_CHART_COLORS.champagne },
                                 '& .MuiRating-iconEmpty': { color: RATINGS_CHART_COLORS.starEmpty },
                               }}
@@ -264,6 +411,15 @@ export default function RatedWinesRankingCard({
                               }}
                             >
                               {hasAverage ? wine.averageRating!.toFixed(1) : 'promedio —'}
+                              {hasAverage && (
+                                <Box
+                                  component="span"
+                                  aria-hidden="true"
+                                  sx={{ display: { xs: 'inline', sm: 'none' }, color: RATINGS_CHART_COLORS.champagne, ml: 0.5 }}
+                                >
+                                  ★
+                                </Box>
+                              )}
                             </Typography>
                           </Stack>
                           <Typography
@@ -293,6 +449,7 @@ export default function RatedWinesRankingCard({
                               readOnly
                               size="small"
                               sx={{
+                                display: { xs: 'none', sm: 'inline-flex' },
                                 '& .MuiRating-iconFilled': { color: RATINGS_CHART_COLORS.champagne },
                                 '& .MuiRating-iconEmpty': { color: RATINGS_CHART_COLORS.starEmpty },
                               }}
@@ -308,6 +465,15 @@ export default function RatedWinesRankingCard({
                               }}
                             >
                               {hasAverage ? wine.averageRating!.toFixed(1) : 'promedio —'}
+                              {hasAverage && (
+                                <Box
+                                  component="span"
+                                  aria-hidden="true"
+                                  sx={{ display: { xs: 'inline', sm: 'none' }, color: RATINGS_CHART_COLORS.champagne, ml: 0.35 }}
+                                >
+                                  ★
+                                </Box>
+                              )}
                             </Typography>
                           </Stack>
                         </>

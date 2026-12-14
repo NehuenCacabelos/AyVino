@@ -1,21 +1,25 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { getRatingsOverview } from '../api/ratingsApi';
+import { getMyCatalog } from '../api/wineryCatalogApi';
 import { getErrorMessage } from '../types/problemDetails';
+import type { WineryCatalogResponseDto } from '../types/catalog';
 import type { WineryRatingsOverviewDto } from '../types/ratings';
 
 export interface UseWineryRatingsOverviewReturn {
   data: WineryRatingsOverviewDto | null;
+  catalog: WineryCatalogResponseDto | null;
   isLoading: boolean;
   error: string | null;
   reload: () => Promise<void>;
 }
 
 /**
- * Hook para consultar el análisis de puntajes y reseñas de la bodega autenticada.
- * Evita actualizar estado tras desmontar o abortar la petición.
+ * Hook para consultar en paralelo el análisis de puntajes y el catálogo propio de la bodega.
+ * Si falla el catálogo complementario, preserva la vista principal de puntajes.
  */
 export function useWineryRatingsOverview(): UseWineryRatingsOverviewReturn {
   const [data, setData] = useState<WineryRatingsOverviewDto | null>(null);
+  const [catalog, setCatalog] = useState<WineryCatalogResponseDto | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState<number>(0);
@@ -24,15 +28,21 @@ export function useWineryRatingsOverview(): UseWineryRatingsOverviewReturn {
     let isMounted = true;
     const controller = new AbortController();
 
-    getRatingsOverview(controller.signal)
-      .then((overview) => {
-        if (!isMounted) return;
-        setData(overview);
-        setError(null);
-      })
-      .catch((err: unknown) => {
+    Promise.allSettled([
+      getRatingsOverview(controller.signal),
+      getMyCatalog(controller.signal),
+    ])
+      .then(([overviewResult, catalogResult]) => {
         if (!isMounted || controller.signal.aborted) return;
-        setError(getErrorMessage(err, 'No pudimos cargar el análisis de puntajes.'));
+
+        if (overviewResult.status === 'fulfilled') {
+          setData(overviewResult.value);
+          setError(null);
+          setCatalog(catalogResult.status === 'fulfilled' ? catalogResult.value : null);
+          return;
+        }
+
+        setError(getErrorMessage(overviewResult.reason, 'No pudimos cargar el análisis de puntajes.'));
       })
       .finally(() => {
         if (isMounted) {
@@ -55,10 +65,11 @@ export function useWineryRatingsOverview(): UseWineryRatingsOverviewReturn {
   return useMemo(
     () => ({
       data,
+      catalog,
       isLoading,
       error,
       reload,
     }),
-    [data, isLoading, error, reload],
+    [data, catalog, isLoading, error, reload],
   );
 }

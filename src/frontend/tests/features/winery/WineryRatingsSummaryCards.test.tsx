@@ -3,8 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import {
   RatingsGaugeCard,
-  ReviewsTrendCard,
-  RatingsDistributionCard,
+  ActivityTrendCard,
 } from '@/features/winery/components/ratings';
 import { ayvinoTheme } from '@/theme/ayvinoTheme';
 
@@ -38,7 +37,7 @@ function mockMatchMedia(matchesReducedMotion: boolean) {
   return matchMediaMock;
 }
 
-describe('Bloque 4/7 - Fila de resumen con gráficos (RatingsGaugeCard, ReviewsTrendCard, RatingsDistributionCard)', () => {
+describe('Fila 1 - Puntaje Global y Actividad (RatingsGaugeCard, ActivityTrendCard)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockMatchMedia(false);
@@ -66,7 +65,7 @@ describe('Bloque 4/7 - Fila de resumen con gráficos (RatingsGaugeCard, ReviewsT
       expect(screen.getByRole('img', { name: 'Calificación 4.7 de 5' })).toBeInTheDocument();
     });
 
-    it('muestra "Aún sin valoración" y "N reseñas registradas" cuando averageRating es null con menos de 5 reseñas', () => {
+    it('muestra "Aún sin valoración" y "N reseñas registradas" cuando averageRating es null', () => {
       render(
         <ThemeProvider theme={ayvinoTheme}>
           <RatingsGaugeCard
@@ -104,128 +103,55 @@ describe('Bloque 4/7 - Fila de resumen con gráficos (RatingsGaugeCard, ReviewsT
     });
   });
 
-  describe('ReviewsTrendCard', () => {
-    it('muestra la cantidad de los últimos 30 días, etiquetas de rango y gráfico semanal', () => {
+  describe('ActivityTrendCard', () => {
+    it('muestra KPIs de actividad, comparativa de 4 semanas, cobertura de catálogo y LineChart', () => {
       render(
         <ThemeProvider theme={ayvinoTheme}>
-          <ReviewsTrendCard
-            reviewsLast30Days={11}
+          <ActivityTrendCard
+            reviewsLast30Days={7}
+            totalReviews={10}
+            reviewedWines={3}
+            totalCatalogLabels={5}
             reviewsByWeek={[
-              { weekStart: '2026-11-30', count: 4 },
-              { weekStart: '2026-12-07', count: 7 },
+              { weekStart: '2026-10-19', count: 0 },
+              { weekStart: '2026-10-26', count: 1 },
+              { weekStart: '2026-11-02', count: 0 },
+              { weekStart: '2026-11-09', count: 0 },
+              { weekStart: '2026-11-16', count: 1 },
+              { weekStart: '2026-11-23', count: 2 },
+              { weekStart: '2026-11-30', count: 1 },
+              { weekStart: '2026-12-07', count: 3 },
             ]}
           />
         </ThemeProvider>,
       );
 
-      expect(screen.getByText('Tendencia reciente')).toBeInTheDocument();
-      expect(screen.getByText('11')).toBeInTheDocument();
+      expect(screen.getByText('Actividad')).toBeInTheDocument();
+      expect(screen.getByText('7')).toBeInTheDocument();
       expect(screen.getByText('reseñas en los últimos 30 días')).toBeInTheDocument();
-      expect(screen.getByText('hace 12 sem')).toBeInTheDocument();
-      expect(screen.getByText('esta sem')).toBeInTheDocument();
-      expect(screen.queryByText('Sin historial semanal disponible')).not.toBeInTheDocument();
-    });
-
-    it('mantiene el gráfico de barras con línea base cuando todas las semanas tienen cero reseñas', () => {
-      render(
-        <ThemeProvider theme={ayvinoTheme}>
-          <ReviewsTrendCard
-            reviewsLast30Days={0}
-            reviewsByWeek={[
-              { weekStart: '2026-11-30', count: 0 },
-              { weekStart: '2026-12-07', count: 0 },
-            ]}
-          />
-        </ThemeProvider>,
-      );
-
-      expect(screen.getByText('0')).toBeInTheDocument();
-      expect(screen.getByText('hace 12 sem')).toBeInTheDocument();
-      expect(screen.getByText('esta sem')).toBeInTheDocument();
+      expect(screen.getByText(/6 más que en las 4 semanas anteriores/)).toBeInTheDocument();
+      expect(screen.getByText('10')).toBeInTheDocument();
+      expect(screen.getByText('reseñas en total')).toBeInTheDocument();
+      expect(screen.getByText('3')).toBeInTheDocument();
+      expect(screen.getByText('de 5')).toBeInTheDocument();
+      expect(screen.getByText('etiquetas con reseñas')).toBeInTheDocument();
+      expect(screen.getByText('Evolución semanal (últimas 8 semanas)')).toBeInTheDocument();
       expect(screen.queryByText('Sin historial semanal disponible')).not.toBeInTheDocument();
     });
 
     it('muestra fallback cuando reviewsByWeek viene vacío', () => {
       render(
         <ThemeProvider theme={ayvinoTheme}>
-          <ReviewsTrendCard reviewsLast30Days={0} reviewsByWeek={[]} />
+          <ActivityTrendCard
+            reviewsLast30Days={0}
+            totalReviews={0}
+            reviewedWines={0}
+            reviewsByWeek={[]}
+          />
         </ThemeProvider>,
       );
 
       expect(screen.getByText('Sin historial semanal disponible')).toBeInTheDocument();
     });
-  });
-
-  describe('RatingsDistributionCard', () => {
-    it('renderiza la distribución 5★ a 1★ con descripción sr-only sin texto visible suelto debajo', () => {
-      render(
-        <ThemeProvider theme={ayvinoTheme}>
-          <RatingsDistributionCard
-            distribution={[
-              { stars: 1, count: 0 },
-              { stars: 3, count: 2 },
-              { stars: 5, count: 9 },
-              { stars: 4, count: 4 },
-              { stars: 2, count: 0 },
-            ]}
-          />
-        </ThemeProvider>,
-      );
-
-      expect(screen.getByText('Distribución de estrellas')).toBeInTheDocument();
-      expect(screen.getByText('15 total')).toBeInTheDocument();
-      const srSummary = screen.getByText('5★: 9 · 4★: 4 · 3★: 2 · 2★: 0 · 1★: 0');
-      expect(srSummary).toHaveClass('sr-only');
-    });
-
-    it('muestra estado vacío cuando todas las estrellas tienen cero reseñas', () => {
-      render(
-        <ThemeProvider theme={ayvinoTheme}>
-          <RatingsDistributionCard
-            distribution={[
-              { stars: 5, count: 0 },
-              { stars: 4, count: 0 },
-              { stars: 3, count: 0 },
-              { stars: 2, count: 0 },
-              { stars: 1, count: 0 },
-            ]}
-          />
-        </ThemeProvider>,
-      );
-
-      expect(screen.getByText('0 total')).toBeInTheDocument();
-      expect(
-        screen.getByText('Todavía no hay calificaciones registradas para mostrar la distribución.'),
-      ).toBeInTheDocument();
-    });
-  });
-
-  it('consulta prefers-reduced-motion y renderiza las tarjetas con animaciones desactivadas sin errores', () => {
-    const matchMediaMock = mockMatchMedia(true);
-
-    render(
-      <ThemeProvider theme={ayvinoTheme}>
-        <RatingsGaugeCard
-          summary={{ averageRating: 4.5, totalReviews: 10, reviewsLast30Days: 4, reviewedWines: 2 }}
-        />
-        <ReviewsTrendCard
-          reviewsLast30Days={4}
-          reviewsByWeek={[{ weekStart: '2026-12-07', count: 4 }]}
-        />
-        <RatingsDistributionCard
-          distribution={[
-            { stars: 5, count: 6 },
-            { stars: 4, count: 4 },
-            { stars: 3, count: 0 },
-            { stars: 2, count: 0 },
-            { stars: 1, count: 0 },
-          ]}
-        />
-      </ThemeProvider>,
-    );
-
-    expect(matchMediaMock).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
-    expect(screen.getByText('4.5')).toBeInTheDocument();
-    expect(screen.getByText('10 total')).toBeInTheDocument();
   });
 });

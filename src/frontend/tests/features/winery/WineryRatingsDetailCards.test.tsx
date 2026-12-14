@@ -5,9 +5,11 @@ import { ThemeProvider } from '@mui/material/styles';
 import {
   RatedWinesRankingCard,
   LatestReviewsCard,
-  CellarsRankingCard,
+  WineTypePerformanceCard,
+  CellarVsRatingCard,
 } from '@/features/winery/components/ratings';
 import { ayvinoTheme } from '@/theme/ayvinoTheme';
+import type { WineryLatestReviewDto, WineryRatingsOverviewDto } from '@/features/winery/types';
 
 beforeAll(() => {
   if (typeof globalThis.ResizeObserver === 'undefined') {
@@ -19,234 +21,232 @@ beforeAll(() => {
   }
 });
 
-describe('Bloque 5/7 - Rankings, Últimas reseñas y Más elegidos en cavas', () => {
+function buildReview(id: number): WineryLatestReviewDto {
+  return {
+    reviewId: id,
+    userName: `catador_${id}`,
+    rating: 4.5,
+    comment: `Nota de cata ${id}`,
+    createdAt: new Date(Date.now() - id * 3600 * 1000).toISOString(),
+    wineId: 100 + id,
+    wineName: `Vino ${id}`,
+    vintageYear: 2022,
+  };
+}
+
+const sampleOverview: WineryRatingsOverviewDto = {
+  summary: {
+    averageRating: 4.6,
+    totalReviews: 12,
+    reviewsLast30Days: 6,
+    reviewedWines: 2,
+  },
+  distribution: [],
+  reviewsByWeek: [],
+  topRated: [
+    {
+      wineId: 101,
+      name: 'Gran Malbec Reserva',
+      wineType: 'Red',
+      year: 2021,
+      imageId: null,
+      averageRating: 4.8,
+      reviewCount: 8,
+    },
+  ],
+  mostReviewed: [
+    {
+      wineId: 101,
+      name: 'Gran Malbec Reserva',
+      wineType: 'Red',
+      year: 2021,
+      imageId: null,
+      averageRating: 4.8,
+      reviewCount: 8,
+    },
+    {
+      wineId: 102,
+      name: 'Torrontés Clásico',
+      wineType: 'White',
+      year: 2023,
+      imageId: null,
+      averageRating: null,
+      reviewCount: 4,
+    },
+  ],
+  latestReviews: [],
+  mostInCellars: [
+    {
+      wineId: 101,
+      name: 'Gran Malbec Reserva',
+      wineType: 'Red',
+      year: 2021,
+      imageId: null,
+      usersCount: 12,
+      bottlesCount: 28,
+    },
+    {
+      wineId: 102,
+      name: 'Torrontés Clásico',
+      wineType: 'White',
+      year: 2023,
+      imageId: null,
+      usersCount: 5,
+      bottlesCount: 9,
+    },
+  ],
+};
+
+describe('Fila 2 y 3 - Rankings unificados, Últimas reseñas con scroll y Analítica', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  describe('RatedWinesRankingCard', () => {
-    it('arranca en "Mejor puntuados" cuando topRated tiene datos, muestra la nota y enlaza a los vinos', () => {
+  describe('RatedWinesRankingCard (con pestaña En cavas)', () => {
+    it('muestra "Mejor puntuados", "Más reseñados" y la solapa "En cavas" con cavas y botellas', () => {
       render(
         <ThemeProvider theme={ayvinoTheme}>
           <MemoryRouter>
             <RatedWinesRankingCard
-              topRated={[
-                {
-                  wineId: 101,
-                  name: 'Gran Malbec Reserva',
-                  wineType: 'Red',
-                  year: 2021,
-                  imageId: '11111111-2222-3333-4444-555555555555',
-                  averageRating: 4.8,
-                  reviewCount: 12,
-                },
-                {
-                  wineId: 102,
-                  name: 'Chardonnay de Altura',
-                  wineType: 'White',
-                  year: 2023,
-                  imageId: null,
-                  averageRating: 4.5,
-                  reviewCount: 6,
-                },
-              ]}
-              mostReviewed={[]}
+              topRated={sampleOverview.topRated}
+              mostReviewed={sampleOverview.mostReviewed}
+              mostInCellars={sampleOverview.mostInCellars}
             />
           </MemoryRouter>
         </ThemeProvider>,
       );
 
-      expect(screen.getByRole('tab', { name: 'Mejor puntuados' })).toHaveAttribute(
-        'aria-selected',
-        'true',
-      );
-      expect(screen.getByText('Solo vinos con al menos 5 reseñas')).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Mejor puntuados' })).toHaveAttribute('aria-selected', 'true');
       expect(screen.getByText('Gran Malbec Reserva')).toBeInTheDocument();
-      expect(screen.getByText('Tinto · 2021')).toBeInTheDocument();
       expect(screen.getByText('4.8')).toBeInTheDocument();
-      expect(screen.getByText('12 reseñas')).toBeInTheDocument();
+      expect(screen.getByText('8 reseñas')).toBeInTheDocument();
 
-      const links = screen.getAllByRole('link');
-      expect(links[0]).toHaveAttribute('href', '/bodega/vinos/101');
-      expect(links[1]).toHaveAttribute('href', '/bodega/vinos/102');
-
-      const img = screen.getByAltText('Gran Malbec Reserva');
-      expect(img.tagName).toBe('IMG');
-      expect(img.getAttribute('src')).toContain('/api/images/11111111-2222-3333-4444-555555555555');
-
-      const fallbackIcon = screen.getByRole('img', { name: 'Chardonnay de Altura' });
-      expect(fallbackIcon).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('tab', { name: 'En cavas' }));
+      expect(screen.getByRole('tab', { name: 'En cavas' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByText('12 cavas')).toBeInTheDocument();
+      expect(screen.getByText('28 botellas')).toBeInTheDocument();
+      expect(screen.getByText('5 cavas')).toBeInTheDocument();
+      expect(screen.getByText('9 botellas')).toBeInTheDocument();
     });
 
-    it('deriva la pestaña inicial a "Más reseñados" cuando topRated está vacío, muestra nota sin promedio y "promedio —"', () => {
+    it('deriva la pestaña inicial a "Más reseñados" cuando topRated está vacío', () => {
       render(
         <ThemeProvider theme={ayvinoTheme}>
           <MemoryRouter>
             <RatedWinesRankingCard
               topRated={[]}
-              mostReviewed={[
-                {
-                  wineId: 205,
-                  name: 'Rosado Experimental',
-                  wineType: 'Rose',
-                  year: 2024,
-                  imageId: null,
-                  averageRating: null,
-                  reviewCount: 3,
-                },
-              ]}
+              mostReviewed={sampleOverview.mostReviewed}
+              mostInCellars={sampleOverview.mostInCellars}
             />
           </MemoryRouter>
         </ThemeProvider>,
       );
 
-      expect(screen.getByRole('tab', { name: 'Más reseñados' })).toHaveAttribute(
-        'aria-selected',
-        'true',
-      );
-      expect(
-        screen.getByText('Ningún vino llegó a 5 reseñas, así que no hay promedio todavía.'),
-      ).toBeInTheDocument();
-      expect(screen.getByText('Rosado Experimental')).toBeInTheDocument();
-      expect(screen.getByText('3 reseñas')).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Más reseñados' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByText('Ningún vino llegó a 5 reseñas, así que no hay promedio todavía.')).toBeInTheDocument();
       expect(screen.getByText('promedio —')).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: /Rosado Experimental/i })).toHaveAttribute(
-        'href',
-        '/bodega/vinos/205',
-      );
-
-      fireEvent.click(screen.getByRole('tab', { name: 'Mejor puntuados' }));
-      expect(
-        screen.getByText('Todavía ningún vino alcanzó 5 reseñas. Mirá la pestaña Más reseñados.'),
-      ).toBeInTheDocument();
-    });
-
-    it('muestra vacío en una sola línea en "Más reseñados" cuando ambas listas están vacías', () => {
-      render(
-        <ThemeProvider theme={ayvinoTheme}>
-          <MemoryRouter>
-            <RatedWinesRankingCard topRated={[]} mostReviewed={[]} />
-          </MemoryRouter>
-        </ThemeProvider>,
-      );
-
-      expect(screen.getByText('Todavía ningún vino recibió reseñas.')).toBeInTheDocument();
     });
   });
 
-  describe('LatestReviewsCard', () => {
-    it('muestra estado vacío cuando no hay reseñas', () => {
+  describe('LatestReviewsCard (tope inicial 3 + Ver más con scroll)', () => {
+    it('muestra hasta 3 reseñas inicialmente y expande a scroll con "Ver más · N reseñas"', () => {
+      const fiveReviews = [1, 2, 3, 4, 5].map(buildReview);
+
       render(
         <ThemeProvider theme={ayvinoTheme}>
           <MemoryRouter>
-            <LatestReviewsCard latestReviews={[]} />
+            <LatestReviewsCard latestReviews={fiveReviews} totalReviews={15} />
           </MemoryRouter>
         </ThemeProvider>,
       );
 
-      expect(screen.getByText('Todavía no recibiste reseñas.')).toBeInTheDocument();
+      expect(screen.getByText('catador_1')).toBeInTheDocument();
+      expect(screen.getByText('catador_3')).toBeInTheDocument();
+      expect(screen.queryByText('catador_4')).not.toBeInTheDocument();
+
+      const expandBtn = screen.getByRole('button', { name: 'Ver más · 15 reseñas' });
+      fireEvent.click(expandBtn);
+
+      expect(screen.getByText('catador_4')).toBeInTheDocument();
+      expect(screen.getByText('catador_5')).toBeInTheDocument();
+      expect(screen.getByText('Mostrando las 5 reseñas más recientes')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Ver menos' })).toBeInTheDocument();
     });
 
-    it('renderiza reseñas con y sin comentario, fecha relativa en español y enlace al vino', () => {
-      const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
-      const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
-
+    it('no muestra botón "Ver más" cuando hay 3 o menos reseñas', () => {
       render(
         <ThemeProvider theme={ayvinoTheme}>
           <MemoryRouter>
-            <LatestReviewsCard
-              latestReviews={[
-                {
-                  reviewId: 1,
-                  userName: 'lucia_vino',
-                  rating: 5.0,
-                  comment: 'Excelente acidez y persistencia en boca.',
-                  createdAt: threeDaysAgo,
-                  wineId: 101,
-                  wineName: 'Gran Malbec',
-                  vintageYear: 2021,
-                },
-                {
-                  reviewId: 2,
-                  userName: 'marcos',
-                  rating: 4.0,
-                  comment: null,
-                  createdAt: twoHoursAgo,
-                  wineId: 102,
-                  wineName: 'Torrontés Clásico',
-                  vintageYear: null,
-                },
-              ]}
-            />
+            <LatestReviewsCard latestReviews={[buildReview(1), buildReview(2)]} totalReviews={2} />
           </MemoryRouter>
         </ThemeProvider>,
       );
 
-      expect(screen.getByText('lucia_vino')).toBeInTheDocument();
-      expect(screen.getByText('L')).toBeInTheDocument();
-      expect(screen.getByText('Excelente acidez y persistencia en boca.')).toBeInTheDocument();
-      expect(screen.getByText(/hace 3 días/i)).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Gran Malbec · 2021' })).toHaveAttribute(
-        'href',
-        '/bodega/vinos/101',
-      );
-
-      expect(screen.getByText('marcos')).toBeInTheDocument();
-      expect(screen.getByText('4.0')).toBeInTheDocument();
-      expect(screen.getByText(/hace 2 horas/i)).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Torrontés Clásico' })).toHaveAttribute(
-        'href',
-        '/bodega/vinos/102',
-      );
-      expect(screen.queryByText('Sin comentario')).not.toBeInTheDocument();
+      expect(screen.getByText('catador_1')).toBeInTheDocument();
+      expect(screen.getByText('catador_2')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Ver más/i })).not.toBeInTheDocument();
     });
   });
 
-  describe('CellarsRankingCard', () => {
-    it('muestra estado vacío cuando no hay vinos en cavas', () => {
+  describe('WineTypePerformanceCard', () => {
+    it('muestra el comparativo por tipo de vino y los promedios por estilo', () => {
       render(
         <ThemeProvider theme={ayvinoTheme}>
-          <MemoryRouter>
-            <CellarsRankingCard mostInCellars={[]} />
-          </MemoryRouter>
+          <WineTypePerformanceCard overview={sampleOverview} />
         </ThemeProvider>,
       );
 
-      expect(
-        screen.getByText('Usuarios que tienen el vino en su cava. Solo se muestran totales.'),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByText('Todavía no hay vinos tuyos en cavas de usuarios.'),
-      ).toBeInTheDocument();
+      expect(screen.getByText('Desempeño por tipo de vino')).toBeInTheDocument();
+      expect(screen.getByText('4.8 ★')).toBeInTheDocument();
+      expect(screen.getByText('sin prom.')).toBeInTheDocument();
     });
 
-    it('muestra totales agregados sin exponer identidades de usuarios dueños de cavas', () => {
-      const { container } = render(
+    it('muestra estado vacío cuando no hay actividad por tipo', () => {
+      render(
         <ThemeProvider theme={ayvinoTheme}>
-          <MemoryRouter>
-            <CellarsRankingCard
-              mostInCellars={[
-                {
-                  wineId: 101,
-                  name: 'Malbec Reserva Edición Limitada 2021',
-                  wineType: 'Red',
-                  year: 2021,
-                  imageId: null,
-                  usersCount: 14,
-                  bottlesCount: 31,
-                },
-              ]}
-            />
-          </MemoryRouter>
+          <WineTypePerformanceCard
+            overview={{
+              ...sampleOverview,
+              topRated: [],
+              mostReviewed: [],
+              mostInCellars: [],
+            }}
+          />
         </ThemeProvider>,
       );
 
-      expect(
-        screen.getByText('Usuarios que tienen el vino en su cava. Solo se muestran totales.'),
-      ).toBeInTheDocument();
-      const srSummary = screen.getByText('Malbec Reserva Edición Limitada 2021: 14 usuarios · 31 botellas');
-      expect(srSummary).toHaveClass('sr-only');
-      expect(container.textContent).not.toMatch(/userId|username|email/i);
+      expect(screen.getByText('Todavía no hay actividad suficiente por tipo de vino.')).toBeInTheDocument();
+    });
+  });
+
+  describe('CellarVsRatingCard', () => {
+    it('muestra "Cavas vs. calificación" cuando hay vinos con promedio', () => {
+      render(
+        <ThemeProvider theme={ayvinoTheme}>
+          <CellarVsRatingCard overview={sampleOverview} />
+        </ThemeProvider>,
+      );
+
+      expect(screen.getByText('Cavas vs. calificación')).toBeInTheDocument();
+      expect(screen.getByText('Eje Y: promedio (★)')).toBeInTheDocument();
+    });
+
+    it('cambia a "Cavas vs. reseñas" si ninguna etiqueta alcanzó 5 reseñas', () => {
+      render(
+        <ThemeProvider theme={ayvinoTheme}>
+          <CellarVsRatingCard
+            overview={{
+              ...sampleOverview,
+              topRated: [],
+              mostReviewed: [sampleOverview.mostReviewed[1]],
+              mostInCellars: [sampleOverview.mostInCellars[1]],
+            }}
+          />
+        </ThemeProvider>,
+      );
+
+      expect(screen.getByText('Cavas vs. reseñas')).toBeInTheDocument();
+      expect(screen.getByText('Eje Y: cantidad de reseñas')).toBeInTheDocument();
     });
   });
 });
