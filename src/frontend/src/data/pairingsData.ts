@@ -92,7 +92,6 @@ export interface EnrichedFoodRecommendation {
   badge?: string;
   stats?: FoodRecommendationStat[];
   imageUrl?: string;
-  matchPercentage?: string;
   styleAnchor?: string;
   isFeatured?: boolean;
 }
@@ -435,14 +434,12 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
             title: 'Bife de chorizo con chimichurri suave',
             description:
               'Corte tierno y jugoso a la parrilla que acompaña las notas a ciruela fresca y suaviza la boca sin pesadez.',
-            matchPercentage: 'Afinidad 94%',
           },
           {
             id: 'fideos-tuco-estofado',
             title: 'Fideos caseros con tuco y estofado de ternera',
             description:
               'Salsa casera de tomate maduro y carne braseada cocida a fuego suave que se integra con la estructura amable del Malbec.',
-            matchPercentage: 'Afinidad 90%',
           },
         ],
         contrasts: [
@@ -464,14 +461,12 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
             title: 'Empanadas mendocinas de carne a cuchillo',
             description:
               'Masa al horno de barro con comino, pimentón dulce y cebolla confitada. El jugo interno dialoga con la fruta roja del varietal.',
-            matchPercentage: 'Balance 95%',
           },
           {
             id: 'tabla-quesos-duros',
             title: 'Queso Reggianito madurado & frutos secos',
             description:
               'Los cristales de tirosina y la pasta dura realzan las notas de cuero y cacao del Malbec con crianza prolongada.',
-            matchPercentage: 'Salinidad 91%',
           },
         ],
         clashes: [
@@ -598,14 +593,12 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
             title: 'Cordero patagónico al asador',
             description:
               'Carne sabrosa y aromática cocida al asador que encuentra equilibrio en la estructura firme del Cabernet.',
-            matchPercentage: 'Afinidad 93%',
           },
           {
             id: 'pastel-de-papas',
             title: 'Pastel de papas tradicional',
             description:
               'Picadillo de carne especiada y puré cremoso que amortiguan el carácter seco y especiado del vino.',
-            matchPercentage: 'Afinidad 89%',
           },
         ],
         contrasts: [
@@ -1902,7 +1895,6 @@ export function getEnrichedAffinities(style: WineStyleProfile): EnrichedFoodReco
         'Un plato que acompaña el ritmo y los sabores de este vino sin taparlo.',
       badge: isFeatured ? 'MARIDAJE PERFECTO' : undefined,
       imageUrl: dish?.foodImageUrl ?? fallbackImage,
-      matchPercentage: isFeatured ? undefined : `Afinidad ${95 - idx * 3}%`,
       styleAnchor: link.styleAnchor,
       isFeatured,
     };
@@ -1936,7 +1928,6 @@ export function getEnrichedContrasts(style: WineStyleProfile): EnrichedFoodRecom
         'Un plato que refresca la boca y equilibra el sabor del vino.',
       badge: isFeatured ? 'LIMPIEZA DE PALADAR' : undefined,
       imageUrl: dish?.foodImageUrl ?? fallbackImage,
-      matchPercentage: isFeatured ? undefined : `Balance ${93 - idx * 2}%`,
       styleAnchor: link.styleAnchor,
       isFeatured,
     };
