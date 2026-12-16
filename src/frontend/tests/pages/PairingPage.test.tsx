@@ -49,7 +49,7 @@ describe('PairingPage (/maridaje) — Rediseño MUI Editorial', () => {
     const cellarHeading = screen.getByRole('heading', {
       name: /Etiquetas de la Cava \(4\)/i,
     });
-    const rationaleLabel = screen.getByText(/Por qué funciona · Fundamento/i);
+    const rationaleLabel = screen.getByText(/Clave de maridaje · Por qué funciona/i);
     const sommelierLabel = screen.getByText(/Tips de sommelier/i);
 
     expect(
@@ -63,7 +63,7 @@ describe('PairingPage (/maridaje) — Rediseño MUI Editorial', () => {
     expect(rationaleLabel).toBeInTheDocument();
     expect(sommelierLabel).toBeInTheDocument();
     expect(
-      harmoniesHeading.compareDocumentPosition(rationaleLabel) &
+      rationaleLabel.compareDocumentPosition(harmoniesHeading) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
     expect(

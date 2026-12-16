@@ -233,6 +233,7 @@ La vista se descompone en microcomponentes semánticos bajo `src/features/pairin
    - **3°: Platos representativos afines (`PairingAffinities.tsx` con `section="secondary"`)**: Muestra recetas tradicionales con badges técnicos de afinidad (`98% AFINIDAD`) en chips `rounded-lg` con fondo `bg-[#4f131f]`.
    - **4°: Consejo de servicio y Guardado (`PairingCavaAction.tsx`)**: Franja técnica con consejos de cata y botón de catálogo homologado al botón de *Iniciar sesión* (`bg-[#4f131f] hover:bg-[#5e1725]`).
 6. **`PairingInteractiveHub.tsx`**: Orquestador principal desacoplado (< 140 líneas) libre de cajas contenedoras artificiales, con subtítulo ampliado (`text-base sm:text-lg text-zinc-300`) y balanceado con el H1.
+7. **`PairingDossierView.tsx`**: En modo cepa, integra el bloque `Clave de maridaje · Por qué funciona` directamente dentro de la ficha superior de la cepa (debajo de las métricas técnicas y separado por un divisor horizontal sutil, manteniendo la línea bordó izquierda), antes de la sección *"Qué comer con este vino"*. Sus textos priorizan comidas, cocciones e ingredientes y el principio de afinidad o contraste sin redundar con las métricas técnicas superiores.
 
 ### 8.2 Taxonomía Gastronómica Argentina (7 Categorías)
 1. **Asado & Fuegos**: Asado de tira, vacío a la llama, entraña jugosa, matambre a la pizza, achuras / mollejas.
