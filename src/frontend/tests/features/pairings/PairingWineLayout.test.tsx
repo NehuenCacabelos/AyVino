@@ -39,7 +39,7 @@ describe('Pairings layout & grape selector', () => {
     }
   });
 
-  it('PairingDossierView places Fundamento right after Qué comer con este vino and Tips de sommelier at the bottom', () => {
+  it('PairingDossierView places Clave de maridaje before Qué comer con este vino and Tips de sommelier at the bottom', () => {
     const malbec = getAllWineVarieties().find((w) => w.id === 'malbec');
     expect(malbec).toBeDefined();
 
@@ -54,15 +54,19 @@ describe('Pairings layout & grape selector', () => {
       />
     );
 
+    const tanninsLabel = screen.getByText('Taninos');
+    const fundamentoHeading = screen.getByText(/Clave de maridaje · Por qué funciona/i);
     const foodHeading = screen.getByText(/Qué comer con este vino/i);
-    const fundamentoHeading = screen.getByText(/Por qué funciona · Fundamento/i);
     const tipsHeading = screen.getByText(/Tips de sommelier/i);
 
     expect(
-      foodHeading.compareDocumentPosition(fundamentoHeading) & Node.DOCUMENT_POSITION_FOLLOWING
+      tanninsLabel.compareDocumentPosition(fundamentoHeading) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
     expect(
-      fundamentoHeading.compareDocumentPosition(tipsHeading) & Node.DOCUMENT_POSITION_FOLLOWING
+      fundamentoHeading.compareDocumentPosition(foodHeading) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      foodHeading.compareDocumentPosition(tipsHeading) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
   });
 });

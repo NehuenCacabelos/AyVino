@@ -12,7 +12,6 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import CloseIcon from '@mui/icons-material/Close';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import ScienceIcon from '@mui/icons-material/Science';
 import TipsAndUpdatesIcon from '@mui/icons-material/TipsAndUpdates';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import { DashboardWineCard } from '../../dashboard';
@@ -762,6 +761,40 @@ export default function PairingDossierView({
                 <MetricCell centered label="Taninos" value={activeStyle.tannins} />
               )}
             </Box>
+
+            {/* Clave de maridaje · Por qué funciona */}
+            <Stack
+              spacing={1.1}
+              sx={{
+                pt: 3,
+                borderTop: '1px solid',
+                borderColor: 'divider',
+                maxWidth: 740,
+              }}
+            >
+              <Typography
+                variant="overline"
+                sx={{ color: 'rgba(251, 191, 36, 0.85)', letterSpacing: '0.14em' }}
+              >
+                Clave de maridaje · Por qué funciona
+              </Typography>
+              <Typography
+                variant="h4"
+                sx={{
+                  fontSize: { xs: '1.125rem', sm: '1.25rem' },
+                  color: '#f4f1f3',
+                  lineHeight: 1.35,
+                }}
+              >
+                {rationaleQuestion}
+              </Typography>
+              <Typography
+                variant="body1"
+                sx={{ fontSize: '0.975rem', color: '#dfd9dd', lineHeight: 1.7 }}
+              >
+                {activeStyle.chemicalRationale}
+              </Typography>
+            </Stack>
           </Stack>
           <Divider />
         </Box>
@@ -777,44 +810,7 @@ export default function PairingDossierView({
           onSelectFood={onSelectFood}
         />
 
-        {/* 3. Fundamento (ancho completo debajo de Qué comer con este vino) */}
-        <Box
-          sx={{
-            width: '100%',
-            bgcolor: 'rgba(20, 20, 23, 0.55)',
-            border: '1px solid',
-            borderColor: 'divider',
-            borderRadius: 2,
-            p: { xs: 2.75, sm: 4 },
-          }}
-        >
-          <Stack spacing={1.75}>
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-              <ScienceIcon sx={{ fontSize: 17, color: 'rgba(251, 191, 36, 0.85)' }} />
-              <Typography variant="overline" sx={{ color: 'rgba(251, 191, 36, 0.85)', letterSpacing: '0.14em' }}>
-                Por qué funciona · Fundamento
-              </Typography>
-            </Stack>
-            <Typography
-              variant="h4"
-              sx={{
-                fontSize: { xs: '1.45rem', sm: '1.7rem' },
-                color: '#f4f1f3',
-                lineHeight: 1.28,
-              }}
-            >
-              {rationaleQuestion}
-            </Typography>
-            <Typography
-              variant="body1"
-              sx={{ fontSize: '1rem', color: '#d8d2d6', lineHeight: 1.75 }}
-            >
-              {activeStyle.chemicalRationale}
-            </Typography>
-          </Stack>
-        </Box>
-
-        {/* 4. Etiquetas de la Cava */}
+        {/* 3. Etiquetas de la Cava */}
         <WitnessBottleList
           bottles={activeStyle.witnessBottles}
           varietalName={wine.name}
