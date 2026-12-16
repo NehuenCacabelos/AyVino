@@ -1,6 +1,6 @@
 import { useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, Plus, Star } from 'lucide-react';
+import { Heart, Plus, Star, Wine } from 'lucide-react';
 import BottleVector from './BottleVector';
 import type { DashboardWine } from '../../../types/wine';
 import { normalizeWineSlug } from '../../wines';
@@ -15,11 +15,15 @@ export interface WineStatusChip {
 
 export interface DashboardWineCardProps {
   wine: DashboardWine;
+  mode?: 'dashboard' | 'cava';
   onAddToCellar?: (wine: DashboardWine) => void;
+  onUncork?: (wine: DashboardWine) => void;
   onToggleFavorite?: (wine: DashboardWine, isFav: boolean) => void;
   hideQuickActions?: boolean;
   to?: string;
   statusChips?: WineStatusChip[];
+  isHighlighted?: boolean;
+  dataWineId?: string;
 }
 
 const STATUS_CHIP_TONE_CLASSES: Record<WineStatusChipTone, string> = {
@@ -37,11 +41,15 @@ const STATUS_CHIP_TONE_CLASSES: Record<WineStatusChipTone, string> = {
  */
 export default function DashboardWineCard({
   wine,
+  mode = 'dashboard',
   onAddToCellar,
+  onUncork,
   onToggleFavorite,
   hideQuickActions = false,
   to,
   statusChips,
+  isHighlighted = false,
+  dataWineId,
 }: DashboardWineCardProps) {
   const [localFav, setLocalFav] = useState<boolean | null>(null);
   const [hasError, setHasError] = useState(false);
@@ -77,20 +85,30 @@ export default function DashboardWineCard({
     }
   };
 
-  const handleAdd = (e: MouseEvent) => {
+  const handleAction = (e: MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    onAddToCellar?.(wine);
+    if (mode === 'cava') {
+      onUncork?.(wine);
+    } else {
+      onAddToCellar?.(wine);
+    }
   };
 
+  const stockCount = wine.units ?? 0;
+
   return (
-    <li className="list-none h-full">
+    <li className="list-none h-full" data-wine-id={dataWineId}>
       <Link
         to={to ?? `/vinos/${wineSlug}`}
-        className="group relative flex flex-col h-full rounded-2xl bg-[#131316] border border-white/[0.07] p-3 hover:border-amber-500/30 hover:bg-[#18181c] transition-all duration-300 overflow-hidden shadow-lg hover:shadow-2xl hover:-translate-y-0.5 select-none justify-between"
+        className={`group relative flex flex-col h-full rounded-2xl bg-[#131316] border p-3 hover:border-amber-500/30 hover:bg-[#18181c] transition-all duration-300 overflow-hidden shadow-lg hover:shadow-2xl hover:-translate-y-0.5 select-none justify-between ${
+          isHighlighted
+            ? 'border-amber-400 ring-2 ring-amber-400/70 shadow-[0_0_32px_rgba(251,191,36,0.35)] bg-[#1c1914]'
+            : 'border-white/[0.07]'
+        }`}
       >
-        {/* Botón de Favorito Flotante Esmerilado */}
-        {!hideQuickActions && (
+        {/* Botón de Favorito Flotante Esmerilado (oculto en modo cava) */}
+        {!hideQuickActions && mode !== 'cava' && (
           <button
             type="button"
             aria-label={isFav ? `Quitar ${wine.name} de favoritos` : `Añadir ${wine.name} a favoritos`}
@@ -107,6 +125,14 @@ export default function DashboardWineCard({
 
         {/* Escenario blanco en proporción fija 4:5 para entrega uniforme */}
         <div className="relative mx-1 mt-1 mb-3 shrink-0">
+          {mode === 'cava' && stockCount > 0 && (
+            <span
+              data-testid="cava-stock-badge"
+              className="absolute right-2.5 top-2.5 z-20 inline-flex items-center rounded-full bg-[#722F37]/95 border border-rose-400/30 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-neutral-100 shadow-md backdrop-blur-sm"
+            >
+              {stockCount} {stockCount === 1 ? 'botella' : 'botellas'}
+            </span>
+          )}
           <div
             data-testid="dashboard-card-image-container"
             className="w-full aspect-[4/5] bg-white rounded-lg overflow-hidden flex items-center justify-center relative shadow-sm"
@@ -186,16 +212,25 @@ export default function DashboardWineCard({
           </div>
         </div>
 
-        {/* Botón de Acción Añadir a Cava Esmerilado */}
+        {/* Botón de Acción (Añadir a Cava o Descorchar en /cava) */}
         {!hideQuickActions && (
           <div className="mt-4 pt-1 relative z-20">
             <button
               type="button"
-              onClick={handleAdd}
+              onClick={handleAction}
               className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-white/[0.07] hover:bg-[#722F37] hover:text-white text-xs font-semibold uppercase tracking-wider text-neutral-200 transition-all cursor-pointer backdrop-blur-md"
             >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Añadir a Cava</span>
+              {mode === 'cava' ? (
+                <>
+                  <Wine className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Descorchar</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Añadir a Cava</span>
+                </>
+              )}
             </button>
           </div>
         )}
