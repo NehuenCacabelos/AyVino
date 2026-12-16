@@ -777,28 +777,17 @@ export default function PairingDossierView({
           onSelectFood={onSelectFood}
         />
 
-        {/* 3. Etiquetas de la Cava */}
-        <WitnessBottleList
-          bottles={activeStyle.witnessBottles}
-          varietalName={wine.name}
-          selectionSeed={`wine:${wine.id}:${activeStyle.styleId}`}
-        />
-
-        {/* 5. Cierre integrado: Fundamento & Voz del Sommelier */}
+        {/* 3. Fundamento (ancho completo debajo de Qué comer con este vino) */}
         <Box
           sx={{
+            width: '100%',
             bgcolor: 'rgba(20, 20, 23, 0.55)',
             border: '1px solid',
             borderColor: 'divider',
             borderRadius: 2,
             p: { xs: 2.75, sm: 4 },
-            display: 'grid',
-            gridTemplateColumns: { xs: '1fr', md: '1.25fr auto 1fr' },
-            gap: { xs: 3.5, md: 5 },
-            alignItems: 'stretch',
           }}
         >
-          {/* Columna Izquierda: Fundamento */}
           <Stack spacing={1.75}>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
               <ScienceIcon sx={{ fontSize: 17, color: 'rgba(251, 191, 36, 0.85)' }} />
@@ -823,15 +812,26 @@ export default function PairingDossierView({
               {activeStyle.chemicalRationale}
             </Typography>
           </Stack>
+        </Box>
 
-          <Divider
-            orientation="vertical"
-            flexItem
-            sx={{ display: { xs: 'none', md: 'block' } }}
-          />
-          <Divider sx={{ display: { xs: 'block', md: 'none' } }} />
+        {/* 4. Etiquetas de la Cava */}
+        <WitnessBottleList
+          bottles={activeStyle.witnessBottles}
+          varietalName={wine.name}
+          selectionSeed={`wine:${wine.id}:${activeStyle.styleId}`}
+        />
 
-          {/* Columna Derecha: Tips de sommelier con estructura simple título + texto */}
+        {/* 5. Tips de sommelier (ancho completo al final de la vista) */}
+        <Box
+          sx={{
+            width: '100%',
+            bgcolor: 'rgba(20, 20, 23, 0.55)',
+            border: '1px solid',
+            borderColor: 'divider',
+            borderRadius: 2,
+            p: { xs: 2.75, sm: 4 },
+          }}
+        >
           <Stack spacing={1.75}>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
               <TipsAndUpdatesIcon sx={{ fontSize: 17, color: 'rgba(251, 191, 36, 0.85)' }} />

@@ -198,7 +198,7 @@ export default function PairingWineSelector({
                 )}
               </Box>
 
-              <Stack spacing={0.35} sx={{ minWidth: 0 }}>
+              <Box sx={{ minWidth: 0 }}>
                 <Typography
                   variant="body1"
                   sx={{
@@ -214,22 +214,7 @@ export default function PairingWineSelector({
                 >
                   {wine.name}
                 </Typography>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    fontSize: '0.75rem',
-                    color: isSelected
-                      ? 'rgba(251, 191, 36, 0.86)'
-                      : '#9d9498',
-                    lineHeight: 1.3,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {wine.shortTag || wine.category}
-                </Typography>
-              </Stack>
+              </Box>
             </ButtonBase>
           );
         })}
