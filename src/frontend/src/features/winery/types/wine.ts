@@ -60,6 +60,25 @@ export interface WineVintageResponseDto {
 }
 
 /**
+ * Añada comunitaria pendiente de moderación sobre una etiqueta ya vinculada a la bodega.
+ */
+export interface ClaimVintageCandidateDto {
+  vintageId: number;
+  wineId: number;
+  wineName: string;
+  wineType: WineType | string;
+  wineryId: number | null;
+  wineryName: string | null;
+  year: number | null;
+  alcoholContent: number | null;
+  imageId: string | null;
+  approvalStatus: ApprovalStatus | string;
+  uploadedByUserId: number;
+  uploadedByUsername: string | null;
+  registerDate: string;
+}
+
+/**
  * DTO de entrada para asignación de cepa y porcentaje en corte (C# WineGrapeRequestDto).
  */
 export interface WineGrapeRequestDto {

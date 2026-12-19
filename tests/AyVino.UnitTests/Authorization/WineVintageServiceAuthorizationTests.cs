@@ -703,5 +703,184 @@ public class WineVintageServiceAuthorizationTests
     }
 
     #endregion
+
+    #region Winery Vintage Moderation & Claim Candidates Tests
+
+    [Fact]
+    public async Task ChangeStatusAsync_ApprovedWineryOwner_Succeeds()
+    {
+        var pending = CreateVintage(id: 201, wineId: 1, uploadedByUserId: 99, status: ApprovalStatus.Pending);
+        var approved = CreateVintage(id: 201, wineId: 1, uploadedByUserId: 99, status: ApprovalStatus.Approved);
+        var wine = CreateWine(id: 1, wineryId: 10);
+        var winery = CreateWinery(id: 10, userId: 5, status: WineryStatus.Approved);
+
+        var vintageRepo = Substitute.For<IWineVintageRepository>();
+        vintageRepo.GetByIdAsync(201, Arg.Any<CancellationToken>()).Returns(pending, approved);
+        vintageRepo.UpdateStatusAsync(201, (int)ApprovalStatus.Approved, Arg.Any<CancellationToken>()).Returns(true);
+        vintageRepo.GetGrapesByVintageIdAsync(201, Arg.Any<CancellationToken>()).Returns([]);
+
+        var wineRepo = Substitute.For<IWineRepository>();
+        wineRepo.GetByIdAsync(1, Arg.Any<CancellationToken>()).Returns(wine);
+
+        var wineryRepo = Substitute.For<IWineryRepository>();
+        wineryRepo.GetByIdAsync(10, Arg.Any<CancellationToken>()).Returns(winery);
+
+        var service = new WineVintageService(vintageRepo, wineRepo, Substitute.For<IGrapeRepository>(), wineryRepo);
+        var actor = new Actor(5, AppRoles.Winery);
+
+        var result = await service.ChangeStatusAsync(1, 201, new ChangeWineVintageStatusRequestDto("Approved"), actor);
+
+        Assert.Equal(ApprovalStatus.Approved.ToString(), result.ApprovalStatus);
+        await vintageRepo.Received(1).UpdateStatusAsync(201, (int)ApprovalStatus.Approved, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ChangeStatusAsync_PendingWineryOwner_ThrowsForbiddenException()
+    {
+        var pending = CreateVintage(id: 201, wineId: 1, uploadedByUserId: 99, status: ApprovalStatus.Pending);
+        var wine = CreateWine(id: 1, wineryId: 10);
+        var winery = CreateWinery(id: 10, userId: 5, status: WineryStatus.Pending);
+
+        var vintageRepo = Substitute.For<IWineVintageRepository>();
+        vintageRepo.GetByIdAsync(201, Arg.Any<CancellationToken>()).Returns(pending);
+
+        var wineRepo = Substitute.For<IWineRepository>();
+        wineRepo.GetByIdAsync(1, Arg.Any<CancellationToken>()).Returns(wine);
+
+        var wineryRepo = Substitute.For<IWineryRepository>();
+        wineryRepo.GetByIdAsync(10, Arg.Any<CancellationToken>()).Returns(winery);
+
+        var service = new WineVintageService(vintageRepo, wineRepo, Substitute.For<IGrapeRepository>(), wineryRepo);
+        var actor = new Actor(5, AppRoles.Winery);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            service.ChangeStatusAsync(1, 201, new ChangeWineVintageStatusRequestDto("Approved"), actor));
+    }
+
+    [Fact]
+    public async Task ChangeStatusAsync_OtherWineryOwner_ThrowsForbiddenException()
+    {
+        var pending = CreateVintage(id: 201, wineId: 1, uploadedByUserId: 99, status: ApprovalStatus.Pending);
+        var wine = CreateWine(id: 1, wineryId: 10);
+        var winery = CreateWinery(id: 10, userId: 5, status: WineryStatus.Approved);
+
+        var vintageRepo = Substitute.For<IWineVintageRepository>();
+        vintageRepo.GetByIdAsync(201, Arg.Any<CancellationToken>()).Returns(pending);
+
+        var wineRepo = Substitute.For<IWineRepository>();
+        wineRepo.GetByIdAsync(1, Arg.Any<CancellationToken>()).Returns(wine);
+
+        var wineryRepo = Substitute.For<IWineryRepository>();
+        wineryRepo.GetByIdAsync(10, Arg.Any<CancellationToken>()).Returns(winery);
+
+        var service = new WineVintageService(vintageRepo, wineRepo, Substitute.For<IGrapeRepository>(), wineryRepo);
+        var actor = new Actor(6, AppRoles.Winery);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            service.ChangeStatusAsync(1, 201, new ChangeWineVintageStatusRequestDto("Approved"), actor));
+    }
+
+    [Fact]
+    public async Task ChangeStatusAsync_CommunityWine_NonAdmin_ThrowsForbiddenException()
+    {
+        var pending = CreateVintage(id: 201, wineId: 1, uploadedByUserId: 99, status: ApprovalStatus.Pending);
+        var wine = CreateWine(id: 1, wineryId: null);
+
+        var vintageRepo = Substitute.For<IWineVintageRepository>();
+        vintageRepo.GetByIdAsync(201, Arg.Any<CancellationToken>()).Returns(pending);
+
+        var wineRepo = Substitute.For<IWineRepository>();
+        wineRepo.GetByIdAsync(1, Arg.Any<CancellationToken>()).Returns(wine);
+
+        var service = new WineVintageService(vintageRepo, wineRepo, Substitute.For<IGrapeRepository>(), Substitute.For<IWineryRepository>());
+        var actor = new Actor(5, AppRoles.Winery);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            service.ChangeStatusAsync(1, 201, new ChangeWineVintageStatusRequestDto("Approved"), actor));
+    }
+
+    [Fact]
+    public async Task ChangeStatusAsync_Admin_OnCommunityWine_Succeeds()
+    {
+        var pending = CreateVintage(id: 201, wineId: 1, uploadedByUserId: 99, status: ApprovalStatus.Pending);
+        var rejected = CreateVintage(id: 201, wineId: 1, uploadedByUserId: 99, status: ApprovalStatus.Rejected);
+
+        var vintageRepo = Substitute.For<IWineVintageRepository>();
+        vintageRepo.GetByIdAsync(201, Arg.Any<CancellationToken>()).Returns(pending, rejected);
+        vintageRepo.UpdateStatusAsync(201, (int)ApprovalStatus.Rejected, Arg.Any<CancellationToken>()).Returns(true);
+        vintageRepo.GetGrapesByVintageIdAsync(201, Arg.Any<CancellationToken>()).Returns([]);
+
+        var service = new WineVintageService(vintageRepo, Substitute.For<IWineRepository>(), Substitute.For<IGrapeRepository>(), Substitute.For<IWineryRepository>());
+        var actor = new Actor(1, AppRoles.Admin);
+
+        var result = await service.ChangeStatusAsync(1, 201, new ChangeWineVintageStatusRequestDto("Rejected"), actor);
+
+        Assert.Equal(ApprovalStatus.Rejected.ToString(), result.ApprovalStatus);
+    }
+
+    [Fact]
+    public async Task GetClaimVintageCandidatesAsync_ApprovedOwner_ReturnsPendingVintages()
+    {
+        var winery = CreateWinery(id: 10, userId: 5, status: WineryStatus.Approved);
+        var wineryRepo = Substitute.For<IWineryRepository>();
+        wineryRepo.GetByIdAsync(10, Arg.Any<CancellationToken>()).Returns(winery);
+
+        var vintageRepo = Substitute.For<IWineVintageRepository>();
+        vintageRepo.GetPendingByWineryIdAsync(10, Arg.Any<CancellationToken>()).Returns([
+            new AdminWineVintageListRow
+            {
+                VintageId = 301,
+                WineId = 1,
+                WineName = "Malbec Reserva",
+                WineType = WineType.Red,
+                WineryId = 10,
+                WineryName = "Bodega Test",
+                Year = 2024,
+                ApprovalStatus = ApprovalStatus.Pending,
+                UploadedByUserId = 99,
+                UploadedByUsername = "lector",
+                RegisterDate = DateTime.UtcNow
+            }
+        ]);
+
+        var service = new WineVintageService(vintageRepo, Substitute.For<IWineRepository>(), Substitute.For<IGrapeRepository>(), wineryRepo);
+        var actor = new Actor(5, AppRoles.Winery);
+
+        var result = (await service.GetClaimVintageCandidatesAsync(10, actor)).ToList();
+
+        Assert.Single(result);
+        Assert.Equal(301, result[0].VintageId);
+        Assert.Equal(2024, result[0].Year);
+    }
+
+    [Fact]
+    public async Task GetClaimVintageCandidatesAsync_PendingWinery_ThrowsForbiddenException()
+    {
+        var winery = CreateWinery(id: 10, userId: 5, status: WineryStatus.Pending);
+        var wineryRepo = Substitute.For<IWineryRepository>();
+        wineryRepo.GetByIdAsync(10, Arg.Any<CancellationToken>()).Returns(winery);
+
+        var service = new WineVintageService(Substitute.For<IWineVintageRepository>(), Substitute.For<IWineRepository>(), Substitute.For<IGrapeRepository>(), wineryRepo);
+        var actor = new Actor(5, AppRoles.Winery);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            service.GetClaimVintageCandidatesAsync(10, actor));
+    }
+
+    [Fact]
+    public async Task GetClaimVintageCandidatesAsync_OtherOwner_ThrowsForbiddenException()
+    {
+        var winery = CreateWinery(id: 10, userId: 5, status: WineryStatus.Approved);
+        var wineryRepo = Substitute.For<IWineryRepository>();
+        wineryRepo.GetByIdAsync(10, Arg.Any<CancellationToken>()).Returns(winery);
+
+        var service = new WineVintageService(Substitute.For<IWineVintageRepository>(), Substitute.For<IWineRepository>(), Substitute.For<IGrapeRepository>(), wineryRepo);
+        var actor = new Actor(6, AppRoles.Winery);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            service.GetClaimVintageCandidatesAsync(10, actor));
+    }
+
+    #endregion
 }
 

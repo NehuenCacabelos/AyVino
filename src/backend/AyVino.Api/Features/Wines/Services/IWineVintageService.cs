@@ -11,7 +11,11 @@ public interface IWineVintageService
     Task<WineVintageResponseDto> CreateAsync(int wineId, CreateWineVintageRequestDto dto, Actor actor, CancellationToken ct = default);
     Task<WineVintageResponseDto> UpdateAsync(int wineId, int vintageId, UpdateWineVintageRequestDto dto, Actor actor, CancellationToken ct = default);
     Task<WineVintageResponseDto> ChangeStatusAsync(int wineId, int vintageId, ChangeWineVintageStatusRequestDto dto, CancellationToken ct = default);
+    Task<WineVintageResponseDto> ChangeStatusAsync(int wineId, int vintageId, ChangeWineVintageStatusRequestDto dto, Actor actor, CancellationToken ct = default) =>
+        ChangeStatusAsync(wineId, vintageId, dto, ct);
     Task DeleteAsync(int wineId, int vintageId, Actor actor, CancellationToken ct = default);
+    Task<IEnumerable<AdminWineVintageListItemDto>> GetClaimVintageCandidatesAsync(int wineryId, Actor actor, CancellationToken ct = default) =>
+        Task.FromResult(Enumerable.Empty<AdminWineVintageListItemDto>());
     Task<IEnumerable<AdminWineVintageListItemDto>> GetPagedForAdminAsync(int pageNumber, int pageSize, string? status, CancellationToken ct = default);
     Task<PagedResult<AdminWineVintageListItemDto>> GetPagedForAdminWithCountAsync(int pageNumber, int pageSize, string? status, CancellationToken ct = default) =>
         Task.FromResult(new PagedResult<AdminWineVintageListItemDto>([], 0));

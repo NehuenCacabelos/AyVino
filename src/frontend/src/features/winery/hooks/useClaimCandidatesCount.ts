@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getClaimCandidates } from '../api';
+import { getClaimCandidates, getClaimVintageCandidates } from '../api';
 
 export interface UseClaimCandidatesCountResult {
   count: number;
@@ -7,7 +7,7 @@ export interface UseClaimCandidatesCountResult {
 }
 
 /**
- * Consulta en segundo plano cuántos vinos comunitarios coinciden para reclamar.
+ * Consulta en segundo plano cuántos vinos y añadas comunitarias coinciden para reclamar/moderar.
  * Evita llamar a /wines/claim-candidates/{id} cuando la bodega no está aprobada (evita 403).
  */
 export function useClaimCandidatesCount(
@@ -30,15 +30,25 @@ export function useClaimCandidatesCount(
     let isMounted = true;
     const currentKey = `${wineryId}`;
 
-    Promise.resolve()
-      .then(() => getClaimCandidates(wineryId))
-      .then((candidates) => {
-        if (isMounted) {
-          setState({
-            fetchedKey: currentKey,
-            count: Array.isArray(candidates) ? candidates.length : 0,
-          });
-        }
+    Promise.allSettled([
+      getClaimCandidates(wineryId),
+      getClaimVintageCandidates(wineryId),
+    ])
+      .then(([labelsRes, vintagesRes]) => {
+        if (!isMounted) return;
+        const labelsCount =
+          labelsRes.status === 'fulfilled' && Array.isArray(labelsRes.value)
+            ? labelsRes.value.length
+            : 0;
+        const vintagesCount =
+          vintagesRes.status === 'fulfilled' && Array.isArray(vintagesRes.value)
+            ? vintagesRes.value.length
+            : 0;
+
+        setState({
+          fetchedKey: currentKey,
+          count: labelsCount + vintagesCount,
+        });
       })
       .catch(() => {
         if (isMounted) {

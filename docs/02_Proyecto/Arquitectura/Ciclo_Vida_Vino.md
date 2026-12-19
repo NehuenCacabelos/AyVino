@@ -35,8 +35,9 @@ A partir de la ronda 2, se flexibiliza el proceso de onboarding para que las bod
    - Una bodega en estado `Approved` puede crear y publicar normalmente.
    - Una bodega en estado `Rejected` permanece **estrictamente bloqueada** para crear o publicar vinos.
 
-2. **Reclamo de Vinos Comunitarios (`CanClaim`)**:
-   - Reclamar vinos (`GET /api/wines/claim-candidates/{wineryId}` y `POST /api/wines/claim/{wineryId}`) sigue exigiendo **estrictamente** que la bodega esté `Approved`. Las bodegas `Pending` o `Rejected` no pueden certificar vinos de la comunidad.
+2. **Reclamo y Moderación de Aportes Comunitarios (`CanClaim`)**:
+   - Reclamar vinos (`GET /api/wines/claim-candidates/{wineryId}` y `POST /api/wines/claim/{wineryId}`) y listar/moderar añadas comunitarias pendientes sobre etiquetas propias (`GET /api/wines/claim-candidates/{wineryId}/vintages` y `PATCH /api/wines/{wineId}/vintages/{vintageId}/status`) exige **estrictamente** que la bodega esté `Approved`. Las bodegas `Pending` o `Rejected` no pueden certificar ni aprobar aportes de la comunidad.
+   - Las cosechas en estado `Pending` nunca se muestran al público en el catálogo, búsqueda, sugerencias o ficha pública del vino hasta que sean aprobadas por un Admin o por la bodega dueña aprobada (solo las ven el Admin, la bodega dueña y el usuario que las cargó con indicador `"En revisión"`).
 
 ---
 

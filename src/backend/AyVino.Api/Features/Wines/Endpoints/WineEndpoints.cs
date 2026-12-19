@@ -59,6 +59,12 @@ public static class WineEndpoints
             .WithName("GetWineClaimCandidates")
             .WithSummary("Lists unclaimed community wine labels whose typed winery name matches this winery.");
 
+        group.MapGet("/claim-candidates/{wineryId:int}/vintages", async (int wineryId, ClaimsPrincipal user, IWineVintageService service, CancellationToken ct) =>
+            Results.Ok(await service.GetClaimVintageCandidatesAsync(wineryId, user.GetActor(), ct)))
+            .RequireAuthorization()
+            .WithName("GetWineVintageClaimCandidates")
+            .WithSummary("Lists pending community vintages on wine labels already owned by this winery.");
+
         group.MapPost("/claim/{wineryId:int}", async (int wineryId, ClaimWinesRequestDto request, ClaimsPrincipal user, IWineService service, CancellationToken ct) =>
             Results.Ok(await service.ClaimWinesAsync(wineryId, request.WineIds, user.GetActor(), ct)))
             .RequireAuthorization()

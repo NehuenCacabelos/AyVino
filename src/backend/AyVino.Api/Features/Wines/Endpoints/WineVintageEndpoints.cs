@@ -44,11 +44,11 @@ public static class WineVintageEndpoints
             .WithName("UpdateWineVintage")
             .WithSummary("Updates a vintage's data and replaces its grape blend.");
 
-        group.MapPatch("/{vintageId:int}/status", async (int wineId, int vintageId, ChangeWineVintageStatusRequestDto request, IWineVintageService service, CancellationToken ct) =>
-            Results.Ok(await service.ChangeStatusAsync(wineId, vintageId, request, ct)))
-            .RequireAuthorization(AppPolicies.RequireAdmin)
+        group.MapPatch("/{vintageId:int}/status", async (int wineId, int vintageId, ChangeWineVintageStatusRequestDto request, ClaimsPrincipal user, IWineVintageService service, CancellationToken ct) =>
+            Results.Ok(await service.ChangeStatusAsync(wineId, vintageId, request, user.GetActor(), ct)))
+            .RequireAuthorization()
             .WithName("ChangeWineVintageStatus")
-            .WithSummary("Changes a vintage's moderation status (Pending/Approved/Rejected).")
+            .WithSummary("Changes a vintage's moderation status (Pending/Approved/Rejected) by an admin or the owning approved winery.")
             .WithAudit(AuditAction.VintageStatusChanged, "Vintage", idRouteKey: "vintageId", details: (ctx, res) => ctx.Arguments.OfType<ChangeWineVintageStatusRequestDto>().FirstOrDefault()?.Status);
 
         group.MapDelete("/{vintageId:int}", async (int wineId, int vintageId, ClaimsPrincipal user, IWineVintageService service, CancellationToken ct) =>

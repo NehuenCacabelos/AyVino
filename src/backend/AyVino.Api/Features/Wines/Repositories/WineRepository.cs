@@ -35,7 +35,13 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
               AND (
                 @IsAdmin = TRUE
                 OR (@CurrentUserId IS NOT NULL AND wy.user_id = @CurrentUserId)
-                OR (w.winery_id IS NULL OR wy.status = 2)
+                OR (
+                  (w.winery_id IS NULL OR wy.status = 2)
+                  AND (
+                    EXISTS (SELECT 1 FROM wine_vintages wv_pub WHERE wv_pub.wine_id = w.id AND wv_pub.approval_status = 2)
+                    OR (@CurrentUserId IS NOT NULL AND EXISTS (SELECT 1 FROM wine_vintages wv_up WHERE wv_up.wine_id = w.id AND wv_up.uploaded_by_user_id = @CurrentUserId))
+                  )
+                )
               );
             """;
         await using var connection = await connectionFactory.CreateConnectionAsync(ct);
@@ -565,7 +571,7 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
                 @IsAdmin = TRUE
                 OR (@CurrentUserId IS NOT NULL AND wy.user_id = @CurrentUserId)
                 OR EXISTS (SELECT 1 FROM wine_vintages wv_pub WHERE wv_pub.wine_id = w.id AND wv_pub.approval_status = 2)
-                OR (@HasSearchTerm = TRUE AND w.source_type = 1 AND EXISTS (SELECT 1 FROM wine_vintages wv_comm WHERE wv_comm.wine_id = w.id))
+                OR (@CurrentUserId IS NOT NULL AND EXISTS (SELECT 1 FROM wine_vintages wv_up WHERE wv_up.wine_id = w.id AND wv_up.uploaded_by_user_id = @CurrentUserId))
             )
             AND (@Name IS NULL
                 OR w.name ILIKE @NamePattern
@@ -580,8 +586,7 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
                     SELECT 1 FROM wine_vintages wv WHERE wv.wine_id = w.id AND wv.year = @Year
                     AND (@IsAdmin = TRUE
                          OR (@CurrentUserId IS NOT NULL AND (wy.user_id = @CurrentUserId OR wv.uploaded_by_user_id = @CurrentUserId))
-                         OR wv.approval_status = 2
-                         OR (@HasSearchTerm = TRUE AND w.source_type = 1))
+                         OR wv.approval_status = 2)
                 ))
             ORDER BY
             GREATEST(
@@ -637,9 +642,8 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
           AND (
             @IsAdmin = TRUE
             OR (@CurrentUserId IS NOT NULL AND wy.user_id = @CurrentUserId)
-            OR EXISTS (SELECT 1 FROM wine_vintages wv_pub WHERE wv_pub.wine_id = w.id AND wv_pub.approval_status != 3)
-            OR w.source_type = 1
-            OR w.winery_id IS NOT NULL
+            OR EXISTS (SELECT 1 FROM wine_vintages wv_pub WHERE wv_pub.wine_id = w.id AND wv_pub.approval_status = 2)
+            OR (@CurrentUserId IS NOT NULL AND EXISTS (SELECT 1 FROM wine_vintages wv_up WHERE wv_up.wine_id = w.id AND wv_up.uploaded_by_user_id = @CurrentUserId))
           )
         AND (@SearchKey IS NULL OR (
             w.name_key LIKE @SearchKeyPattern
@@ -655,7 +659,7 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
                 WHERE wv_sg.wine_id = w.id
                   AND (@IsAdmin = TRUE
                        OR (@CurrentUserId IS NOT NULL AND (wy.user_id = @CurrentUserId OR wv_sg.uploaded_by_user_id = @CurrentUserId))
-                       OR wv_sg.approval_status != 3)
+                       OR wv_sg.approval_status = 2)
                   AND replace(translate(lower(g_sg.name), 'áéíóúüñ', 'aeiouun'), ' ', '') LIKE @SearchKeyPattern
             )
             OR replace(translate(lower(COALESCE(c.name, '')), 'áéíóúüñ', 'aeiouun'), ' ', '') LIKE @SearchKeyPattern
@@ -673,7 +677,7 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
               AND wv_sy.year = @SearchYear
               AND (@IsAdmin = TRUE
                    OR (@CurrentUserId IS NOT NULL AND (wy.user_id = @CurrentUserId OR wv_sy.uploaded_by_user_id = @CurrentUserId))
-                   OR wv_sy.approval_status != 3)
+                   OR wv_sy.approval_status = 2)
         ))
         AND (@Name IS NULL
             OR w.name ILIKE @NamePattern
@@ -691,7 +695,7 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
                   AND wg.grape_id = @GrapeId
                   AND (@IsAdmin = TRUE
                        OR (@CurrentUserId IS NOT NULL AND (wy.user_id = @CurrentUserId OR wv_g.uploaded_by_user_id = @CurrentUserId))
-                       OR wv_g.approval_status != 3)
+                       OR wv_g.approval_status = 2)
             ))
         AND (@StateId IS NULL OR COALESCE(s.id, wy_s.id) = @StateId)
         AND (@WineryId IS NULL OR w.winery_id = @WineryId)
@@ -701,8 +705,7 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
                 SELECT 1 FROM wine_vintages wv WHERE wv.wine_id = w.id AND wv.year = @Year
                 AND (@IsAdmin = TRUE
                      OR (@CurrentUserId IS NOT NULL AND (wy.user_id = @CurrentUserId OR wv.uploaded_by_user_id = @CurrentUserId))
-                     OR wv.approval_status = 2
-                     OR (@HasSearchTerm = TRUE AND w.source_type = 1))
+                     OR wv.approval_status = 2)
             ))
         """;
 
@@ -937,7 +940,7 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
                 WHERE wv.wine_id = w.id
                   AND (@IsAdmin = TRUE
                        OR (@CurrentUserId IS NOT NULL AND (wy.user_id = @CurrentUserId OR wv.uploaded_by_user_id = @CurrentUserId))
-                       OR wv.approval_status != 3)
+                       OR wv.approval_status = 2)
                 ORDER BY
                     CASE WHEN wv.approval_status = 2 THEN 1 ELSE 0 END DESC,
                     wv.year DESC NULLS LAST,
@@ -954,7 +957,7 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
                     WHERE wv2.wine_id = w.id
                       AND (@IsAdmin = TRUE
                            OR (@CurrentUserId IS NOT NULL AND (wy.user_id = @CurrentUserId OR wv2.uploaded_by_user_id = @CurrentUserId))
-                           OR wv2.approval_status != 3)
+                           OR wv2.approval_status = 2)
                     ORDER BY
                         CASE WHEN wv2.approval_status = 2 THEN 1 ELSE 0 END DESC,
                         wv2.year DESC NULLS LAST,

@@ -19,7 +19,7 @@ public class CatalogRepository(IDbConnectionFactory connectionFactory) : ICatalo
                 WHERE w.duplicate_of_wine_id IS NULL
                   AND (wy.status IS NULL OR wy.status != 3)
                   AND (
-                      EXISTS (SELECT 1 FROM wine_vintages wv WHERE wv.wine_id = w.id AND wv.approval_status != 3)
+                      EXISTS (SELECT 1 FROM wine_vintages wv WHERE wv.wine_id = w.id AND wv.approval_status = 2)
                       OR w.source_type = 1
                       OR w.winery_id IS NOT NULL
                   )
@@ -28,7 +28,7 @@ public class CatalogRepository(IDbConnectionFactory connectionFactory) : ICatalo
             SELECT g.id AS Id, g.name AS Name, COUNT(DISTINCT vw.id)::int AS WineCount
             FROM grapes g
             JOIN wine_grapes wg ON wg.grape_id = g.id
-            JOIN wine_vintages wv ON wv.id = wg.wine_vintage_id AND wv.approval_status != 3
+            JOIN wine_vintages wv ON wv.id = wg.wine_vintage_id AND wv.approval_status = 2
             JOIN visible_wines vw ON vw.id = wv.wine_id
             GROUP BY g.id, g.name
             ORDER BY g.name ASC;
@@ -40,7 +40,7 @@ public class CatalogRepository(IDbConnectionFactory connectionFactory) : ICatalo
                 WHERE w.duplicate_of_wine_id IS NULL
                   AND (wy.status IS NULL OR wy.status != 3)
                   AND (
-                      EXISTS (SELECT 1 FROM wine_vintages wv WHERE wv.wine_id = w.id AND wv.approval_status != 3)
+                      EXISTS (SELECT 1 FROM wine_vintages wv WHERE wv.wine_id = w.id AND wv.approval_status = 2)
                       OR w.source_type = 1
                       OR w.winery_id IS NOT NULL
                   )
@@ -69,7 +69,7 @@ public class CatalogRepository(IDbConnectionFactory connectionFactory) : ICatalo
                 WHERE w.duplicate_of_wine_id IS NULL
                   AND (wy.status IS NULL OR wy.status != 3)
                   AND (
-                      EXISTS (SELECT 1 FROM wine_vintages wv WHERE wv.wine_id = w.id AND wv.approval_status != 3)
+                      EXISTS (SELECT 1 FROM wine_vintages wv WHERE wv.wine_id = w.id AND wv.approval_status = 2)
                       OR w.source_type = 1
                       OR w.winery_id IS NOT NULL
                   )
@@ -122,9 +122,8 @@ public class CatalogRepository(IDbConnectionFactory connectionFactory) : ICatalo
                 SELECT wv.year, wv.image_id
                 FROM wine_vintages wv
                 WHERE wv.wine_id = w.id
-                  AND wv.approval_status != 3
+                  AND wv.approval_status = 2
                 ORDER BY
-                    CASE WHEN wv.approval_status = 2 THEN 1 ELSE 0 END DESC,
                     wv.year DESC NULLS LAST,
                     wv.id DESC
                 LIMIT 1
@@ -132,7 +131,7 @@ public class CatalogRepository(IDbConnectionFactory connectionFactory) : ICatalo
             WHERE w.duplicate_of_wine_id IS NULL
               AND (wy.status IS NULL OR wy.status != 3)
               AND (
-                  EXISTS (SELECT 1 FROM wine_vintages wv_pub WHERE wv_pub.wine_id = w.id AND wv_pub.approval_status != 3)
+                  EXISTS (SELECT 1 FROM wine_vintages wv_pub WHERE wv_pub.wine_id = w.id AND wv_pub.approval_status = 2)
                   OR w.source_type = 1
                   OR w.winery_id IS NOT NULL
               )
@@ -141,7 +140,7 @@ public class CatalogRepository(IDbConnectionFactory connectionFactory) : ICatalo
               AND (@GrapeId IS NULL OR EXISTS (
                   SELECT 1 FROM wine_vintages wv_g
                   JOIN wine_grapes wg ON wg.wine_vintage_id = wv_g.id
-                  WHERE wv_g.wine_id = w.id AND wg.grape_id = @GrapeId AND wv_g.approval_status != 3
+                  WHERE wv_g.wine_id = w.id AND wg.grape_id = @GrapeId AND wv_g.approval_status = 2
               ))
               AND (
                   w.name_key LIKE @KeyPattern
@@ -213,13 +212,13 @@ public class CatalogRepository(IDbConnectionFactory connectionFactory) : ICatalo
                   WHERE w.winery_id = wy.id
                     AND w.duplicate_of_wine_id IS NULL
                     AND (
-                        EXISTS (SELECT 1 FROM wine_vintages wv WHERE wv.wine_id = w.id AND wv.approval_status != 3)
+                        EXISTS (SELECT 1 FROM wine_vintages wv WHERE wv.wine_id = w.id AND wv.approval_status = 2)
                         OR w.source_type = 1
                     )
                     AND (@GrapeId IS NULL OR EXISTS (
                         SELECT 1 FROM wine_vintages wv_g
                         JOIN wine_grapes wg ON wg.wine_vintage_id = wv_g.id
-                        WHERE wv_g.wine_id = w.id AND wg.grape_id = @GrapeId AND wv_g.approval_status != 3
+                        WHERE wv_g.wine_id = w.id AND wg.grape_id = @GrapeId AND wv_g.approval_status = 2
                     ))
                     AND (@StateId IS NULL OR COALESCE(ws.id, s.id) = @StateId)
               )
@@ -264,7 +263,7 @@ public class CatalogRepository(IDbConnectionFactory connectionFactory) : ICatalo
             SELECT DISTINCT g.id AS Id, g.name AS Name, 1 AS WineCount
             FROM grapes g
             JOIN wine_grapes wg ON wg.grape_id = g.id
-            JOIN wine_vintages wv ON wv.id = wg.wine_vintage_id AND wv.approval_status != 3
+            JOIN wine_vintages wv ON wv.id = wg.wine_vintage_id AND wv.approval_status = 2
             JOIN wines w ON w.id = wv.wine_id
             LEFT JOIN wineries wy ON wy.id = w.winery_id
             LEFT JOIN locations loc ON loc.id = w.location_id
@@ -312,7 +311,7 @@ public class CatalogRepository(IDbConnectionFactory connectionFactory) : ICatalo
             WHERE w.duplicate_of_wine_id IS NULL
               AND (wy.status IS NULL OR wy.status != 3)
               AND (
-                  EXISTS (SELECT 1 FROM wine_vintages wv WHERE wv.wine_id = w.id AND wv.approval_status != 3)
+                  EXISTS (SELECT 1 FROM wine_vintages wv WHERE wv.wine_id = w.id AND wv.approval_status = 2)
                   OR w.source_type = 1
                   OR w.winery_id IS NOT NULL
               )
@@ -321,7 +320,7 @@ public class CatalogRepository(IDbConnectionFactory connectionFactory) : ICatalo
               AND (@GrapeId IS NULL OR EXISTS (
                   SELECT 1 FROM wine_vintages wv_g
                   JOIN wine_grapes wg ON wg.wine_vintage_id = wv_g.id
-                  WHERE wv_g.wine_id = w.id AND wg.grape_id = @GrapeId AND wv_g.approval_status != 3
+                  WHERE wv_g.wine_id = w.id AND wg.grape_id = @GrapeId AND wv_g.approval_status = 2
               ))
             ORDER BY Name ASC;
             """;
@@ -377,7 +376,7 @@ public class CatalogRepository(IDbConnectionFactory connectionFactory) : ICatalo
                   AND EXISTS (
                       SELECT 1
                       FROM wine_vintages wv
-                      WHERE wv.wine_id = w.id AND wv.approval_status != 3
+                      WHERE wv.wine_id = w.id AND wv.approval_status = 2
                   )
                 GROUP BY wy.id, wy.name, wy_c.name, wy_s.name, wy.logo_image_id
             )
@@ -400,7 +399,7 @@ public class CatalogRepository(IDbConnectionFactory connectionFactory) : ICatalo
                   AND EXISTS (
                       SELECT 1
                       FROM wine_vintages wv
-                      WHERE wv.wine_id = w.id AND wv.approval_status != 3
+                      WHERE wv.wine_id = w.id AND wv.approval_status = 2
                   )
                 GROUP BY wy.id, wy.name, wy_c.name, wy_s.name, wy.logo_image_id
             )
@@ -444,7 +443,7 @@ public class CatalogRepository(IDbConnectionFactory connectionFactory) : ICatalo
                       AND EXISTS (
                           SELECT 1
                           FROM wine_vintages wv
-                          WHERE wv.wine_id = w.id AND wv.approval_status != 3
+                          WHERE wv.wine_id = w.id AND wv.approval_status = 2
                       )
                 )
                 SELECT
@@ -499,9 +498,8 @@ public class CatalogRepository(IDbConnectionFactory connectionFactory) : ICatalo
                 LEFT JOIN LATERAL (
                     SELECT wv.year, wv.image_id
                     FROM wine_vintages wv
-                    WHERE wv.wine_id = w.id AND wv.approval_status != 3
+                    WHERE wv.wine_id = w.id AND wv.approval_status = 2
                     ORDER BY
-                        CASE WHEN wv.approval_status = 2 THEN 1 ELSE 0 END DESC,
                         wv.year DESC NULLS LAST,
                         wv.id DESC
                     LIMIT 1
@@ -513,9 +511,8 @@ public class CatalogRepository(IDbConnectionFactory connectionFactory) : ICatalo
                     WHERE wg.wine_vintage_id = (
                         SELECT wv2.id
                         FROM wine_vintages wv2
-                        WHERE wv2.wine_id = w.id AND wv2.approval_status != 3
+                        WHERE wv2.wine_id = w.id AND wv2.approval_status = 2
                         ORDER BY
-                            CASE WHEN wv2.approval_status = 2 THEN 1 ELSE 0 END DESC,
                             wv2.year DESC NULLS LAST,
                             wv2.id DESC
                         LIMIT 1

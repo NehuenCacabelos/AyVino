@@ -80,6 +80,7 @@ import {
   createWineVintage,
   deleteWineVintage,
   getWineVintages,
+  changeWineVintageStatus,
 } from '../../winery/api/wineApi';
 import { ConfirmDialog, getApiErrorMessage } from '../../admin';
 import { uploadVintageImage, deleteVintageImage } from '../../winery/api/imageApi';
@@ -574,6 +575,16 @@ export default function WineDetailView({
       grapes: [],
     };
   }, [wine, effectiveSelectedYear]);
+
+  const [vintageStatusOverrides, setVintageStatusOverrides] = useState<
+    Record<string, 'Pending' | 'Approved' | 'Rejected'>
+  >({});
+  const [isModeratingVintage, setIsModeratingVintage] = useState(false);
+
+  const getEffectiveApprovalStatus = (v: Pick<WineVintageDetail, 'id' | 'approvalStatus'>) =>
+    vintageStatusOverrides[String(v.id)] ?? v.approvalStatus ?? 'Approved';
+
+  const activeApprovalStatus = getEffectiveApprovalStatus(activeVintage);
 
   // Detección de cambios sin guardar
   const hasChanges = useMemo(() => {
@@ -1644,6 +1655,32 @@ export default function WineDetailView({
     }
   };
 
+  const handleModerateActiveVintage = async (nextStatus: 'Approved' | 'Rejected') => {
+    if (!ownerMode || !isRealWine || isModeratingVintage) return;
+    const numericWineId = Number(wine.id);
+    const numericVintageId = Number(activeVintage.id);
+    if (!numericWineId || !numericVintageId) return;
+
+    setIsModeratingVintage(true);
+    try {
+      await changeWineVintageStatus(numericWineId, numericVintageId, nextStatus);
+      setVintageStatusOverrides((prev) => ({
+        ...prev,
+        [String(activeVintage.id)]: nextStatus,
+      }));
+      showToast(
+        nextStatus === 'Approved'
+          ? `Aprobaste la cosecha ${activeVintage.year ?? ''}. Ya es visible al público.`
+          : `Rechazaste la cosecha ${activeVintage.year ?? ''}. No se mostrará al público.`,
+      );
+      onWineUpdated?.();
+    } catch (err: unknown) {
+      showToast(getApiErrorMessage(err));
+    } finally {
+      setIsModeratingVintage(false);
+    }
+  };
+
   const handleSaveToCellar = () => {
     if (ownerMode || isNewMode) return;
 
@@ -2012,18 +2049,39 @@ export default function WineDetailView({
                 <div className={`flex flex-wrap gap-2${isEditing ? ' items-center' : ''}`}>
                   {(isEditing ? Object.values(vintageDrafts) : wine.vintages).map((vintage) => {
                     const isSelected = vintage.year === selectedVintageYear;
+                    const vStatus = !isEditing
+                      ? getEffectiveApprovalStatus(vintage as WineVintageDetail)
+                      : 'Approved';
                     return (
                       <button
                         key={vintage.id}
                         type="button"
                         onClick={() => setSelectedVintageYear(vintage.year)}
-                        className={`rounded-sm px-3 py-1.5 text-xs font-mono transition-colors cursor-pointer ${
+                        className={`rounded-sm px-3 py-1.5 text-xs font-mono transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                           isSelected
                             ? 'bg-neutral-800 border border-neutral-600 text-white'
                             : 'border border-neutral-800 hover:border-neutral-700 text-neutral-400'
                         }`}
                       >
                         <span>{vintage.year ? vintage.year : 'Sin año'}</span>
+                        {vStatus === 'Pending' && (
+                          <Chip
+                            size="small"
+                            label="En revisión"
+                            color="warning"
+                            variant="outlined"
+                            sx={{ height: 18, fontSize: '0.625rem' }}
+                          />
+                        )}
+                        {vStatus === 'Rejected' && (
+                          <Chip
+                            size="small"
+                            label="Rechazada"
+                            color="error"
+                            variant="outlined"
+                            sx={{ height: 18, fontSize: '0.625rem' }}
+                          />
+                        )}
                       </button>
                     );
                   })}
@@ -2040,6 +2098,45 @@ export default function WineDetailView({
                     </button>
                   )}
                 </div>
+
+                {/* Estado de moderación de la añada activa y acciones de bodega */}
+                {!isEditing && (activeApprovalStatus === 'Pending' || activeApprovalStatus === 'Rejected') && (
+                  <Alert
+                    severity={activeApprovalStatus === 'Pending' ? 'warning' : 'error'}
+                    variant="outlined"
+                    sx={{ mt: 1.5 }}
+                  >
+                    <Stack spacing={1}>
+                      <Typography variant="caption" component="div">
+                        {activeApprovalStatus === 'Pending'
+                          ? 'Esta cosecha está en revisión y aún no es visible para el público.'
+                          : 'Esta cosecha fue rechazada y no es visible para el público.'}
+                      </Typography>
+                      {ownerMode && isRealWine && activeApprovalStatus === 'Pending' && (
+                        <Stack direction="row" spacing={1}>
+                          <Button
+                            size="small"
+                            variant="contained"
+                            color="success"
+                            disabled={isModeratingVintage}
+                            onClick={() => void handleModerateActiveVintage('Approved')}
+                          >
+                            Aprobar cosecha
+                          </Button>
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            color="error"
+                            disabled={isModeratingVintage}
+                            onClick={() => void handleModerateActiveVintage('Rejected')}
+                          >
+                            Rechazar cosecha
+                          </Button>
+                        </Stack>
+                      )}
+                    </Stack>
+                  </Alert>
+                )}
 
                 {/* Botón para eliminar la añada activa en ownerMode */}
                 {ownerMode && isRealWine && (

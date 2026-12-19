@@ -16,7 +16,9 @@ vi.mock('@/features/winery', async (importOriginal) => {
     ...actual,
     useWinery: vi.fn(),
     getClaimCandidates: vi.fn(),
+    getClaimVintageCandidates: vi.fn(),
     claimWines: vi.fn(),
+    changeWineVintageStatus: vi.fn(),
     getWineVintages: vi.fn(),
   };
 });
@@ -362,6 +364,74 @@ describe('WineryClaimPage', () => {
       expect(wineryModule.claimWines).toHaveBeenCalledWith(10, {
         wineIds: [203, 201],
       });
+    });
+  });
+
+  it('muestra añadas comunitarias pendientes y permite aprobarlas o rechazarlas desde /bodega/reclamar', async () => {
+    vi.mocked(wineryModule.useWinery).mockReturnValue(createMockUseWinery(mockApprovedWinery));
+    vi.mocked(wineryModule.getClaimCandidates).mockResolvedValue([]);
+    vi.mocked(wineryModule.getClaimVintageCandidates).mockResolvedValue([
+      {
+        vintageId: 501,
+        wineId: 101,
+        wineName: 'Trapiche Medalla',
+        wineType: 'Red',
+        wineryId: 10,
+        wineryName: 'Bodega Trapiche',
+        year: 2024,
+        alcoholContent: null,
+        imageId: null,
+        approvalStatus: 'Pending',
+        uploadedByUserId: 77,
+        uploadedByUsername: 'juanperez',
+        registerDate: '2026-12-19T12:00:00Z',
+      },
+      {
+        vintageId: 502,
+        wineId: 102,
+        wineName: 'Trapiche Gran Medalla',
+        wineType: 'Red',
+        wineryId: 10,
+        wineryName: 'Bodega Trapiche',
+        year: 2025,
+        alcoholContent: null,
+        imageId: null,
+        approvalStatus: 'Pending',
+        uploadedByUserId: 78,
+        uploadedByUsername: 'mariagomez',
+        registerDate: '2026-12-19T13:00:00Z',
+      },
+    ]);
+    vi.mocked(wineryModule.changeWineVintageStatus).mockResolvedValue({} as WineVintageResponseDto);
+
+    render(
+      <MemoryRouter>
+        <WineryClaimPage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Trapiche Medalla')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Cosecha 2024')).toBeInTheDocument();
+    expect(screen.getByText(/juanperez/i)).toBeInTheDocument();
+
+    const approveButtons = screen.getAllByRole('button', { name: 'Aprobar' });
+    fireEvent.click(approveButtons[0]);
+
+    await waitFor(() => {
+      expect(wineryModule.changeWineVintageStatus).toHaveBeenCalledWith(101, 501, 'Approved');
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText('Trapiche Medalla')).not.toBeInTheDocument();
+    });
+
+    const rejectButtons = screen.getAllByRole('button', { name: 'Rechazar' });
+    fireEvent.click(rejectButtons[0]);
+
+    await waitFor(() => {
+      expect(wineryModule.changeWineVintageStatus).toHaveBeenCalledWith(102, 502, 'Rejected');
     });
   });
 });

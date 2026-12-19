@@ -31,4 +31,6 @@ public interface IWineVintageRepository
         Task.FromResult(0);
     Task<int> CountForAdminAsync(int? status, string? search, CancellationToken ct = default) =>
         CountForAdminAsync(status, ct);
+    Task<IEnumerable<AdminWineVintageListRow>> GetPendingByWineryIdAsync(int wineryId, CancellationToken ct = default) =>
+        Task.FromResult(Enumerable.Empty<AdminWineVintageListRow>());
 }

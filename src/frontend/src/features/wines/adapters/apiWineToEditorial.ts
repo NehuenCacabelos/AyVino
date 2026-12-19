@@ -135,6 +135,7 @@ export function apiWineToEditorial(
       servingTemperatureMin: v.servingTemperature ?? null,
       servingTemperatureMax: v.servingTemperatureMax ?? null,
       rawAgingAdvice: v.agingAdvice ?? null,
+      approvalStatus: v.approvalStatus,
       grapes: mappedGrapes,
     };
   });

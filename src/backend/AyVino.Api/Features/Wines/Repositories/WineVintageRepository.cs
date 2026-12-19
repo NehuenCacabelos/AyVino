@@ -330,4 +330,23 @@ public class WineVintageRepository(IDbConnectionFactory connectionFactory) : IWi
         var whereClause = conditions.Count > 0 ? "WHERE " + string.Join(" AND ", conditions) : string.Empty;
         return (whereClause, parameters);
     }
+
+    public async Task<IEnumerable<AdminWineVintageListRow>> GetPendingByWineryIdAsync(int wineryId, CancellationToken ct = default)
+    {
+        var sql = $"""
+            SELECT wv.id AS VintageId, wv.wine_id AS WineId, w.name AS WineName, w.wine_type AS WineType, w.winery_id AS WineryId,
+                   COALESCE(wy.name, w.winery_name_text) AS WineryName, wv.year AS Year, wv.alcohol_content AS AlcoholContent,
+                   wv.image_id AS ImageId, wv.approval_status AS ApprovalStatus, wv.uploaded_by_user_id AS UploadedByUserId,
+                   u.username AS UploadedByUsername, wv.register_date AS RegisterDate
+            {AdminFromClause}
+            WHERE w.winery_id = @WineryId
+              AND w.duplicate_of_wine_id IS NULL
+              AND wv.approval_status = @PendingStatus
+            ORDER BY wv.register_date ASC, wv.id ASC;
+            """;
+
+        await using var connection = await connectionFactory.CreateConnectionAsync(ct);
+        return await connection.QueryAsync<AdminWineVintageListRow>(
+            new CommandDefinition(sql, new { WineryId = wineryId, PendingStatus = (int)ApprovalStatus.Pending }, cancellationToken: ct));
+    }
 }
