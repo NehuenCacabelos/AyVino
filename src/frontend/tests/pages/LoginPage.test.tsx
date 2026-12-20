@@ -47,11 +47,11 @@ describe('LoginPage (/login)', () => {
   it('renderiza la invitación a productores con enlace hacia /bodegas/registro', () => {
     renderComponent();
 
-    expect(screen.getByText(/Sos productor vitivinícola,/i)).toBeInTheDocument();
+    expect(screen.getByText(/¿?Sos productor vitivinícola/i)).toBeInTheDocument();
     const wineryLink = screen.getByRole('link', { name: /registrá tu bodega/i });
     expect(wineryLink).toBeInTheDocument();
     expect(wineryLink.getAttribute('href')).toBe('/bodegas/registro');
-    expect(wineryLink.className).toContain('text-rose-300');
+    expect(wineryLink.className).toContain('text-zinc-200');
   });
 
   it('valida campos obligatorios de correo y contraseña', async () => {

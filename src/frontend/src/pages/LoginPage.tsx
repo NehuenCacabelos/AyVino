@@ -272,13 +272,13 @@ export default function LoginPage() {
             </p>
 
             <div className="pt-3 border-t border-white/5 flex items-center justify-center">
-              <p className="text-[11px] text-zinc-500 font-sans leading-normal">
-                Sos productor vitivinícola,{' '}
+              <p className="text-xs text-zinc-400 leading-normal">
+                ¿Sos productor vitivinícola?{' '}
                 <Link
                   to="/bodegas/registro"
-                  className="text-rose-300 hover:text-rose-200 font-medium hover:underline transition-colors cursor-pointer"
+                  className="text-zinc-200 hover:text-white font-medium underline transition-colors cursor-pointer"
                 >
-                  registrá tu bodega
+                  Registrá tu bodega
                 </Link>
               </p>
             </div>

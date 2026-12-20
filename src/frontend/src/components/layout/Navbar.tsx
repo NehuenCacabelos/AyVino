@@ -98,7 +98,7 @@ export default function Navbar() {
             : 'bg-transparent border-b border-transparent shadow-none'
         )}
       >
-        <div className="h-18 max-w-7xl mx-auto px-6 flex justify-between md:grid md:grid-cols-[auto_1fr_auto] items-center gap-4">
+        <div className="h-18 max-w-7xl mx-auto px-6 flex justify-between md:grid md:grid-cols-[1fr_auto_1fr] items-center gap-4">
           
           {/* Columna 1 (Logo): texto con mayor presencia y punto borravino */}
           <div className="flex items-center md:justify-self-start shrink-0">
@@ -208,12 +208,6 @@ export default function Navbar() {
                 </div>
               ) : (
                 <>
-                  <Link
-                    to="/bodegas/registro"
-                    className="text-xs font-mono uppercase tracking-wider text-neutral-400 hover:text-amber-200/90 transition-colors px-2 py-1.5 cursor-pointer"
-                  >
-                    Para bodegas
-                  </Link>
                   <Link
                     to="/login"
                     className="text-sm font-medium text-zinc-300 hover:text-white transition-colors px-3 py-1.5 cursor-pointer"
@@ -360,13 +354,6 @@ export default function Navbar() {
               </>
             ) : (
               <>
-                <Link
-                  to="/bodegas/registro"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="w-full text-center py-2 text-xs font-mono uppercase tracking-wider text-amber-200/90 hover:text-amber-100 transition-colors"
-                >
-                  Para bodegas
-                </Link>
                 <Link
                   to="/login"
                   onClick={() => setMobileMenuOpen(false)}

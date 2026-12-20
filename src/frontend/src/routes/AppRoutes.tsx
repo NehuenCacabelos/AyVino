@@ -20,8 +20,6 @@ const AccountPage = lazy(() => import('../pages/AccountPage'));
 const ProfilePage = lazy(() => import('../pages/ProfilePage'));
 
 // Layouts y vistas del área de Bodega
-const WineryPublicLayout = lazy(() => import('../features/winery/components/WineryPublicLayout'));
-const ForWineriesPage = lazy(() => import('../pages/ForWineriesPage'));
 const WineryRegisterPage = lazy(() => import('../pages/WineryRegisterPage'));
 const WineryPublicProfileLayout = lazy(() => import('../pages/WineryPublicProfileLayout'));
 const WineryPublicOverviewPage = lazy(() => import('../pages/WineryPublicOverviewPage'));
@@ -182,35 +180,20 @@ export const router = createBrowserRouter([
 
       // Registro institucional de Bodega (pantalla inmersiva split-card sin navbar global)
       {
-        path: '/bodega/registro',
+        path: '/bodegas/registro',
         element: (
           <Suspense fallback={<RouteFallbackLoader />}>
             <WineryRegisterPage />
           </Suspense>
         ),
       },
-
-      // Vistas Públicas Institucionales de Bodega bajo Layout compartido (WineryPublicLayout)
       {
-        element: (
-          <Suspense fallback={<RouteFallbackLoader />}>
-            <WineryPublicLayout />
-          </Suspense>
-        ),
-        children: [
-          {
-            path: '/bodegas/registro',
-            element: (
-              <Suspense fallback={<RouteFallbackLoader />}>
-                <ForWineriesPage />
-              </Suspense>
-            ),
-          },
-          {
-            path: '/para-bodegas',
-            element: <Navigate to="/bodegas/registro" replace />,
-          },
-        ],
+        path: '/bodega/registro',
+        element: <Navigate to="/bodegas/registro" replace />,
+      },
+      {
+        path: '/para-bodegas',
+        element: <Navigate to="/bodegas/registro" replace />,
       },
 
       // Rutas protegidas bajo el Layout Compartido con Outlet y estado de stock unificado

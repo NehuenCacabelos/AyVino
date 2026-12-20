@@ -365,7 +365,7 @@ export default function RegisterPage() {
           </div>
 
           {/* Footer Inferior Fijo */}
-          <div className="text-center text-xs text-zinc-400">
+          <div className="text-center text-xs text-zinc-400 space-y-3 pt-3">
             <p>
               ¿Ya tenés cuenta en AyVino?{' '}
               <Link
@@ -375,6 +375,18 @@ export default function RegisterPage() {
                 Iniciá sesión acá
               </Link>
             </p>
+
+            <div className="pt-3 border-t border-white/5 flex items-center justify-center">
+              <p className="text-xs text-zinc-400 leading-normal">
+                ¿Sos productor vitivinícola?{' '}
+                <Link
+                  to="/bodegas/registro"
+                  className="text-zinc-200 hover:text-white font-medium underline transition-colors cursor-pointer"
+                >
+                  Registrá tu bodega
+                </Link>
+              </p>
+            </div>
           </div>
         </div>
 
