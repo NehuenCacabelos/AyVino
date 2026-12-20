@@ -69,8 +69,6 @@ vi.mock('@/features/winery/api/imageApi', () => ({
   deleteWineryBanner: vi.fn(),
   uploadVintageImage: vi.fn(),
   deleteVintageImage: vi.fn(),
-  uploadMyAvatar: vi.fn(),
-  deleteMyAvatar: vi.fn(),
 }));
 
 // Mock de RegionPicker

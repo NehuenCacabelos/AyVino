@@ -29,7 +29,6 @@ flowchart TD
         CommunityModal["CommunityModal (Próximamente Editorial)"]
 
         subgraph WineryPublic["Vistas Públicas de Bodega (WineryPublicLayout)"]
-            ForWineries["/bodegas/registro -> ForWineriesPage.tsx (Propuesta de Valor)"]
             WineryPublicProfile["/bodegas/:id -> WineryPublicProfileLayout.tsx (Perfil Público Vidriera)"]
         end
     end
@@ -97,8 +96,7 @@ flowchart TD
     end
 
     Landing -->|"Click en 'Comunidad' (Navbar / Footer)"| CommunityModal
-    Landing -->|"Click en 'Para bodegas' (Navbar / Banner)"| ForWineries
-    ForWineries -->|"Click en 'Registrar mi bodega'"| WineryRegister
+    Landing -->|"Click en 'Para bodegas' (Navbar / Banner)"| WineryRegister
     Landing -->|"Navegación /login"| Login
     Landing -->|"Navegación /register"| Register
     Landing -->|"Enlace /bodegas/:id"| WineryPublicProfile
@@ -130,7 +128,6 @@ flowchart TD
 - **Acceso y Registro Sommelier (`LoginPage.tsx` / `RegisterPage.tsx`)**:
   - Formularios split-card con validaciones reactivas.
   - Redirección por rol en login: los usuarios con rol `Winery` ingresan directo a `/bodega/dashboard`.
-- **Portal de Bodegas (`ForWineriesPage.tsx` en `/bodegas/registro`, redirección desde `/para-bodegas`)**: Presentación editorial de ventajas competitivas (certificación técnica, reclamo de vinos, seguidores).
 - **Registro de Bodega (`WineryRegisterPage.tsx` en `/bodega/registro`)**: Formulario split-card en 2 pasos con geolocalización interactiva vía `RegionPicker`.
 
 ### 2.2 Perfil Público Inmersivo de Bodega (`WineryPublicProfileLayout.tsx` en `/bodegas/:id`)
@@ -251,7 +248,6 @@ flowchart TD
 | Ruta | Componente | Layout | Acceso Permitido | Comportamiento si no cumple |
 | :--- | :--- | :--- | :--- | :--- |
 | `/` | `Landing.tsx` | `RootLayout` | Público | Redirige al dashboard según rol si ya está logueado |
-| `/bodegas/registro` | `ForWineriesPage.tsx` | `WineryPublicLayout` | Público | N/A |
 | `/para-bodegas` | `Navigate (replace)` | N/A | Público | Redirige a `/bodegas/registro` |
 | `/bodega/registro` | `WineryRegisterPage.tsx` | `RootLayout` | Público | Si ya está autenticado, redirige a `/bodega/dashboard` |
 | `/bodegas/:id` | `WineryPublicProfileLayout.tsx` | Propio (`WineryPublicTopBar`) | Público (Auth opcional) | 404 amable si no está disponible |

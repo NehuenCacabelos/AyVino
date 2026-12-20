@@ -3,11 +3,9 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import WineCard from '@/features/wines/components/WineCard';
 import DashboardWineCard from '@/features/dashboard/components/DashboardWineCard';
-import VaultWineCard from '@/features/cava/components/VaultWineCard';
 import WineDetailView from '@/features/wines/components/WineDetailView';
 import { imageUrl, WINE_IMAGE_VERSION } from '@/lib/image';
 import type { CuratedWine, DashboardWine } from '@/types/wine';
-import type { CellarWine } from '@/features/cava/types';
 import type { EditorialWine } from '@/features/wines/data/editorialWines';
 
 vi.mock('@/features/auth', () => ({
@@ -40,24 +38,6 @@ describe('Bloque U12 - Presentación y Uniformidad de Imágenes de Vinos', () =>
     varietal: 'Malbec',
     vintage: 2021,
     rating: 4.8,
-    bottle: 'red-burgundy',
-    imageUrl: imageUrl('vintage-guid-101', 'card')!,
-  };
-
-  const sampleCellarWine: CellarWine = {
-    id: 'vault-101',
-    name: 'Gran Reserva Malbec 2021',
-    winery: 'Bodega La Esperanza',
-    region: 'Valle de Uco',
-    varietal: 'Malbec',
-    vintage: 2021,
-    rating: 96,
-    units: 2,
-    location: 'Estante A3',
-    temperatureConst: '15°C CONSTANTE',
-    agingStatus: 'optimal',
-    agingStatusLabel: 'Ventana Óptima',
-    isJewel: true,
     bottle: 'red-burgundy',
     imageUrl: imageUrl('vintage-guid-101', 'card')!,
   };
@@ -229,28 +209,6 @@ describe('Bloque U12 - Presentación y Uniformidad de Imágenes de Vinos', () =>
       expect(chipsOverlay).toHaveClass('pointer-events-none', 'absolute');
       expect(screen.getByText('1 en revisión')).toBeInTheDocument();
       expect(screen.getByText('1 rechazada')).toBeInTheDocument();
-    });
-  });
-
-  describe('4. VaultWineCard (Cava)', () => {
-    it('mantiene la proporción 4:5 con fondo blanco y usa variante card', () => {
-      render(
-        <MemoryRouter>
-          <VaultWineCard
-            wine={sampleCellarWine}
-            onOpenDetails={vi.fn()}
-            onUncork={vi.fn()}
-          />
-        </MemoryRouter>
-      );
-
-      const container = screen.getByTestId('vault-card-image-container');
-      expect(container).toHaveClass('aspect-[4/5]');
-      expect(container).toHaveClass('bg-white');
-
-      const img = screen.getByAltText(sampleCellarWine.name);
-      expect(img).toHaveAttribute('src', expect.stringContaining('variant=card'));
-      expect(img).toHaveClass('object-contain');
     });
   });
 

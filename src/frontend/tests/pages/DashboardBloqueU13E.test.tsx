@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, Outlet } from 'react-router-dom';
 import DashboardPage from '@/pages/DashboardPage';
-import Metrics from '@/features/dashboard/components/Metrics';
 
 const { mockClient } = vi.hoisted(() => ({
   mockClient: {
@@ -65,51 +64,6 @@ function AppOutletHarness({ children, initialStock = 5 }: { children: React.Reac
 describe('Bloque U13E - Dashboard Calificación Real y Descorche Unificado', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  describe('E.1 Calificación en Metrics (Cava Strip)', () => {
-    it('muestra la etiqueta "Calificación" y el promedio propio del usuario en formato es-AR con estrella', () => {
-      render(
-        <Metrics
-          customStats={{
-            bottles: 5,
-            readyToDrink: 2,
-            dominantVarietal: 'Malbec (60%)',
-            dominantVarietalSubtitle: '3 cepas registradas',
-            topRated: '4,3 ★',
-            topRatedSubtitle: 'Promedio de tus catas',
-          }}
-        />
-      );
-
-      // Etiqueta estrictamente "Calificación" (sin "Prestigio" ni "Mejor valorado")
-      expect(screen.getByText('Calificación')).toBeInTheDocument();
-      expect(screen.queryByText(/Prestigio/i)).toBeNull();
-      expect(screen.queryByText(/Mejor valorado/i)).toBeNull();
-
-      // Calificación con formato es-AR
-      expect(screen.getByText('4,3 ★')).toBeInTheDocument();
-      expect(screen.getByText('Promedio de tus catas')).toBeInTheDocument();
-    });
-
-    it('muestra "—" y "Sin calificaciones aún" cuando el usuario no tiene catas o reseñas registradas', () => {
-      render(
-        <Metrics
-          customStats={{
-            bottles: 0,
-            readyToDrink: 0,
-            dominantVarietal: '—',
-            topRated: null,
-            topRatedSubtitle: 'Sin calificaciones aún',
-          }}
-        />
-      );
-
-      expect(screen.getByText('Calificación')).toBeInTheDocument();
-      expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByText('Sin calificaciones aún')).toBeInTheDocument();
-      expect(screen.queryByText(/★/i)).toBeNull();
-    });
   });
 
   describe('E.2 DashboardPage sin tira de Metrics en el Hero', () => {

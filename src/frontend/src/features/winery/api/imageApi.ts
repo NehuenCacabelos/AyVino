@@ -96,30 +96,3 @@ export async function deleteVintageImage(
 ): Promise<void> {
   await apiClient.delete(`/wines/${wineId}/vintages/${vintageId}/image`);
 }
-
-/**
- * Sube la imagen de avatar para el usuario actual autenticado.
- */
-export async function uploadMyAvatar(file: File): Promise<ImageUploadResultDto> {
-  const formData = new FormData();
-  formData.append('file', file);
-
-  const response = await apiClient.put<ImageUploadResultDto>(
-    '/users/me/avatar',
-    formData,
-    {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    },
-  );
-
-  return response.data;
-}
-
-/**
- * Elimina la imagen de avatar del usuario actual autenticado.
- */
-export async function deleteMyAvatar(): Promise<void> {
-  await apiClient.delete('/users/me/avatar');
-}

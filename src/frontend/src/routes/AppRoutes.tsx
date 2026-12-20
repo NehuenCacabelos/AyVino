@@ -535,7 +535,3 @@ export const router = createBrowserRouter([
     ],
   },
 ]);
-
-export default function AppRoutes() {
-  return null;
-}
