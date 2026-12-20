@@ -3371,14 +3371,14 @@ export default function WineDetailView({
                         <Rating
                           name="inline-review-rating"
                           value={newReviewRating > 0 ? newReviewRating : null}
-                          precision={1}
+                          precision={0.5}
                           size="large"
                           getLabelText={(value) =>
                             `Calificar con ${value} ${value === 1 ? 'estrella' : 'estrellas'}`
                           }
                           onChange={(_, val) => {
                             if (val !== null) {
-                              setNewReviewRating(val);
+                              setNewReviewRating(Math.max(1, val));
                             }
                           }}
                           sx={{

@@ -147,7 +147,7 @@ public class WineryCatalogRepository(IDbConnectionFactory connectionFactory) : I
                 w.id, w.name, w.description, w.foundation_year AS FoundationYear, w.website,
                 w.user_id AS UserId, CAST(w.status AS integer) AS Status, w.register_date AS RegisterDate,
                 w.latitude, w.longitude, w.logo_image_id AS LogoImageId, w.banner_image_id AS BannerImageId,
-                s.name AS StateName, c.name AS RegionName
+                s.name AS StateName, c.name AS RegionName, w.address AS Address
             FROM wineries w
             LEFT JOIN locations l ON l.id = w.location_id
             LEFT JOIN cities c ON c.id = l.city_id

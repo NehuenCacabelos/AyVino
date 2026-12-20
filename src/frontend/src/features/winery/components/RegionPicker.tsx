@@ -1,16 +1,34 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { isAxiosError } from 'axios';
 import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { MapPin, Navigation, ListFilter, Map, RotateCw, AlertCircle, Loader2 } from 'lucide-react';
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  IconButton,
+  InputAdornment,
+  List,
+  ListItemButton,
+  ListItemText,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
+import SearchIcon from '@mui/icons-material/Search';
+import ClearIcon from '@mui/icons-material/Clear';
+import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 
-import { resolveLocation, getStates, getCities } from '../api/locationApi';
-import type { RegionPickerValue, StateResponseDto, CityResponseDto } from '../types';
+import { resolveLocation, getStates, getCities, searchAddressSuggestions } from '../api/locationApi';
+import type { RegionPickerValue, StateResponseDto, CityResponseDto, AddressSuggestion } from '../types';
 
 // Solución al empaquetado de íconos de Leaflet en Vite
 delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })._getIconUrl;
@@ -27,6 +45,7 @@ export interface RegionPickerProps {
   disabled?: boolean;
   initialCoordinates?: { latitude: number; longitude: number } | null;
   initialLocationText?: string | null;
+  initialAddress?: string | null;
 }
 
 // Centro geográfico aproximado de la República Argentina
@@ -38,11 +57,13 @@ const DEFAULT_ZOOM = 5;
  */
 function MapEventsController({
   markerPosition,
+  targetZoom,
   onMapClick,
   onMarkerDragEnd,
   disabled,
 }: {
   markerPosition: [number, number] | null;
+  targetZoom: number | null;
   onMapClick: (lat: number, lon: number) => void;
   onMarkerDragEnd: (lat: number, lon: number) => void;
   disabled: boolean;
@@ -59,9 +80,13 @@ function MapEventsController({
 
   useEffect(() => {
     if (markerPosition) {
-      map.panTo(markerPosition, { animate: true });
+      if (targetZoom != null) {
+        map.setView(markerPosition, targetZoom, { animate: true });
+      } else {
+        map.panTo(markerPosition, { animate: true });
+      }
     }
-  }, [markerPosition, map]);
+  }, [markerPosition, targetZoom, map]);
 
   return markerPosition ? (
     <Marker
@@ -91,8 +116,19 @@ export default function RegionPicker({
   disabled = false,
   initialCoordinates,
   initialLocationText,
+  initialAddress,
 }: RegionPickerProps) {
   const [mode, setMode] = useState<'map' | 'manual'>('map');
+
+  // Estado de dirección y geocodificación gratuita (Nominatim / OpenStreetMap)
+  const [addressText, setAddressText] = useState<string>(() => initialAddress ?? '');
+  const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
+  const [isSearchingAddress, setIsSearchingAddress] = useState(false);
+  const [addressSearchError, setAddressSearchError] = useState<string | null>(null);
+  const [shouldAutoSearch, setShouldAutoSearch] = useState(false);
+  const [targetZoom, setTargetZoom] = useState<number | null>(null);
+  const addressRef = useRef(addressText);
+  addressRef.current = addressText;
 
   // Estado del Mapa
   const [markerPosition, setMarkerPosition] = useState<[number, number] | null>(null);
@@ -188,15 +224,50 @@ export default function RegionPicker({
     };
   }, [selectedStateId]);
 
+  // Búsqueda automática con debounce de dirección en Nominatim
+  useEffect(() => {
+    if (!shouldAutoSearch) return;
+
+    const trimmed = addressText.trim();
+    if (trimmed.length < 4) {
+      setSuggestions([]);
+      setAddressSearchError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timerId = window.setTimeout(async () => {
+      setIsSearchingAddress(true);
+      setAddressSearchError(null);
+      try {
+        const results = await searchAddressSuggestions(trimmed, controller.signal);
+        setSuggestions(results);
+      } catch (err: unknown) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setSuggestions([]);
+        setAddressSearchError('No pudimos consultar direcciones en este momento. Podés marcar el punto directo en el mapa.');
+      } finally {
+        setIsSearchingAddress(false);
+      }
+    }, 550);
+
+    return () => {
+      window.clearTimeout(timerId);
+      controller.abort();
+    };
+  }, [addressText, shouldAutoSearch]);
+
   // Ejecución de la resolución de coordenadas contra el backend
   const handleResolveCoords = useCallback(
-    async (lat: number, lon: number) => {
+    async (lat: number, lon: number, overrideAddress?: string) => {
       if (disabled || isResolving) return;
 
       setIsResolving(true);
       setResolveError(null);
       setGeoNotice(null);
       setMarkerPosition([lat, lon]);
+
+      const currentAddress = (overrideAddress ?? addressRef.current).trim();
 
       try {
         const resolved = await resolveLocation(lat, lon);
@@ -205,6 +276,7 @@ export default function RegionPicker({
           latitude: lat,
           longitude: lon,
           locationId: resolved.locationId,
+          address: currentAddress || null,
           regionName: resolved.regionName,
           stateName: resolved.stateName,
           municipalityName: resolved.municipalityName,
@@ -254,6 +326,57 @@ export default function RegionPicker({
     [disabled, isResolving, onChange],
   );
 
+  const handleSelectSuggestion = (suggestion: AddressSuggestion) => {
+    const normalized = suggestion.displayName.slice(0, 250);
+    setShouldAutoSearch(false);
+    setAddressText(normalized);
+    setSuggestions([]);
+    setAddressSearchError(null);
+    setMode('map');
+    setTargetZoom(15);
+    handleResolveCoords(suggestion.latitude, suggestion.longitude, normalized);
+  };
+
+  const handleManualAddressSearch = async () => {
+    const trimmed = addressText.trim();
+    if (disabled || isResolving || trimmed.length < 3) return;
+
+    setShouldAutoSearch(false);
+    setIsSearchingAddress(true);
+    setAddressSearchError(null);
+
+    try {
+      const results = await searchAddressSuggestions(trimmed);
+      if (results.length === 0) {
+        setSuggestions([]);
+        setAddressSearchError('No encontramos esa dirección en Argentina. Probá agregando localidad o provincia, o marcá el pin directo en el mapa.');
+        return;
+      }
+
+      if (results.length === 1) {
+        handleSelectSuggestion(results[0]);
+      } else {
+        setSuggestions(results);
+      }
+    } catch {
+      setAddressSearchError('No pudimos consultar direcciones en este momento. Podés marcar el punto directo en el mapa.');
+    } finally {
+      setIsSearchingAddress(false);
+    }
+  };
+
+  const handleAddressInputChange = (nextValue: string) => {
+    setAddressText(nextValue);
+    setShouldAutoSearch(true);
+    setAddressSearchError(null);
+    if (value) {
+      onChange({
+        ...value,
+        address: nextValue.trim() || null,
+      });
+    }
+  };
+
   // Botón "Usar mi ubicación"
   const handleUseMyLocation = () => {
     if (disabled || isResolving || isLocating) return;
@@ -269,6 +392,7 @@ export default function RegionPicker({
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setIsLocating(false);
+        setTargetZoom(14);
         handleResolveCoords(pos.coords.latitude, pos.coords.longitude);
       },
       (err) => {
@@ -310,6 +434,7 @@ export default function RegionPicker({
       onChange({
         mode: 'manual',
         locationId: city.id,
+        address: addressRef.current.trim() || null,
         regionName: city.name,
         stateName: state.name,
       });
@@ -318,6 +443,140 @@ export default function RegionPicker({
 
   return (
     <div className="space-y-3.5">
+      {/* Buscador gratuito de dirección (Nominatim OpenStreetMap) */}
+      <Box sx={{ position: 'relative' }}>
+        <Typography
+          component="label"
+          htmlFor="winery-address-search"
+          variant="caption"
+          sx={{
+            display: 'block',
+            fontFamily: 'monospace',
+            textTransform: 'uppercase',
+            letterSpacing: '0.08em',
+            color: 'grey.400',
+            mb: 0.75,
+          }}
+        >
+          Dirección de la bodega (opcional)
+        </Typography>
+
+        <Stack direction="row" spacing={1}>
+          <TextField
+            id="winery-address-search"
+            fullWidth
+            size="small"
+            value={addressText}
+            onChange={(e) => handleAddressInputChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleManualAddressSearch();
+              }
+            }}
+            placeholder="Ej: Ruta Provincial 15 km 32, Luján de Cuyo, Mendoza"
+            disabled={disabled || isResolving}
+            slotProps={{
+              htmlInput: { maxLength: 250, 'aria-label': 'Dirección de la bodega' },
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <LocationOnOutlinedIcon sx={{ fontSize: 18, color: 'grey.500' }} />
+                  </InputAdornment>
+                ),
+                endAdornment: addressText ? (
+                  <InputAdornment position="end">
+                    <IconButton
+                      size="small"
+                      aria-label="Limpiar dirección"
+                      disabled={disabled || isResolving}
+                      onClick={() => {
+                        setShouldAutoSearch(false);
+                        setSuggestions([]);
+                        setAddressSearchError(null);
+                        setAddressText('');
+                        if (value) {
+                          onChange({ ...value, address: null });
+                        }
+                      }}
+                    >
+                      <ClearIcon sx={{ fontSize: 16 }} />
+                    </IconButton>
+                  </InputAdornment>
+                ) : null,
+              },
+            }}
+          />
+
+          <Button
+            type="button"
+            variant="outlined"
+            onClick={handleManualAddressSearch}
+            disabled={disabled || isResolving || isSearchingAddress || addressText.trim().length < 3}
+            startIcon={
+              isSearchingAddress ? <CircularProgress size={14} color="inherit" /> : <SearchIcon />
+            }
+            sx={{
+              flexShrink: 0,
+              px: 2,
+              textTransform: 'none',
+              borderColor: 'rgba(255,255,255,0.2)',
+              color: 'grey.100',
+            }}
+          >
+            Ubicar
+          </Button>
+        </Stack>
+
+        {suggestions.length > 0 && (
+          <Paper
+            elevation={6}
+            sx={{
+              mt: 0.75,
+              borderRadius: 2,
+              border: '1px solid rgba(255,255,255,0.12)',
+              bgcolor: '#18181b',
+              overflow: 'hidden',
+            }}
+          >
+            <List dense disablePadding>
+              {suggestions.map((item) => (
+                <ListItemButton
+                  key={item.id}
+                  onClick={() => handleSelectSuggestion(item)}
+                  sx={{
+                    borderBottom: '1px solid rgba(255,255,255,0.06)',
+                    '&:last-child': { borderBottom: 'none' },
+                  }}
+                >
+                  <LocationOnOutlinedIcon sx={{ fontSize: 16, color: 'warning.light', mr: 1.25, flexShrink: 0 }} />
+                  <ListItemText
+                    primary={item.displayName}
+                    slotProps={{
+                      primary: {
+                        variant: 'caption',
+                        color: 'grey.100',
+                        sx: { lineHeight: 1.35 },
+                      },
+                    }}
+                  />
+                </ListItemButton>
+              ))}
+            </List>
+          </Paper>
+        )}
+
+        {addressSearchError && (
+          <Alert severity="info" sx={{ mt: 1, py: 0.25, fontSize: 12 }}>
+            {addressSearchError}
+          </Alert>
+        )}
+
+        <Typography variant="caption" sx={{ display: 'block', color: 'grey.500', mt: 0.5 }}>
+          Escribí la dirección o localidad para marcar el pin automáticamente; luego podés arrastrarlo si querés afinar el punto exacto.
+        </Typography>
+      </Box>
+
       {/* Barra de cabecera con toggle de modo */}
       <div className="flex items-center justify-between">
         <label className="text-xs font-mono uppercase tracking-wider text-zinc-400">
@@ -370,8 +629,15 @@ export default function RegionPicker({
               />
               <MapEventsController
                 markerPosition={activeMarkerPosition}
-                onMapClick={handleResolveCoords}
-                onMarkerDragEnd={handleResolveCoords}
+                targetZoom={targetZoom}
+                onMapClick={(lat, lon) => {
+                  setTargetZoom(null);
+                  handleResolveCoords(lat, lon);
+                }}
+                onMarkerDragEnd={(lat, lon) => {
+                  setTargetZoom(null);
+                  handleResolveCoords(lat, lon);
+                }}
                 disabled={disabled || isResolving}
               />
             </MapContainer>

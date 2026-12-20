@@ -30,7 +30,8 @@ public record WineryPublicProfileResponseDto(
     [property: JsonConverter(typeof(NullableDecimalOnePlaceJsonConverter))] decimal? AverageRating,
     int ReviewCount,
     bool IsPreview,
-    bool IsOwner = false);
+    bool IsOwner = false,
+    string? Address = null);
 
 public record WineryPublicGrapeFilterDto(
     int Id,

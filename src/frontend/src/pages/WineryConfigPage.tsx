@@ -405,6 +405,7 @@ export default function WineryConfigPage() {
     try {
       const payload: UpdateWineryRequestDto = {
         name: winery.name,
+        address: selectedRegion.address?.trim() ?? '',
       };
 
       const isMapMode =
@@ -975,6 +976,11 @@ export default function WineryConfigPage() {
                         ? `Coordenadas: Lat ${winery.latitude.toFixed(4)}, Long ${winery.longitude.toFixed(4)}`
                         : 'Sin terruño geográfico asignado todavía.'}
                   </p>
+                  {winery?.address && (
+                    <p className="text-zinc-300 text-xs">
+                      Dirección: {winery.address}
+                    </p>
+                  )}
                   <p className="text-zinc-400 text-[11px] leading-relaxed">
                     Podés seleccionar una provincia vitivinícola argentina con su departamento o marcar el punto exacto de la finca en el mapa interactivo.
                   </p>
@@ -990,6 +996,7 @@ export default function WineryConfigPage() {
                     }}
                     initialCoordinates={initialCoords}
                     initialLocationText={initialLocText}
+                    initialAddress={winery?.address ?? null}
                     disabled={isSavingRegion}
                   />
                 </div>

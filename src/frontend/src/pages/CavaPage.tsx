@@ -197,7 +197,7 @@ export default function CavaPage() {
               notes:
                 item.comment?.trim() ||
                 'Sin notas de cata registradas en la reseña.',
-              sight: 'Límpido y brillante',
+              sight: '',
               agingRemaining: item.wineryName || 'Bodega certificada',
               ratingValue: item.rating ? Math.round(item.rating) : 0,
             };

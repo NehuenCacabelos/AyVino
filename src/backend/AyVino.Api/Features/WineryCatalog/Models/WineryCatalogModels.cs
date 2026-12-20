@@ -85,10 +85,11 @@ public record WineryPublicProfileRow(
     Guid? LogoImageId,
     Guid? BannerImageId,
     string? StateName,
-    string? RegionName)
+    string? RegionName,
+    string? Address = null)
 {
     public WineryPublicProfileRow() : this(
-        0, string.Empty, null, null, null, null, WineryStatus.Pending, default, null, null, null, null, null, null) { }
+        0, string.Empty, null, null, null, null, WineryStatus.Pending, default, null, null, null, null, null, null, null) { }
 }
 
 public record WineryPublicRatingsAndTotalsRow(

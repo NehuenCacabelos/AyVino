@@ -184,7 +184,8 @@ public class WineryCatalogService(IWineryCatalogRepository repository) : IWinery
             AverageRating: averageRating,
             ReviewCount: ratingsAndTotals.ReviewCount,
             IsPreview: isPreview,
-            IsOwner: isOwner);
+            IsOwner: isOwner,
+            Address: winery.Address);
     }
 
     public async Task<WineryPublicCatalogResponseDto> GetPublicCatalogAsync(

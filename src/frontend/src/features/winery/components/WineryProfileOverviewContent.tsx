@@ -104,11 +104,12 @@ export default function WineryProfileOverviewContent({
               Ubicación Geográfica
             </h3>
 
-            {/* Mapa Leaflet de Solo Lectura con fallback elegante */}
+            {/* Mapa Interactivo con fallback y enlace a Google Maps */}
             <WineryReadOnlyMap
               latitude={profile.latitude}
               longitude={profile.longitude}
               locationLabel={locationLabel}
+              address={profile.address}
             />
 
             {/* Ficha rápida de contacto y registro */}

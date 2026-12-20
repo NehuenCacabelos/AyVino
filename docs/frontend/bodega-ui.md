@@ -49,4 +49,21 @@ Documentación viva de los ajustes de interfaz en el área de bodega (`/bodega/*
 - **Botón `"← Volver"` en modo dueño (`WineDetailView.tsx`)**: en `ownerMode` (tanto en `/bodega/vinos/:id`, `/bodega/vinos/nuevo` como en `/admin/vinos/:wineId`), el enlace fijo anterior se reemplazó por un botón `"← Volver"` que vuelve con `navigate(-1)` cuando existe historial previo en la aplicación (`useLocation().key !== 'default'`), o navega a `ownerBackTo` al acceder por URL directa. La rama no `ownerMode` permanece sin modificaciones.
 - **Publicación sin regreso al formulario (`WineDetailView.tsx`)**: tanto el alta de etiqueta nueva (`created.id`) como la confirmación de agregar cosecha a una etiqueta existente (`confirmAddVintage.existingWineId`) ejecutan `navigate('/bodega/vinos/<id>', { replace: true })` para que presionar `"← Volver"` desde el detalle creado no reingrese al formulario `/bodega/vinos/nuevo`.
 
+## Ubicación, dirección y mapa interactivo de bodega
+
+- **Búsqueda automática de dirección sin API key (`RegionPicker.tsx` + `locationApi.ts`)**: se incorporó el campo opcional `Dirección de la bodega` con controles de MUI (`TextField`, `Button`, `List`) conectado a `searchAddressSuggestions` sobre **Nominatim (OpenStreetMap)** filtrado a Argentina (`countrycodes=ar`). Al elegir una sugerencia o pulsar `"Ubicar"`, el mapa Leaflet centra y acerca el pin automáticamente y resuelve la provincia/departamento oficial contra **Georef** (`/api/locations/resolve`), permitiendo luego arrastrar el marcador para afinar el punto exacto sin perder el texto de la dirección.
+- **Persistencia en registro y configuración (`WineryRegisterPage.tsx`, `WineryConfigPage.tsx`)**: ambos flujos envían `address` en los DTOs hacia el backend. En configuración, editar los datos generales no sobrescribe `address` cuando el campo no se envía (`null`).
+- **Mapa interactivo y enlace a Google Maps en el perfil (`WineryReadOnlyMap.tsx`, `WineryProfileOverviewContent.tsx`)**: `WineryReadOnlyMap` habilita arrastre, zoom táctil/doble clic y controles (`zoomControl={true}`), muestra la dirección escrita cuando existe y ofrece el botón `"Ver en Google Maps"` (`https://www.google.com/maps/search/?api=1&query=lat,lng`, gratuito y sin API key).
+
+## Organización de assets y paisajes aleatorios en Login/Registro
+
+- **Estructura de carpetas en `src/frontend/src/assets/`**:
+  - `assets/places/`: fotografías de regiones vitivinícolas argentinas (`auth-vineyard.webp`, `Cafayate-salta.jpg`, `Lujan-de-cuyo.jpg`, `Mendoza.jpg`, `Mendoza2.jpg`, `SanRafael-mendoza.jpg`).
+  - `assets/pairings/grapes/`: fotografías de cepas/varietales.
+  - `assets/pairings/wines/`: fotografías de copas (rosado y naranjo).
+  - `assets/pairings/foods/`: fotografías de platos gastronómicos.
+- **Selección aleatoria en autenticación (`data/placesData.ts`)**: `getRandomAuthPlace()` selecciona una imagen aleatoria de `AUTH_PLACES` al montar `LoginPage.tsx`, `RegisterPage.tsx` y `WineryRegisterPage.tsx`, actualizando la fotografía, su `alt` y la leyenda inferior de región en cada ingreso.
+
+
+
 

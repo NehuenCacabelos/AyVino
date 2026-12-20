@@ -136,6 +136,10 @@ public class WineryService(
             targetLongitude = existing.Longitude;
         }
 
+        var targetAddress = dto.Address is null
+            ? existing.Address
+            : string.IsNullOrWhiteSpace(dto.Address) ? null : dto.Address.Trim();
+
         var winery = existing with
         {
             Name = dto.Name,
@@ -143,6 +147,7 @@ public class WineryService(
             LocationId = targetLocationId,
             Latitude = targetLatitude,
             Longitude = targetLongitude,
+            Address = targetAddress,
             FoundationYear = dto.FoundationYear,
             Website = dto.Website
         };
@@ -195,6 +200,7 @@ public class WineryService(
                 LocationId = locationId,
                 Latitude = latitude,
                 Longitude = longitude,
+                Address = string.IsNullOrWhiteSpace(dto.Address) ? null : dto.Address.Trim(),
                 FoundationYear = dto.FoundationYear,
                 Website = dto.Website,
                 UserId = createdUser.Id,

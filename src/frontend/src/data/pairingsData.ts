@@ -4,18 +4,18 @@
  * Especificación de dominio estricta basada en Guía de Maridajes y Armonización de Vinos Argentinos.
  */
 
-import malbecGrapeImg from '../assets/pairings/Malbec_grapes.jpg';
-import cabernetFrancGrapeImg from '../assets/pairings/Cabernet_Franc.jpg';
-import cabernetSauvignonGrapeImg from '../assets/pairings/Cabernet_Sauvignon.jpg';
-import pinotNoirGrapeImg from '../assets/pairings/Pinot_Noir.jpg';
-import torrontesGrapeImg from '../assets/pairings/Torrontes.JPG';
-import chardonnayGrapeImg from '../assets/pairings/Chardonnay.jpg';
-import bonardaGrapeImg from '../assets/pairings/Bonarda_Grape.jpg';
-import syrahGrapeImg from '../assets/pairings/Sirah_Grapes.jpg';
-import merlotGrapeImg from '../assets/pairings/Merlot.jpg';
-import sauvignonBlancGrapeImg from '../assets/pairings/Sauvignon_Blanc.jpg';
-import copaVinoRosadoImg from '../assets/pairings/copa-vino-rosado.jpg';
-import copaVinoNaranjoImg from '../assets/pairings/copa-vino-naranjo.jpg';
+import malbecGrapeImg from '../assets/pairings/grapes/Malbec_grapes.jpg';
+import cabernetFrancGrapeImg from '../assets/pairings/grapes/Cabernet_Franc.jpg';
+import cabernetSauvignonGrapeImg from '../assets/pairings/grapes/Cabernet_Sauvignon.jpg';
+import pinotNoirGrapeImg from '../assets/pairings/grapes/Pinot_Noir.jpg';
+import torrontesGrapeImg from '../assets/pairings/grapes/Torrontes.JPG';
+import chardonnayGrapeImg from '../assets/pairings/grapes/Chardonnay.jpg';
+import bonardaGrapeImg from '../assets/pairings/grapes/Bonarda_Grape.jpg';
+import syrahGrapeImg from '../assets/pairings/grapes/Sirah_Grapes.jpg';
+import merlotGrapeImg from '../assets/pairings/grapes/Merlot.jpg';
+import sauvignonBlancGrapeImg from '../assets/pairings/grapes/Sauvignon_Blanc.jpg';
+import copaVinoRosadoImg from '../assets/pairings/wines/copa-vino-rosado.jpg';
+import copaVinoNaranjoImg from '../assets/pairings/wines/copa-vino-naranjo.jpg';
 
 // Fotografía editorial de platos gastronómicos (assets locales)
 import asadoDeTiraFoodImg from '../assets/pairings/foods/asado-de-tira.jpg';

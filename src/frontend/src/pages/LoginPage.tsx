@@ -3,7 +3,7 @@ import { isAxiosError } from 'axios';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Wine, AlertCircle, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../features/auth';
-import authVineyardImg from '../assets/auth-vineyard.webp';
+import { getRandomAuthPlace } from '../data/placesData';
 
 /**
  * LoginPage Component
@@ -35,6 +35,7 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [placePhoto] = useState(() => getRandomAuthPlace());
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(false);
@@ -287,10 +288,10 @@ export default function LoginPage() {
 
         {/* Columna Derecha: Foto Vertical con División Nítida Editorial */}
         <div className="hidden lg:relative lg:flex lg:flex-col lg:justify-end p-8 md:p-10 overflow-hidden h-full border-l border-white/10">
-          {/* Imagen de Fondo vertical de viñedos y cordillera */}
+          {/* Imagen de Fondo vertical de regiones argentinas */}
           <img
-            src={authVineyardImg}
-            alt="Viñedos y cordillera en Valle de Uco, Mendoza"
+            src={placePhoto.src}
+            alt={placePhoto.alt}
             loading="lazy"
             decoding="async"
             width={600}
@@ -307,7 +308,7 @@ export default function LoginPage() {
           {/* Texto tipográfico plano */}
           <div className="relative z-10">
             <p className="text-xs tracking-[0.3em] text-white/80 font-light uppercase">
-              VALLE DE UCO · MENDOZA
+              {placePhoto.label}
             </p>
           </div>
         </div>

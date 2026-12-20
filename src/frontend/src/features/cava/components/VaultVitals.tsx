@@ -88,29 +88,30 @@ export default function VaultVitals({ vitals, onOldestVintageClick }: VaultVital
                     pt: 0.25,
                   }}
                 >
-                  <Box component="span" sx={{ color: '#d48a94', fontWeight: 600 }}>
-                    {vitals.redsCount} Tintos
-                  </Box>
-                  <Box component="span" sx={{ color: 'text.secondary' }}>·</Box>
-                  <Box component="span" sx={{ color: '#C5B358', fontWeight: 600 }}>
-                    {vitals.whitesCount} Blancos
-                  </Box>
-                  <Box component="span" sx={{ color: 'text.secondary' }}>·</Box>
-                  <Box component="span" sx={{ color: '#C47D84', fontWeight: 600 }}>
-                    {vitals.roseCount} Rosados
-                  </Box>
-                  <Box component="span" sx={{ color: 'text.secondary' }}>·</Box>
-                  <Box component="span" sx={{ color: '#C9A96E', fontWeight: 600 }}>
-                    {vitals.sparklingCount} Esp.
-                  </Box>
-                  {vitals.othersCount !== undefined && vitals.othersCount > 0 && (
-                    <>
-                      <Box component="span" sx={{ color: 'text.secondary' }}>·</Box>
-                      <Box component="span" sx={{ color: '#a3a3a3', fontWeight: 500 }}>
-                        {vitals.othersCount} Otros
+                  {[
+                    { key: 'reds', count: vitals.redsCount, label: 'Tintos', color: '#d48a94', weight: 600 },
+                    { key: 'whites', count: vitals.whitesCount, label: 'Blancos', color: '#C5B358', weight: 600 },
+                    { key: 'rose', count: vitals.roseCount, label: 'Rosados', color: '#C47D84', weight: 600 },
+                    { key: 'sparkling', count: vitals.sparklingCount, label: 'Esp.', color: '#C9A96E', weight: 600 },
+                    { key: 'others', count: vitals.othersCount ?? 0, label: 'Otros', color: '#a3a3a3', weight: 500 },
+                  ]
+                    .filter((item) => item.count > 0)
+                    .map((item, idx) => (
+                      <Box
+                        key={item.key}
+                        component="span"
+                        sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}
+                      >
+                        {idx > 0 && (
+                          <Box component="span" sx={{ color: 'text.secondary' }}>
+                            ·
+                          </Box>
+                        )}
+                        <Box component="span" sx={{ color: item.color, fontWeight: item.weight }}>
+                          {item.count} {item.label}
+                        </Box>
                       </Box>
-                    </>
-                  )}
+                    ))}
                 </Stack>
               </Stack>
             </CardContent>
@@ -234,22 +235,6 @@ export default function VaultVitals({ vitals, onOldestVintageClick }: VaultVital
                       </Stack>
                     ))}
                   </Stack>
-                )}
-
-                {hasBottles && vitals.undeclaredGrapeBottles > 0 && (
-                  <Typography
-                    sx={{
-                      fontFamily: '"JetBrains Mono", monospace',
-                      fontSize: '0.65rem',
-                      color: 'text.secondary',
-                      opacity: 0.8,
-                    }}
-                  >
-                    {vitals.undeclaredGrapeBottles}{' '}
-                    {vitals.undeclaredGrapeBottles === 1
-                      ? 'botella sin uva declarada'
-                      : 'botellas sin uva declarada'}
-                  </Typography>
                 )}
               </Stack>
             </CardContent>

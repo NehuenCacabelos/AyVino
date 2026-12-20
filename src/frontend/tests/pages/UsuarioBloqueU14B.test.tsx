@@ -452,9 +452,10 @@ describe('Bloque U14B - Reseña única en el front, eventos de descorche y varie
       // Total de botellas: 5
       expect(await screen.findByText('5')).toBeInTheDocument();
 
-      // Total en cava: 2 Tintos, 3 Blancos, 0 Esp.
+      // Total en cava: 2 Tintos, 3 Blancos (sin valores en cero)
       expect(screen.getByText(/2 Tintos/i)).toBeInTheDocument();
       expect(screen.getByText(/3 Blancos/i)).toBeInTheDocument();
+      expect(screen.queryByText(/0 Esp/i)).not.toBeInTheDocument();
 
       // Empate en 1er lugar: título con "Chardonnay · Malbec" y porcentaje 40%
       expect(screen.getByTitle('Chardonnay · Malbec')).toBeInTheDocument();
@@ -514,8 +515,8 @@ describe('Bloque U14B - Reseña única en el front, eventos de descorche y varie
       expect(screen.getByText('100%')).toBeInTheDocument();
       expect(screen.getByTitle('Cabernet Franc')).toBeInTheDocument();
 
-      // Nota chica de botellas sin uva declarada
-      expect(screen.getByText('3 botellas sin uva declarada')).toBeInTheDocument();
+      // No debe mostrar la nota de botellas sin uva declarada
+      expect(screen.queryByText(/sin uva declarada/i)).not.toBeInTheDocument();
     });
 
     it('más de 3 uvas declaradas: muestra las 3 primeras y un tramo "Otros" con el remanente', () => {

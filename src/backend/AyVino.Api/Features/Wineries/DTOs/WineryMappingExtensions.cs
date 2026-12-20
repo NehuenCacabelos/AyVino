@@ -12,6 +12,7 @@ public static class WineryMappingExtensions
         LocationId = locationId,
         Latitude = latitude,
         Longitude = longitude,
+        Address = string.IsNullOrWhiteSpace(dto.Address) ? null : dto.Address.Trim(),
         FoundationYear = dto.FoundationYear,
         Website = dto.Website,
         UserId = userId,
@@ -35,7 +36,8 @@ public static class WineryMappingExtensions
         winery.BannerImageId,
         winery.StateName != null && winery.RegionName != null
             ? new WineryLocationSummaryDto(winery.StateName, winery.RegionName)
-            : null);
+            : null,
+        winery.Address);
 
     public static IEnumerable<WineryResponseDto> ToResponseDtoList(this IEnumerable<Winery> wineries) =>
         wineries.Select(w => w.ToResponseDto());

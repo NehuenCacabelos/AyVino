@@ -18,6 +18,7 @@ export interface WineryPublicProfileResponseDto {
   registerDate: string;
   latitude?: number | null;
   longitude?: number | null;
+  address?: string | null;
   logoImageId?: string | null;
   bannerImageId?: string | null;
   logoUrl?: string | null;

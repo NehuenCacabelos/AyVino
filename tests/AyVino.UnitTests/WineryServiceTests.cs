@@ -291,6 +291,56 @@ public class WineryServiceTests
     }
 
     [Fact]
+    public async Task RegisterWineryAsync_WithAddress_PersistsTrimmedAddress()
+    {
+        var fakeWineryRepo = new FakeWineryRepository();
+        var fakeLocationRepo = new FakeLocationRepository { ExistingLocationId = 1 };
+        var service = CreateService(fakeWineryRepo, fakeLocationRepo, new FakeUserService(), new FakeJwtTokenGenerator());
+
+        var dto = new RegisterWineryRequestDto(
+            Username: "ruta15_admin",
+            Email: "admin@ruta15.com",
+            Password: "Password123!",
+            WineryName: "Bodega Ruta 15",
+            LocationId: 1,
+            Address: "  Ruta Provincial 15 km 32, Luján de Cuyo  "
+        );
+
+        var result = await service.RegisterWineryAsync(dto);
+
+        Assert.Equal("Ruta Provincial 15 km 32, Luján de Cuyo", result.Winery.Address);
+        Assert.Equal("Ruta Provincial 15 km 32, Luján de Cuyo", fakeWineryRepo.CapturedCreatedWinery?.Address);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_PreservesAddressWhenNull_AndClearsWhenWhitespace()
+    {
+        var fakeWineryRepo = new FakeWineryRepository
+        {
+            ExistingWinery = new Winery
+            {
+                Id = 10,
+                Name = "Bodega Original",
+                LocationId = 1,
+                UserId = 50,
+                Address = "Calle Cobos 1200, Perdriel",
+                Status = WineryStatus.Approved,
+                RegisterDate = DateTime.UtcNow
+            }
+        };
+        var service = CreateService(fakeWineryRepo, new FakeLocationRepository { ExistingLocationId = 1 });
+        var owner = new Actor(50, "Winery");
+
+        // Null preserves existing address (e.g. saving general info only)
+        var preserved = await service.UpdateAsync(10, new UpdateWineryRequestDto("Bodega Actualizada", Address: null), owner);
+        Assert.Equal("Calle Cobos 1200, Perdriel", preserved.Address);
+
+        // Whitespace clears existing address
+        var cleared = await service.UpdateAsync(10, new UpdateWineryRequestDto("Bodega Actualizada", Address: "   "), owner);
+        Assert.Null(cleared.Address);
+    }
+
+    [Fact]
     public async Task RegisterWineryAsync_WineryInsertFails_CompensatesByDeletingCreatedUser()
     {
         // Arrange

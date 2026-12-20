@@ -4,8 +4,9 @@ import 'leaflet/dist/leaflet.css';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-import { MapPin } from 'lucide-react';
-import { cn } from '../../../lib/utils';
+import { Box, Button, Stack, Typography } from '@mui/material';
+import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 
 // Configuración de íconos de Leaflet en Vite
 delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })._getIconUrl;
@@ -19,79 +20,188 @@ export interface WineryReadOnlyMapProps {
   latitude?: number | null;
   longitude?: number | null;
   locationLabel?: string;
+  address?: string | null;
   className?: string;
 }
 
 /**
- * Componente de mapa de solo lectura para la bodega.
- * Si cuenta con coordenadas, muestra el pin interactivo en OpenStreetMap.
- * Si no cuenta con coordenadas, muestra un estado elegante indicando solo la región geográfica.
+ * Componente de mapa interactivo para el perfil de la bodega.
+ * Si cuenta con coordenadas, muestra el pin en OpenStreetMap con zoom/arrastre
+ * y un acceso directo gratuito para abrir la ubicación en Google Maps.
  */
 export default function WineryReadOnlyMap({
   latitude,
   longitude,
   locationLabel = 'Argentina',
+  address,
   className,
 }: WineryReadOnlyMapProps) {
   const hasCoordinates =
     typeof latitude === 'number' &&
     typeof longitude === 'number' &&
-    !isNaN(latitude) &&
-    !isNaN(longitude);
+    !Number.isNaN(latitude) &&
+    !Number.isNaN(longitude);
 
   if (hasCoordinates) {
     const lat = Number(latitude);
     const lon = Number(longitude);
+    const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
 
     return (
-      <div
+      <Box
         data-testid="winery-map-container"
-        className={cn('rounded-xl overflow-hidden border border-white/10 shadow-inner', className)}
+        className={className}
+        sx={{
+          borderRadius: 3,
+          overflow: 'hidden',
+          border: '1px solid rgba(255, 255, 255, 0.1)',
+          bgcolor: '#121015',
+        }}
       >
-        <MapContainer
-          center={[lat, lon]}
-          zoom={12}
-          scrollWheelZoom={false}
-          dragging={false}
-          touchZoom={false}
-          doubleClickZoom={false}
-          zoomControl={false}
-          attributionControl={false}
-          className="w-full h-48 sm:h-56 rounded-xl z-0"
+        <Box sx={{ width: '100%', height: { xs: 208, sm: 232 }, position: 'relative' }}>
+          <MapContainer
+            key={`${lat},${lon}`}
+            center={[lat, lon]}
+            zoom={13}
+            scrollWheelZoom={false}
+            dragging={true}
+            touchZoom={true}
+            doubleClickZoom={true}
+            zoomControl={true}
+            attributionControl={true}
+            style={{ width: '100%', height: '100%', zIndex: 0 }}
+          >
+            <TileLayer
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>'
+              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            />
+            <Marker position={[lat, lon]} />
+          </MapContainer>
+        </Box>
+
+        <Stack
+          spacing={1}
+          sx={{
+            px: 1.75,
+            py: 1.25,
+            bgcolor: '#121015',
+            borderTop: '1px solid rgba(255, 255, 255, 0.06)',
+          }}
         >
-          <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-          <Marker position={[lat, lon]} />
-        </MapContainer>
-        <div className="bg-[#121015] px-3.5 py-2 border-t border-white/5 flex items-center justify-between text-[11px] font-mono text-zinc-400">
-          <span className="flex items-center gap-1.5 truncate">
-            <MapPin className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-            <span className="truncate">{locationLabel}</span>
-          </span>
-          <span className="shrink-0 text-zinc-500">
-            {lat.toFixed(4)}, {lon.toFixed(4)}
-          </span>
-        </div>
-      </div>
+          {address && (
+            <Typography
+              variant="caption"
+              sx={{
+                color: 'grey.200',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 0.75,
+                lineHeight: 1.4,
+              }}
+            >
+              <LocationOnOutlinedIcon sx={{ fontSize: 15, color: 'primary.light', mt: '1px', flexShrink: 0 }} />
+              <span>{address}</span>
+            </Typography>
+          )}
+
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{ alignItems: 'center', justifyContent: 'space-between' }}
+          >
+            <Typography
+              variant="caption"
+              noWrap
+              sx={{
+                fontFamily: 'monospace',
+                fontSize: 11,
+                color: 'grey.400',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.75,
+              }}
+            >
+              {!address && (
+                <LocationOnOutlinedIcon sx={{ fontSize: 14, color: 'primary.light', flexShrink: 0 }} />
+              )}
+              <span>{locationLabel}</span>
+            </Typography>
+
+            <Button
+              component="a"
+              href={googleMapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              size="small"
+              variant="outlined"
+              endIcon={<OpenInNewIcon sx={{ fontSize: 13 }} />}
+              sx={{
+                flexShrink: 0,
+                fontSize: 11,
+                py: 0.35,
+                px: 1.1,
+                borderColor: 'rgba(255,255,255,0.16)',
+                color: 'grey.200',
+                textTransform: 'none',
+                '&:hover': {
+                  borderColor: 'rgba(255,255,255,0.35)',
+                  bgcolor: 'rgba(255,255,255,0.05)',
+                },
+              }}
+            >
+              Ver en Google Maps
+            </Button>
+          </Stack>
+        </Stack>
+      </Box>
     );
   }
 
   return (
-    <div
+    <Box
       data-testid="winery-map-fallback"
-      className={cn(
-        'p-6 rounded-xl bg-[#121015]/60 border border-white/5 text-center space-y-2 flex flex-col items-center justify-center min-h-[140px]',
-        className,
-      )}
+      className={className}
+      sx={{
+        p: 3,
+        borderRadius: 3,
+        bgcolor: 'rgba(18, 16, 21, 0.6)',
+        border: '1px solid rgba(255, 255, 255, 0.06)',
+        textAlign: 'center',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: 140,
+        gap: 1,
+      }}
     >
-      <div className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-400">
-        <MapPin className="w-5 h-5 text-rose-400/80" />
-      </div>
-      <div>
-        <p className="text-sm font-medium text-zinc-200">{locationLabel}</p>
-        <p className="text-xs text-zinc-500 font-sans mt-0.5">
+      <Box
+        sx={{
+          width: 40,
+          height: 40,
+          borderRadius: '50%',
+          bgcolor: 'rgba(255, 255, 255, 0.05)',
+          border: '1px solid rgba(255, 255, 255, 0.1)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <LocationOnOutlinedIcon sx={{ fontSize: 20, color: 'primary.light' }} />
+      </Box>
+      <Box>
+        <Typography variant="body2" sx={{ fontWeight: 500, color: 'grey.200' }}>
+          {locationLabel}
+        </Typography>
+        {address && (
+          <Typography variant="caption" sx={{ color: 'grey.300', display: 'block', mt: 0.5 }}>
+            {address}
+          </Typography>
+        )}
+        <Typography variant="caption" sx={{ color: 'grey.500', display: 'block', mt: 0.5 }}>
           Esta bodega no tiene coordenadas geográficas exactas registradas.
-        </p>
-      </div>
-    </div>
+        </Typography>
+      </Box>
+    </Box>
   );
 }

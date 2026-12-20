@@ -279,6 +279,9 @@ Tras migrar el almacenamiento al modelo unificado de identificadores de imagen r
 
 El método `Down()` las reconstituye con sus tipos originales (`string/varchar`, nullable) garantizando reversibilidad total.
 
+### Dirección física de Bodegas (Migración `M20261220001`)
+La migración `M20261220001_AddAddressToWineries` agrega la columna opcional `address` (`varchar(250)`, nullable) a la tabla `wineries` para almacenar la dirección escrita de la bodega (geocodificada desde OpenStreetMap Nominatim en el registro/configuración y expuesta en `WineryResponseDto` y `WineryPublicProfileResponseDto`). Su `Down()` elimina la columna `address`.
+
 ---
 
 ## 4. Ejecución y Ciclo de Vida en Arranque

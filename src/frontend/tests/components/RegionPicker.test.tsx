@@ -234,6 +234,7 @@ describe('RegionPicker Component', () => {
     expect(onChangeMock).toHaveBeenCalledWith({
       mode: 'manual',
       locationId: 12,
+      address: null,
       regionName: 'Tupungato',
       stateName: 'Mendoza',
     });

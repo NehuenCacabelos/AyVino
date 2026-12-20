@@ -217,6 +217,7 @@ describe('WineryRegisterPage Stepper Flow', () => {
         latitude: -32.8895,
         longitude: -68.8458,
         locationId: null,
+        address: null,
       });
 
       expect(mockLogin).toHaveBeenCalledWith({

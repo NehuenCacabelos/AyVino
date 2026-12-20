@@ -113,7 +113,11 @@ export default function WineryBlock({
             className="group/winery flex items-center gap-4 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0d0d10] transition-colors"
           >
             <div
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-[#141417]/80 backdrop-blur-md font-serif text-lg font-semibold text-neutral-200 shadow-sm overflow-hidden group-hover/winery:border-white/20 transition-colors"
+              className={
+                showLogoImage
+                  ? 'flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white shadow-sm overflow-hidden group-hover/winery:border-white/30 transition-colors'
+                  : 'flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-[#141417]/80 backdrop-blur-md font-serif text-lg font-semibold text-neutral-200 shadow-sm overflow-hidden group-hover/winery:border-white/20 transition-colors'
+              }
               aria-hidden={!showLogoImage ? 'true' : undefined}
             >
               {showLogoImage ? (
@@ -140,7 +144,11 @@ export default function WineryBlock({
         ) : (
           <div className="flex items-center gap-4">
             <div
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-[#141417]/80 backdrop-blur-md font-serif text-lg font-semibold text-neutral-200 shadow-sm overflow-hidden"
+              className={
+                showLogoImage
+                  ? 'flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white shadow-sm overflow-hidden'
+                  : 'flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-[#141417]/80 backdrop-blur-md font-serif text-lg font-semibold text-neutral-200 shadow-sm overflow-hidden'
+              }
               aria-hidden={!showLogoImage ? 'true' : undefined}
             >
               {showLogoImage ? (

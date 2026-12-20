@@ -25,6 +25,7 @@ import {
   IconButton,
   InputLabel,
   MenuItem,
+  Rating,
   Select,
   Stack,
   Switch,
@@ -34,6 +35,7 @@ import {
   Typography,
 } from '@mui/material';
 import { apiClient } from '../../../services/apiClient';
+import { createReview } from '../../wines/api/reviewsApi';
 import type { BottleKind, DashboardWine } from '../../../types/wine';
 import type { GrapeResponseDto } from '../../winery/types';
 import { fetchGrapesCatalogOnce, filterGrapesForWineType, isGrapeCompatibleWithWineType } from '../api/grapesCatalogCache';
@@ -133,6 +135,9 @@ export default function QuickAddBottleModal({
     initialWine?.id ? parseInt(initialWine.id, 10) : null,
   );
   const [isLocked, setIsLocked] = useState<boolean>(Boolean(initialWine?.id));
+  const [showReviewSection, setShowReviewSection] = useState<boolean>(false);
+  const [optionalRating, setOptionalRating] = useState<number | null>(null);
+  const [optionalComment, setOptionalComment] = useState<string>('');
 
   // Sync mode default when opening
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
@@ -160,6 +165,9 @@ export default function QuickAddBottleModal({
       const parsedId = initialWine.id ? parseInt(initialWine.id, 10) : null;
       setMatchedWineId(parsedId);
       setIsLocked(Boolean(parsedId));
+      setShowReviewSection(false);
+      setOptionalRating(null);
+      setOptionalComment('');
     }
   }
 
@@ -337,6 +345,9 @@ export default function QuickAddBottleModal({
     setBottleKind('red-burgundy');
     setMatchedWineId(null);
     setIsLocked(false);
+    setShowReviewSection(false);
+    setOptionalRating(null);
+    setOptionalComment('');
     setSuggestions([]);
     setWinerySuggestions([]);
     setExistingYears([]);
@@ -552,6 +563,19 @@ export default function QuickAddBottleModal({
         }
       }
 
+      let reviewFailed = false;
+      if (optionalRating && optionalRating > 0 && createdItem?.wineVintageId) {
+        try {
+          await createReview({
+            wineVintageId: createdItem.wineVintageId,
+            rating: optionalRating,
+            comment: optionalComment.trim() || undefined,
+          });
+        } catch {
+          reviewFailed = true;
+        }
+      }
+
       if (onAddBottle) {
         await onAddBottle({
           name: name.trim(),
@@ -573,6 +597,10 @@ export default function QuickAddBottleModal({
       if (imageUploadFailed) {
         showToast?.(
           'Tu vino quedó cargado en tu cava y será revisado por AyVino, pero la imagen no pudo subirse.',
+        );
+      } else if (reviewFailed) {
+        showToast?.(
+          `"${name.trim()}" fue agregado a tu cava, pero no se pudo guardar la calificación (quizás ya calificaste esta añada).`,
         );
       } else if (!matchedWineIdToSave) {
         showToast?.('Tu vino quedó cargado en tu cava y será revisado por AyVino.');
@@ -741,8 +769,8 @@ export default function QuickAddBottleModal({
         </IconButton>
       </DialogTitle>
 
-      {/* Banner de vino seleccionado/bloqueado */}
-      {isLocked && !matchedCandidate && (
+      {/* Banner de vino seleccionado/bloqueado (solo cuando se eligió por autocompletado sin initialWine) */}
+      {isLocked && !initialWine && !matchedCandidate && (
         <Box
           sx={{
             px: 3,
@@ -916,7 +944,27 @@ export default function QuickAddBottleModal({
         <Box component="form" noValidate onSubmit={handleInitialSubmit}>
           <DialogContent sx={{ py: 2.25, px: 3 }}>
             <Stack spacing={2}>
-              {/* Nombre de etiqueta con Autocomplete */}
+              {initialWine ? (
+                <Box
+                  sx={{
+                    p: 1.75,
+                    borderRadius: '8px',
+                    bgcolor: 'rgba(114, 47, 55, 0.14)',
+                    border: '1px solid rgba(212, 138, 148, 0.25)',
+                  }}
+                >
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary', lineHeight: 1.3 }}>
+                    {initialWine.name}
+                  </Typography>
+                  {(initialWine.winery || initialWine.region) && (
+                    <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.25 }}>
+                      {[initialWine.winery, initialWine.region].filter(Boolean).join(' · ')}
+                    </Typography>
+                  )}
+                </Box>
+              ) : (
+                <>
+                  {/* Nombre de etiqueta con Autocomplete */}
               <Autocomplete
                 freeSolo
                 disabled={isLocked}
@@ -1065,33 +1113,37 @@ export default function QuickAddBottleModal({
                   ))}
                 </ToggleButtonGroup>
               </Box>
+                </>
+              )}
 
               {/* Uva Principal y Añada */}
               <Grid container spacing={1.5}>
-                <Grid size={{ xs: 12, sm: 7 }}>
-                  <Autocomplete
-                    disabled={isLocked}
-                    options={compatibleGrapes}
-                    value={selectedGrapeOption}
-                    getOptionLabel={(g) => g.name}
-                    isOptionEqualToValue={(opt, val) => opt.id === val.id}
-                    onChange={(_, val) => {
-                      setSelectedGrapeId(val ? val.id : null);
-                      setSelectedGrapeName(val ? val.name : '');
-                    }}
-                    renderInput={(params) => (
-                      <TextField
-                        {...params}
-                        size="small"
-                        required={isGrapeRequired}
-                        label={isGrapeRequired ? 'Uva principal' : 'Uva principal (opcional)'}
-                        placeholder="Buscar uva (ej. Malbec)..."
-                      />
-                    )}
-                  />
-                </Grid>
+                {!initialWine && (
+                  <Grid size={{ xs: 12, sm: 7 }}>
+                    <Autocomplete
+                      disabled={isLocked}
+                      options={compatibleGrapes}
+                      value={selectedGrapeOption}
+                      getOptionLabel={(g) => g.name}
+                      isOptionEqualToValue={(opt, val) => opt.id === val.id}
+                      onChange={(_, val) => {
+                        setSelectedGrapeId(val ? val.id : null);
+                        setSelectedGrapeName(val ? val.name : '');
+                      }}
+                      renderInput={(params) => (
+                        <TextField
+                          {...params}
+                          size="small"
+                          required={isGrapeRequired}
+                          label={isGrapeRequired ? 'Uva principal' : 'Uva principal (opcional)'}
+                          placeholder="Buscar uva (ej. Malbec)..."
+                        />
+                      )}
+                    />
+                  </Grid>
+                )}
 
-                <Grid size={{ xs: 12, sm: 5 }}>
+                <Grid size={{ xs: 12, sm: initialWine ? 12 : 5 }}>
                   {isLocked && existingYears.length > 0 ? (
                     <FormControl fullWidth size="small">
                       <InputLabel id="quickadd-vintage-select-label">Añada</InputLabel>
@@ -1225,6 +1277,107 @@ export default function QuickAddBottleModal({
                 </Box>
               )}
 
+              {/* Botón para habilitar calificación y comentario opcional */}
+              {initialWine && (
+                !showReviewSection ? (
+                  <Button
+                    type="button"
+                    variant="outlined"
+                    size="small"
+                    disabled={isSubmitting}
+                    onClick={() => setShowReviewSection(true)}
+                    sx={{
+                      alignSelf: 'flex-start',
+                      textTransform: 'none',
+                      borderRadius: '6px',
+                      borderColor: 'rgba(255, 255, 255, 0.16)',
+                      color: 'text.primary',
+                      '&:hover': {
+                        borderColor: 'rgba(251, 191, 36, 0.5)',
+                        bgcolor: 'rgba(251, 191, 36, 0.08)',
+                      },
+                    }}
+                  >
+                    Calificar y comentar (opcional)
+                  </Button>
+                ) : (
+                  <Box
+                    sx={{
+                      px: 2,
+                      py: 1.5,
+                      borderRadius: '8px',
+                      border: '1px solid rgba(255, 255, 255, 0.1)',
+                      bgcolor: 'rgba(255, 255, 255, 0.02)',
+                    }}
+                  >
+                    <Stack
+                      direction="row"
+                      spacing={1.5}
+                      sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 1 }}
+                    >
+                      <Typography variant="body2" sx={{ fontWeight: 500, color: 'text.primary' }}>
+                        Tu calificación
+                      </Typography>
+
+                      <Button
+                        type="button"
+                        size="small"
+                        variant="text"
+                        disabled={isSubmitting}
+                        onClick={() => {
+                          setShowReviewSection(false);
+                          setOptionalRating(null);
+                          setOptionalComment('');
+                        }}
+                        sx={{ fontSize: '0.75rem', color: 'text.secondary', textTransform: 'none' }}
+                      >
+                        Ocultar
+                      </Button>
+                    </Stack>
+
+                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1.5 }}>
+                      <Rating
+                        name="quick-add-optional-rating"
+                        value={optionalRating}
+                        precision={0.5}
+                        disabled={isSubmitting}
+                        onChange={(_, newValue) =>
+                          setOptionalRating(newValue != null && newValue > 0 ? Math.max(1, newValue) : null)
+                        }
+                        sx={{
+                          color: '#fbbf24',
+                          '& .MuiRating-iconEmpty': {
+                            color: 'rgba(255, 255, 255, 0.28)',
+                          },
+                        }}
+                      />
+                      {optionalRating != null && optionalRating > 0 && (
+                        <Typography
+                          variant="caption"
+                          sx={{ fontFamily: '"JetBrains Mono", monospace', color: '#fcd34d', fontWeight: 600 }}
+                        >
+                          {optionalRating.toFixed(1)}
+                        </Typography>
+                      )}
+                    </Stack>
+
+                    <TextField
+                      fullWidth
+                      size="small"
+                      multiline
+                      minRows={2}
+                      maxRows={3}
+                      label="Comentario de cata (opcional)"
+                      placeholder="Contanos qué te pareció esta añada..."
+                      value={optionalComment}
+                      disabled={isSubmitting}
+                      onChange={(e) => setOptionalComment(e.target.value)}
+                      slotProps={{ htmlInput: { maxLength: 1000 } }}
+                    />
+                  </Box>
+                )
+              )}
+
               {/* Dropzone compacto de imagen con thumbnail */}
               {!isLocked && (
                 <Box>
@@ -1336,9 +1489,7 @@ export default function QuickAddBottleModal({
               startIcon={
                 isChecking || isSubmitting ? (
                   <CircularProgress size={16} color="inherit" />
-                ) : (
-                  <WineBarIcon />
-                )
+                ) : undefined
               }
               sx={{ borderRadius: '6px' }}
             >

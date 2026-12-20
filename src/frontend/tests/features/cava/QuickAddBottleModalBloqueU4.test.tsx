@@ -188,6 +188,8 @@ describe('Bloque U4 - QuickAddBottleModal Component', () => {
     );
 
     const submitBtn = screen.getByRole('button', { name: /Guardar en Bóveda/i });
+    expect(screen.queryByRole('button', { name: /Cambiar vino/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /Nombre de la Etiqueta/i })).toBeDisabled();
     fireEvent.click(submitBtn);
 
     await waitFor(() => {

@@ -1,5 +1,4 @@
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
-import MenuBookIcon from '@mui/icons-material/MenuBook';
 import {
   Box,
   Button,
@@ -50,24 +49,21 @@ export default function VaultLogbookModule({
             borderColor: 'divider',
           }}
         >
-          <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
-            <MenuBookIcon sx={{ fontSize: 20, color: '#d48a94' }} />
-            <Box>
-              <Typography
-                variant="h2"
-                sx={{
-                  fontSize: { xs: '1.5rem', sm: '1.85rem' },
-                  color: 'text.primary',
-                  lineHeight: 1.15,
-                }}
-              >
-                Historial de descorches
-              </Typography>
-              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                Última reseña de cata registrada
-              </Typography>
-            </Box>
-          </Stack>
+          <Box>
+            <Typography
+              variant="h2"
+              sx={{
+                fontSize: { xs: '1.5rem', sm: '1.85rem' },
+                color: 'text.primary',
+                lineHeight: 1.15,
+              }}
+            >
+              Historial de descorches
+            </Typography>
+            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+              Última reseña de cata registrada
+            </Typography>
+          </Box>
 
           <Button
             component={Link}
@@ -120,6 +116,7 @@ export default function VaultLogbookModule({
                     size="small"
                     label={latest.criticScore}
                     sx={{
+                      borderRadius: '4px',
                       fontFamily: '"JetBrains Mono", monospace',
                       fontSize: '0.6875rem',
                       fontWeight: 600,
@@ -165,8 +162,6 @@ export default function VaultLogbookModule({
                   pt: 0.25,
                 }}
               >
-                <Box component="span">VISTA: {latest.sight}</Box>
-                <Box component="span">·</Box>
                 <Box component="span" sx={{ color: '#c9a96e' }}>
                   {latest.agingRemaining}
                 </Box>

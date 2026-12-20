@@ -20,4 +20,5 @@ public record RegisterWineryRequestDto(
     [property: Url(ErrorMessage = "El sitio web debe ser una URL válida."),
                StringLength(200, ErrorMessage = "El sitio web no puede superar los 200 caracteres.")] string? Website = null,
     decimal? Latitude = null,
-    decimal? Longitude = null);
+    decimal? Longitude = null,
+    [property: StringLength(250, ErrorMessage = "La dirección no puede superar los 250 caracteres.")] string? Address = null);
