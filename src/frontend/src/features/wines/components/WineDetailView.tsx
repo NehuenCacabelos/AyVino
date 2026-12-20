@@ -1673,7 +1673,9 @@ export default function WineDetailView({
           ? `Aprobaste la cosecha ${activeVintage.year ?? ''}. Ya es visible al público.`
           : `Rechazaste la cosecha ${activeVintage.year ?? ''}. No se mostrará al público.`,
       );
-      onWineUpdated?.();
+      if (onReload) {
+        await onReload();
+      }
     } catch (err: unknown) {
       showToast(getApiErrorMessage(err));
     } finally {
@@ -3525,11 +3527,13 @@ export default function WineDetailView({
                       setCurrentPage(1);
                     }}
                     MenuProps={{
-                      PaperProps: {
-                        sx: {
-                          bgcolor: '#141418',
-                          border: '1px solid rgba(255,255,255,0.12)',
-                          color: '#e5e5e5',
+                      slotProps: {
+                        paper: {
+                          sx: {
+                            bgcolor: '#141418',
+                            border: '1px solid rgba(255,255,255,0.12)',
+                            color: '#e5e5e5',
+                          },
                         },
                       },
                     }}

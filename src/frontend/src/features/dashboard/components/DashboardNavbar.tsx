@@ -348,7 +348,7 @@ export default function DashboardNavbar({
                   },
                 }}
               >
-                <Stack direction="row" spacing={1.5} alignItems="center" sx={{ width: '100%', minWidth: 0 }}>
+                <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', width: '100%', minWidth: 0 }}>
                   <Avatar
                     src={getAvatarUrl(user)}
                     alt={user?.username || 'Usuario'}
@@ -361,7 +361,7 @@ export default function DashboardNavbar({
                     }}
                   />
                   <Box sx={{ minWidth: 0, flex: 1 }}>
-                    <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
                       <Typography
                         variant="body2"
                         noWrap
@@ -410,7 +410,7 @@ export default function DashboardNavbar({
                 <ListItemIcon sx={{ minWidth: 32, color: '#a1a1aa' }}>
                   <Wine className="h-4 w-4" />
                 </ListItemIcon>
-                <ListItemText primary="Mi Cava" primaryTypographyProps={{ fontSize: '0.8rem', fontWeight: 500 }} />
+                <ListItemText primary="Mi Cava" slotProps={{ primary: { sx: { fontSize: '0.8rem', fontWeight: 500 } } }} />
                 <Box
                   component="span"
                   sx={{
@@ -437,7 +437,7 @@ export default function DashboardNavbar({
                 <ListItemIcon sx={{ minWidth: 32, color: '#a1a1aa' }}>
                   <History className="h-4 w-4" />
                 </ListItemIcon>
-                <ListItemText primary="Mi historial" primaryTypographyProps={{ fontSize: '0.8rem', fontWeight: 500 }} />
+                <ListItemText primary="Mi historial" slotProps={{ primary: { sx: { fontSize: '0.8rem', fontWeight: 500 } } }} />
               </MenuItem>
 
               <MenuItem
@@ -449,7 +449,7 @@ export default function DashboardNavbar({
                 <ListItemIcon sx={{ minWidth: 32, color: '#a1a1aa' }}>
                   <Bookmark className="h-4 w-4" />
                 </ListItemIcon>
-                <ListItemText primary="Favoritos" primaryTypographyProps={{ fontSize: '0.8rem', fontWeight: 500 }} />
+                <ListItemText primary="Favoritos" slotProps={{ primary: { sx: { fontSize: '0.8rem', fontWeight: 500 } } }} />
               </MenuItem>
 
               <Divider sx={{ my: 0.75, borderColor: 'rgba(255, 255, 255, 0.08)' }} />
@@ -463,7 +463,7 @@ export default function DashboardNavbar({
                 <ListItemIcon sx={{ minWidth: 32, color: '#a1a1aa' }}>
                   <User className="h-4 w-4" />
                 </ListItemIcon>
-                <ListItemText primary="Cuenta" primaryTypographyProps={{ fontSize: '0.8rem', fontWeight: 500 }} />
+                <ListItemText primary="Cuenta" slotProps={{ primary: { sx: { fontSize: '0.8rem', fontWeight: 500 } } }} />
               </MenuItem>
 
               {isWinery && (
@@ -476,7 +476,7 @@ export default function DashboardNavbar({
                   <ListItemIcon sx={{ minWidth: 32, color: '#a1a1aa' }}>
                     <LayoutDashboard className="h-4 w-4" />
                   </ListItemIcon>
-                  <ListItemText primary="Panel Bodega" primaryTypographyProps={{ fontSize: '0.8rem', fontWeight: 500 }} />
+                  <ListItemText primary="Panel Bodega" slotProps={{ primary: { sx: { fontSize: '0.8rem', fontWeight: 500 } } }} />
                 </MenuItem>
               )}
 
@@ -498,7 +498,7 @@ export default function DashboardNavbar({
                 <ListItemIcon sx={{ minWidth: 32, color: '#fb7185' }}>
                   <LogOut className="h-4 w-4" />
                 </ListItemIcon>
-                <ListItemText primary="Cerrar sesión" primaryTypographyProps={{ fontSize: '0.8rem', fontWeight: 500 }} />
+                <ListItemText primary="Cerrar sesión" slotProps={{ primary: { sx: { fontSize: '0.8rem', fontWeight: 500 } } }} />
               </MenuItem>
             </MuiMenu>
 

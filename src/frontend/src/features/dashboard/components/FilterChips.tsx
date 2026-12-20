@@ -245,7 +245,7 @@ export default function FilterChips({
                   <ListItemText
                     primary={option.label}
                     slotProps={{
-                      primary: { fontSize: '0.8rem', fontWeight: selected ? 600 : 400 },
+                      primary: { sx: { fontSize: '0.8rem', fontWeight: selected ? 600 : 400 } },
                     }}
                   />
                   {selected && <CheckRoundedIcon sx={{ fontSize: 16, ml: 1.5, color: '#fecdd3' }} />}
