@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, type ChangeEvent, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Building2,
   Globe,
@@ -27,6 +27,7 @@ import { useAuth } from '../features/auth';
 import {
   useWinery,
   updateWinery,
+  updateWineryLocation,
   uploadWineryLogo,
   deleteWineryLogo,
   uploadWineryBanner,
@@ -36,6 +37,7 @@ import {
   WineryTopBar,
   ImageUploadField,
   type UpdateWineryRequestDto,
+  type UpdateWineryLocationRequestDto,
   type RegionPickerValue,
 } from '../features/winery';
 import { getCurrentUserApi, changePasswordApi } from '../features/users';
@@ -43,6 +45,10 @@ import type { UserProfileDto } from '../features/auth/types';
 import { cn } from '../lib/utils';
 
 type ActiveConfigSection = 'info' | 'region' | 'account' | 'security';
+type FocusTarget = 'logo' | 'historia' | 'web' | 'region';
+
+const VALID_SECTIONS = new Set<ActiveConfigSection>(['info', 'region', 'account', 'security']);
+const VALID_FOCUS_TARGETS = new Set<FocusTarget>(['logo', 'historia', 'web', 'region']);
 
 const DARK_SCROLLBAR_CLASS =
   '[scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.18)_transparent]';
@@ -88,8 +94,28 @@ export default function WineryConfigPage() {
   const { user, logout } = useAuth();
   const { winery, reload } = useWinery();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-  const [activeSection, setActiveSection] = useState<ActiveConfigSection>('info');
+  const rawSectionParam = searchParams.get('seccion') as ActiveConfigSection | null;
+  const rawFocusParam = searchParams.get('foco') as FocusTarget | null;
+
+  const [activeSection, setActiveSection] = useState<ActiveConfigSection>(() => {
+    if (rawSectionParam && VALID_SECTIONS.has(rawSectionParam)) return rawSectionParam;
+    if (rawFocusParam === 'region') return 'region';
+    return 'info';
+  });
+  const [highlightedTarget, setHighlightedTarget] = useState<FocusTarget | null>(() =>
+    rawFocusParam && VALID_FOCUS_TARGETS.has(rawFocusParam) ? rawFocusParam : null,
+  );
+  const [highlightedMenuSection, setHighlightedMenuSection] = useState<ActiveConfigSection | null>(() =>
+    rawSectionParam && VALID_SECTIONS.has(rawSectionParam) ? rawSectionParam : null,
+  );
+
+  const logoButtonRef = useRef<HTMLButtonElement>(null);
+  const foundationYearInputRef = useRef<HTMLInputElement>(null);
+  const descriptionTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const websiteInputRef = useRef<HTMLInputElement>(null);
+  const regionSectionRef = useRef<HTMLDivElement>(null);
 
   // 1. Datos de la Bodega
   const [name, setName] = useState<string>(() => winery?.name ?? '');
@@ -162,6 +188,57 @@ export default function WineryConfigPage() {
       isMounted = false;
     };
   }, [wineryId, wineryName, wineryYear, wineryWeb, wineryDesc]);
+
+  // Sincronizar navegación profunda desde Guía de puesta a punto (?seccion=...&foco=...)
+  useEffect(() => {
+    const nextSection =
+      rawSectionParam && VALID_SECTIONS.has(rawSectionParam)
+        ? rawSectionParam
+        : rawFocusParam === 'region'
+          ? 'region'
+          : rawFocusParam === 'historia' || rawFocusParam === 'web'
+            ? 'info'
+            : null;
+    const nextFocus =
+      rawFocusParam && VALID_FOCUS_TARGETS.has(rawFocusParam) ? rawFocusParam : null;
+
+    if (!nextSection && !nextFocus) return;
+
+    const focusTimer = window.setTimeout(() => {
+      if (nextSection) {
+        setActiveSection(nextSection);
+        setHighlightedMenuSection(nextSection);
+      }
+      if (nextFocus) {
+        setHighlightedTarget(nextFocus);
+      }
+
+      window.requestAnimationFrame(() => {
+        if (nextFocus === 'logo') {
+          logoButtonRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+          logoButtonRef.current?.focus();
+        } else if (nextFocus === 'historia') {
+          foundationYearInputRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+          foundationYearInputRef.current?.focus();
+        } else if (nextFocus === 'web') {
+          websiteInputRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+          websiteInputRef.current?.focus();
+        } else if (nextFocus === 'region') {
+          regionSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        }
+      });
+    }, 0);
+
+    const clearTimer = window.setTimeout(() => {
+      setHighlightedTarget(null);
+      setHighlightedMenuSection(null);
+    }, 6000);
+
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [rawSectionParam, rawFocusParam]);
 
   // Cargar usuario en vivo para la sección "Tu cuenta"
   useEffect(() => {
@@ -403,8 +480,7 @@ export default function WineryConfigPage() {
 
     setIsSavingRegion(true);
     try {
-      const payload: UpdateWineryRequestDto = {
-        name: winery.name,
+      const payload: UpdateWineryLocationRequestDto = {
         address: selectedRegion.address?.trim() ?? '',
       };
 
@@ -423,7 +499,7 @@ export default function WineryConfigPage() {
         payload.longitude = null;
       }
 
-      await updateWinery(winery.id, payload);
+      await updateWineryLocation(winery.id, payload);
       await reload();
       setIsLocationDirty(false);
       setRegionSuccessMsg('¡Ubicación y terruño actualizados correctamente!');
@@ -517,8 +593,12 @@ export default function WineryConfigPage() {
               />
 
               <button
+                ref={logoButtonRef}
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => {
+                  setHighlightedTarget(null);
+                  fileInputRef.current?.click();
+                }}
                 disabled={isUploadingLogo || isDeletingLogo}
                 aria-label={
                   logoPreviewId || winery?.logoImageId || winery?.logoUrl
@@ -526,17 +606,20 @@ export default function WineryConfigPage() {
                     : 'Cargar logo institucional'
                 }
                 title="Hacé clic para cambiar el logo"
-                className="relative group mx-auto cursor-pointer focus:outline-none focus:ring-2 focus:ring-rose-500 rounded-full transition-transform active:scale-95 disabled:cursor-not-allowed"
+                className={cn(
+                  'relative group mx-auto cursor-pointer focus:outline-none focus:ring-2 focus:ring-rose-500 rounded-full transition-all active:scale-95 disabled:cursor-not-allowed',
+                  highlightedTarget === 'logo' &&
+                    'ring-2 ring-amber-400 ring-offset-4 ring-offset-[#121015] shadow-[0_0_28px_rgba(251,191,36,0.35)] animate-pulse',
+                )}
               >
-                <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full ring-4 ring-rose-950/40 border border-white/10 shadow-lg overflow-hidden bg-stone-950 flex items-center justify-center">
-                  <WineryLogo
-                    logoImageId={logoPreviewId ?? winery?.logoImageId}
-                    src={winery?.logoUrl}
-                    name={winery?.name}
-                    size="lg"
-                    className="h-full w-full object-cover rounded-full group-hover:scale-105 transition-transform duration-300"
-                  />
-                </div>
+                <WineryLogo
+                  framed
+                  logoImageId={logoPreviewId ?? winery?.logoImageId}
+                  src={winery?.logoUrl}
+                  name={winery?.name}
+                  size="xl"
+                  className="w-28 h-28 sm:w-32 sm:h-32 ring-4 ring-rose-950/40 shadow-lg group-hover:scale-[1.02] transition-transform duration-300"
+                />
 
                 {/* Overlay hover interactivo para cambiar el logo */}
                 <div className="absolute inset-0 rounded-full bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center text-white gap-1 backdrop-blur-[1px]">
@@ -645,12 +728,17 @@ export default function WineryConfigPage() {
 
               <button
                 type="button"
-                onClick={() => setActiveSection('info')}
+                onClick={() => {
+                  setActiveSection('info');
+                  setHighlightedMenuSection(null);
+                }}
                 className={cn(
-                  'w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer text-left',
+                  'w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-mono uppercase tracking-wider transition-all cursor-pointer text-left',
                   activeSection === 'info'
                     ? 'bg-[#6e1a24] text-white shadow-sm font-semibold'
-                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5',
+                  highlightedMenuSection === 'info' &&
+                    'ring-2 ring-amber-400/80 shadow-[0_0_16px_rgba(251,191,36,0.28)]',
                 )}
               >
                 <Building2
@@ -664,12 +752,17 @@ export default function WineryConfigPage() {
 
               <button
                 type="button"
-                onClick={() => setActiveSection('region')}
+                onClick={() => {
+                  setActiveSection('region');
+                  setHighlightedMenuSection(null);
+                }}
                 className={cn(
-                  'w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer text-left',
+                  'w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-mono uppercase tracking-wider transition-all cursor-pointer text-left',
                   activeSection === 'region'
                     ? 'bg-[#6e1a24] text-white shadow-sm font-semibold'
-                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5',
+                  highlightedMenuSection === 'region' &&
+                    'ring-2 ring-amber-400/80 shadow-[0_0_16px_rgba(251,191,36,0.28)]',
                 )}
               >
                 <MapPin
@@ -862,21 +955,25 @@ export default function WineryConfigPage() {
                     <div className="relative">
                       <Calendar className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
+                        ref={foundationYearInputRef}
                         type="number"
                         min="1000"
                         max="2100"
                         value={foundationYear}
                         onChange={(e) => {
                           setFoundationYear(e.target.value);
+                          if (highlightedTarget === 'historia') setHighlightedTarget(null);
                           if (infoErrors.foundationYear)
                             setInfoErrors((prev) => ({ ...prev, foundationYear: '' }));
                         }}
                         placeholder="Ej: 1902"
                         className={cn(
-                          'w-full pl-9 pr-3 py-2 rounded-md bg-[#121015] border text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-1 focus:ring-rose-500/50 transition-colors font-mono',
+                          'w-full pl-9 pr-3 py-2 rounded-md bg-[#121015] border text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-1 focus:ring-rose-500/50 transition-all font-mono',
                           infoErrors.foundationYear
                             ? 'border-rose-500'
-                            : 'border-white/10 focus:border-zinc-500'
+                            : highlightedTarget === 'historia'
+                              ? 'border-amber-400 ring-2 ring-amber-400/50 shadow-[0_0_20px_rgba(251,191,36,0.22)]'
+                              : 'border-white/10 focus:border-zinc-500'
                         )}
                       />
                     </div>
@@ -892,19 +989,23 @@ export default function WineryConfigPage() {
                     <div className="relative">
                       <Globe className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
+                        ref={websiteInputRef}
                         type="url"
                         value={website}
                         onChange={(e) => {
                           setWebsite(e.target.value);
+                          if (highlightedTarget === 'web') setHighlightedTarget(null);
                           if (infoErrors.website)
                             setInfoErrors((prev) => ({ ...prev, website: '' }));
                         }}
                         placeholder="https://www.tuestablecimiento.com.ar"
                         className={cn(
-                          'w-full pl-9 pr-3 py-2 rounded-md bg-[#121015] border text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-1 focus:ring-rose-500/50 transition-colors',
+                          'w-full pl-9 pr-3 py-2 rounded-md bg-[#121015] border text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-1 focus:ring-rose-500/50 transition-all',
                           infoErrors.website
                             ? 'border-rose-500'
-                            : 'border-white/10 focus:border-zinc-500'
+                            : highlightedTarget === 'web'
+                              ? 'border-amber-400 ring-2 ring-amber-400/50 shadow-[0_0_20px_rgba(251,191,36,0.22)]'
+                              : 'border-white/10 focus:border-zinc-500'
                         )}
                       />
                     </div>
@@ -924,12 +1025,19 @@ export default function WineryConfigPage() {
                     </span>
                   </div>
                   <textarea
+                    ref={descriptionTextareaRef}
                     rows={4}
                     value={description}
-                    onChange={(e) => setDescription(e.target.value)}
+                    onChange={(e) => {
+                      setDescription(e.target.value);
+                      if (highlightedTarget === 'historia') setHighlightedTarget(null);
+                    }}
                     placeholder="Contá la historia del viñedo, el terruño, los métodos de vinificación y la tradición familiar..."
                     className={cn(
-                      'w-full p-3 rounded-md bg-[#121015] border border-white/10 text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-1 focus:ring-rose-500/50 transition-colors resize-none leading-relaxed',
+                      'w-full p-3 rounded-md bg-[#121015] border text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-1 focus:ring-rose-500/50 transition-all resize-none leading-relaxed',
+                      highlightedTarget === 'historia'
+                        ? 'border-amber-400 ring-2 ring-amber-400/50 shadow-[0_0_20px_rgba(251,191,36,0.22)]'
+                        : 'border-white/10',
                       DARK_SCROLLBAR_CLASS,
                     )}
                   />
@@ -986,7 +1094,15 @@ export default function WineryConfigPage() {
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-white/10 p-4 bg-[#121015]">
+                <div
+                  ref={regionSectionRef}
+                  className={cn(
+                    'rounded-xl border p-4 bg-[#121015] transition-all',
+                    highlightedTarget === 'region'
+                      ? 'border-amber-400 ring-2 ring-amber-400/50 shadow-[0_0_20px_rgba(251,191,36,0.22)]'
+                      : 'border-white/10',
+                  )}
+                >
                   <RegionPicker
                     value={selectedRegion}
                     onChange={(val) => {

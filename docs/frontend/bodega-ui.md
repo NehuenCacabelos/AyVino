@@ -64,6 +64,18 @@ Documentación viva de los ajustes de interfaz en el área de bodega (`/bodega/*
   - `assets/pairings/foods/`: fotografías de platos gastronómicos.
 - **Selección aleatoria en autenticación (`data/placesData.ts`)**: `getRandomAuthPlace()` selecciona una imagen aleatoria de `AUTH_PLACES` al montar `LoginPage.tsx`, `RegisterPage.tsx` y `WineryRegisterPage.tsx`, actualizando la fotografía, su `alt` y la leyenda inferior de región en cada ingreso.
 
+## Correcciones de estado, logo, ubicación y puesta a punto (`fix/correcciones-generales`)
+
+- **Banner de estado compacto y tooltip en navbar (`WineryLayout.tsx`, `WineryNavbar.tsx`, `WineryStatusBanner.tsx`)**: se retiró el banner global cuando la bodega está en `Pending` (manteniendo `WineryStatusBanner` compacto únicamente para `Rejected`) y se agregó un `Tooltip` corto de Material UI sobre el badge `"En revisión"` en `WineryNavbar` al hacer hover/focus.
+- **Orden final en alta de etiqueta (`WineDetailView.tsx`)**: en `/bodega/vinos/nuevo` (`isNewMode`), el botón `"Publicar etiqueta"` se renderiza al final del formulario, debajo de la sección `"Descripción & Terruño"`.
+- **Eliminación de badge duplicado en dashboard (`WineryDashboardPage.tsx`)**: se retiró el badge `"En Verificación"` junto al título `<h1>`, conservando únicamente el indicador `"En revisión"` a la izquierda del logo en `WineryNavbar`.
+- **Unificación visual del logo de bodega (`WineryLogo.tsx`, `WineryProfileMenu.tsx`, `WineryDashboardPage.tsx`, `WineryConfigPage.tsx`, `WineryNavbar.tsx`)**: `WineryLogo` incorporó la prop `framed` para replicar exactamente el estilo circular de `/bodega/perfil` (resolución prioritaria de `logoImageId`, fondo blanco `bg-white`, padding proporcional y `object-contain` para imagen; respaldo circular `#17151a` con iniciales si falta o falla). `WineryProfileMenu` ahora resuelve `logoImageId` igual que el resto del panel.
+- **Guía de puesta a punto y señalización (`WineryChecklistCard.tsx`, `WineryConfigPage.tsx`)**: `"Cargar vino"` redirige directo a `/bodega/vinos/nuevo`, y las acciones de configuración navegan con `?seccion=...&foco=...` (`logo`, `historia`, `web`, `region`) haciendo scroll, foco y realce visual sobre la pestaña del menú y el control destino.
+- **Selección manual de ubicación (`RegionPicker.tsx` + `GET /api/locations?stateId=...`)**: el selector manual ahora consulta ubicaciones reales (`LocationResponseDto.id`) en lugar de usar `City.id` como `locationId`, evitando desfasajes entre provincias/departamentos.
+- **Actualización de región sin pérdida de metadatos (`WineryConfigPage.tsx` + `PATCH /api/wineries/{id}/location`)**: `"Región y terruño"` utiliza el endpoint parcial `PATCH /api/wineries/{id}/location` para conservar intactos `foundationYear`, `website`, `description` y `name`.
+- **Sincronización automática de catálogo tras mutaciones (`WineryCatalogContext.tsx`, `WineDetailView.tsx`, `WineryClaimPage.tsx`)**: `WineryCatalogContext.reload()` ejecuta un refresco silencioso y esperable (`Promise<void>`) invocado tras crear, editar, eliminar o moderar vinos/cosechas y al reclamar vinos comunitarios, manteniendo actualizados `/bodega/dashboard`, `/bodega/vinos` y `/bodega/perfil` sin recargar la página.
+
+
 
 
 

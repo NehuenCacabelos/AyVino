@@ -31,6 +31,8 @@ public interface IWineRepository
     Task<IEnumerable<Wine>> GetUnclaimedByNameLikeAsync(string nameFragment, CancellationToken ct = default);
     Task<int> ClaimWinesAsync(int wineryId, IEnumerable<int> wineIds, CancellationToken ct = default);
     Task<Wine?> FindDuplicateCandidateAsync(string name, string winery, CancellationToken ct = default);
+    Task<Wine?> FindDuplicateCandidateAsync(string name, string winery, WineType? wineType, int? mainGrapeId = null, CancellationToken ct = default) =>
+        FindDuplicateCandidateAsync(name, winery, ct);
 
     Task<IEnumerable<Wine>> SearchAsync(string? name, string? winery, int? year, WineType? wineType, int pageNumber, int pageSize, CancellationToken ct = default);
     Task<IEnumerable<Wine>> SearchAsync(string? name, string? winery, int? year, WineType? wineType, int pageNumber, int pageSize, int? currentUserId, bool isAdmin, CancellationToken ct = default) =>

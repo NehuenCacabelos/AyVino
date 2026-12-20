@@ -367,14 +367,27 @@ public class WineService(
         return null;
     }
 
-    public async Task<WineDuplicateCheckResponseDto> CheckDuplicateAsync(string? name, string? winery, CancellationToken ct = default)
+    public Task<WineDuplicateCheckResponseDto> CheckDuplicateAsync(string? name, string? winery, CancellationToken ct = default) =>
+        CheckDuplicateAsync(name, winery, null, null, ct);
+
+    public async Task<WineDuplicateCheckResponseDto> CheckDuplicateAsync(string? name, string? winery, string? wineType, int? mainGrapeId = null, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(winery))
         {
             return new WineDuplicateCheckResponseDto(false, null, Array.Empty<int>());
         }
 
-        var candidate = await wineRepository.FindDuplicateCandidateAsync(name.Trim(), winery.Trim(), ct);
+        WineType? parsedType = null;
+        if (!string.IsNullOrWhiteSpace(wineType))
+        {
+            if (!Enum.TryParse<WineType>(wineType, ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed))
+            {
+                throw new ValidationException($"Invalid wine type: '{wineType}'.");
+            }
+            parsedType = parsed;
+        }
+
+        var candidate = await wineRepository.FindDuplicateCandidateAsync(name.Trim(), winery.Trim(), parsedType, mainGrapeId, ct);
         if (candidate is null)
         {
             return new WineDuplicateCheckResponseDto(false, null, Array.Empty<int>());

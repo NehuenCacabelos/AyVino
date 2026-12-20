@@ -1,3 +1,6 @@
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
 import { Clock, AlertCircle, CheckCircle2 } from 'lucide-react';
 import type { WineryStatus } from '../types';
 
@@ -8,8 +11,8 @@ export interface WineryStatusBannerProps {
 }
 
 /**
- * Banner informativo del estado de moderación de la bodega.
- * Comunica de manera transparente y sobria los permisos vigentes según WineryAccessRules.
+ * Banner informativo compacto del estado de moderación de la bodega.
+ * Comunica de manera sobria y proporcionada los permisos vigentes según WineryAccessRules.
  */
 export default function WineryStatusBanner({
   status,
@@ -22,56 +25,96 @@ export default function WineryStatusBanner({
 
   if (status === 'Pending') {
     return (
-      <div
+      <Alert
         role="status"
         aria-label="Estado de revisión de bodega"
-        className={`flex items-start gap-3 rounded-2xl border border-amber-500/25 bg-amber-950/20 p-4 sm:p-5 text-amber-200/90 shadow-sm ${className}`}
+        severity="warning"
+        icon={<Clock className="h-4 w-4 text-amber-300" />}
+        className={className}
+        sx={{
+          borderRadius: 3,
+          border: '1px solid rgba(245, 158, 11, 0.28)',
+          bgcolor: 'rgba(69, 26, 3, 0.35)',
+          color: 'rgba(253, 230, 138, 0.92)',
+          px: 2,
+          py: 1,
+          alignItems: 'center',
+          '& .MuiAlert-icon': {
+            mr: 1.5,
+            py: 0,
+            alignItems: 'center',
+          },
+          '& .MuiAlert-message': {
+            py: 0.25,
+          },
+        }}
       >
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-300">
-          <Clock className="h-4 w-4" />
-        </div>
-        <div className="flex-1 text-xs sm:text-sm font-sans leading-relaxed">
-          <p className="font-semibold text-amber-200 tracking-tight">
-            Tu bodega {wineryName ? `"${wineryName}"` : ''} está en revisión editorial
-          </p>
-          <p className="text-amber-200/80 mt-1">
-            El equipo de sommeliers y administradores de AyVino está verificando los datos institucionales.
-            Mientras tanto, podés editar tu perfil y preparar tus etiquetas; la publicación de vinos oficiales
-            y el reclamo de botellas comunitarias se habilitarán en cuanto tu cuenta sea aprobada.
-          </p>
-        </div>
-      </div>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 1, rowGap: 0.25 }}>
+          <Typography component="span" variant="body2" sx={{ fontWeight: 600, color: '#fde68a', fontSize: '0.8125rem' }}>
+            {wineryName ? `"${wineryName}" en revisión editorial.` : 'Bodega en revisión editorial.'}
+          </Typography>
+          <Typography component="span" variant="caption" sx={{ color: 'rgba(253, 230, 138, 0.78)', fontSize: '0.78rem' }}>
+            Podés editar tu perfil y preparar etiquetas; se publicarán al aprobarse la cuenta.
+          </Typography>
+        </Box>
+      </Alert>
     );
   }
 
   if (status === 'Rejected') {
     return (
-      <div
+      <Alert
         role="alert"
         aria-label="Estado de rechazo de bodega"
-        className={`flex items-start gap-3 rounded-2xl border border-rose-900/60 bg-rose-950/30 p-4 sm:p-5 text-rose-300 shadow-sm ${className}`}
+        severity="error"
+        icon={<AlertCircle className="h-4 w-4 text-rose-400" />}
+        className={className}
+        sx={{
+          borderRadius: 3,
+          border: '1px solid rgba(136, 19, 55, 0.6)',
+          bgcolor: 'rgba(76, 5, 25, 0.35)',
+          color: '#fda4af',
+          px: 2,
+          py: 1,
+          alignItems: 'center',
+          '& .MuiAlert-icon': {
+            mr: 1.5,
+            py: 0,
+            alignItems: 'center',
+          },
+          '& .MuiAlert-message': {
+            py: 0.25,
+          },
+        }}
       >
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-900/30 text-rose-400">
-          <AlertCircle className="h-4 w-4" />
-        </div>
-        <div className="flex-1 text-xs sm:text-sm font-sans leading-relaxed">
-          <p className="font-semibold text-rose-200 tracking-tight">
-            La solicitud de tu bodega no fue aprobada
-          </p>
-          <p className="text-rose-300/80 mt-1">
-            Revisá que el nombre, año de fundación y ubicación coincidan con la personería real de la bodega.
-            Podés actualizar tus datos desde la sección de perfil o comunicarte con nuestro equipo para solicitar una nueva revisión.
-          </p>
-        </div>
-      </div>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 1, rowGap: 0.25 }}>
+          <Typography component="span" variant="body2" sx={{ fontWeight: 600, color: '#fecdd3', fontSize: '0.8125rem' }}>
+            Solicitud no aprobada.
+          </Typography>
+          <Typography component="span" variant="caption" sx={{ color: 'rgba(253, 164, 175, 0.85)', fontSize: '0.78rem' }}>
+            Revisá tus datos institucionales y ubicación en configuración para solicitar una nueva revisión.
+          </Typography>
+        </Box>
+      </Alert>
     );
   }
 
   return (
-    <div className={`flex items-center gap-2 rounded-xl border border-emerald-900/40 bg-emerald-950/20 px-3 py-2 text-xs text-emerald-300 ${className}`}>
-      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-      <span>Bodega Oficial Verificada</span>
-    </div>
+    <Alert
+      severity="success"
+      icon={<CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />}
+      className={className}
+      sx={{
+        borderRadius: 2.5,
+        border: '1px solid rgba(6, 78, 59, 0.45)',
+        bgcolor: 'rgba(2, 44, 34, 0.3)',
+        color: '#6ee7b7',
+        px: 1.5,
+        py: 0.5,
+        fontSize: '0.75rem',
+      }}
+    >
+      Bodega Oficial Verificada
+    </Alert>
   );
 }
-

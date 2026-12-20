@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
+import Tooltip from '@mui/material/Tooltip';
 import {
   Menu,
   X,
@@ -98,17 +99,26 @@ export default function WineryNavbar() {
           
           {/* Badge de Estado en Desktop (solo En revisión y Rechazada) */}
           {winery && winery.status !== 'Approved' && (
-            <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono border">
+            <div className="hidden lg:flex items-center">
               {winery.status === 'Rejected' ? (
-                <span className="flex items-center gap-1 text-rose-400 border-rose-900/40 bg-rose-950/30">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono text-rose-400 border border-rose-900/40 bg-rose-950/30">
                   <AlertTriangle className="w-3.5 h-3.5" />
                   Rechazada
                 </span>
               ) : (
-                <span className="flex items-center gap-1 text-amber-300 border-amber-900/40 bg-amber-950/30">
-                  <Clock className="w-3.5 h-3.5" />
-                  En revisión
-                </span>
+                <Tooltip
+                  title="Podés editar tu perfil y preparar etiquetas; se publicarán al aprobarse la cuenta."
+                  arrow
+                  placement="bottom"
+                >
+                  <span
+                    tabIndex={0}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono text-amber-300 border border-amber-900/40 bg-amber-950/30 cursor-help focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-300"
+                  >
+                    <Clock className="w-3.5 h-3.5" />
+                    En revisión
+                  </span>
+                </Tooltip>
               )}
             </div>
           )}
@@ -137,10 +147,12 @@ export default function WineryNavbar() {
         <div className="md:hidden border-b border-white/10 bg-[#0f0f11]/95 backdrop-blur-md px-5 py-4 space-y-3 z-50">
           <div className="flex items-center gap-3 p-3 bg-stone-900/60 rounded-xl border border-white/5">
             <WineryLogo
+              framed
               src={winery?.logoUrl}
+              logoImageId={winery?.logoImageId}
               name={winery?.name}
-              size="sm"
-              className="w-10 h-10 rounded-full shrink-0"
+              size="md"
+              className="w-10 h-10 shrink-0"
             />
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-zinc-100 truncate">

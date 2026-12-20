@@ -165,3 +165,12 @@ export interface ClaimWinesRequestDto {
   wineIds: number[];
 }
 
+/**
+ * Respuesta al desvincular una cosecha comunitaria/rechazada hacia un vino comunitario independiente.
+ */
+export interface DetachWineVintageResultDto {
+  detachedWineId: number;
+  vintageId: number;
+  approvalStatus: ApprovalStatus | string;
+}
+

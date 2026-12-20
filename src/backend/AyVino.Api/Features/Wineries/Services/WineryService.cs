@@ -160,6 +160,54 @@ public class WineryService(
         return savedWinery.ToResponseDto();
     }
 
+    public async Task<WineryResponseDto> UpdateLocationAsync(int id, UpdateWineryLocationRequestDto dto, Actor actor, CancellationToken ct = default)
+    {
+        var existing = await wineryRepository.GetByIdAsync(id, ct)
+            ?? throw new NotFoundException($"Winery with ID {id} not found.");
+
+        if (!WineryAccessRules.CanManage(existing, actor))
+            throw new ForbiddenException(existing.UserId is null
+                ? "Solo un administrador puede editar una bodega sin dueño."
+                : "No tenés permiso para editar esta bodega.");
+
+        int targetLocationId;
+        decimal? targetLatitude;
+        decimal? targetLongitude;
+
+        if (dto.LocationId.HasValue || dto.Latitude.HasValue || dto.Longitude.HasValue)
+        {
+            var resolved = await ResolveLocationChoiceAsync(dto.LocationId, dto.Latitude, dto.Longitude, isRequired: false, ct);
+            targetLocationId = resolved.LocationId;
+            targetLatitude = resolved.Latitude;
+            targetLongitude = resolved.Longitude;
+        }
+        else
+        {
+            targetLocationId = existing.LocationId;
+            targetLatitude = existing.Latitude;
+            targetLongitude = existing.Longitude;
+        }
+
+        var targetAddress = dto.Address is null
+            ? existing.Address
+            : string.IsNullOrWhiteSpace(dto.Address) ? null : dto.Address.Trim();
+
+        var winery = existing with
+        {
+            LocationId = targetLocationId,
+            Latitude = targetLatitude,
+            Longitude = targetLongitude,
+            Address = targetAddress
+        };
+
+        var updated = await wineryRepository.UpdateAsync(winery, ct);
+        if (!updated) throw new NotFoundException($"Winery with ID {id} not found.");
+
+        var savedWinery = await wineryRepository.GetByIdAsync(id, ct)
+            ?? throw new NotFoundException($"Winery with ID {id} not found.");
+        return savedWinery.ToResponseDto();
+    }
+
     public async Task<WineryResponseDto> ChangeStatusAsync(int id, ChangeWineryStatusRequestDto dto, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(dto.Status) || !Enum.TryParse<WineryStatus>(dto.Status, ignoreCase: true, out var parsedStatus))

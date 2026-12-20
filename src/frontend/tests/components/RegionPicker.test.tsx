@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import RegionPicker from '@/features/winery/components/RegionPicker';
 import * as locationApi from '@/features/winery/api/locationApi';
-import type { StateResponseDto, CityResponseDto, ResolvedLocationResponseDto } from '@/features/winery/types';
+import type { StateResponseDto, LocationResponseDto, ResolvedLocationResponseDto } from '@/features/winery/types';
 
 // Variable para capturar el clickHandler de useMapEvents
 let mapClickHandler: ((e: { latlng: { lat: number; lng: number } }) => void) | null = null;
@@ -73,14 +73,14 @@ describe('RegionPicker Component', () => {
     { id: 2, name: 'San Juan' },
   ];
 
-  const mockCitiesMendoza: CityResponseDto[] = [
-    { id: 10, name: 'Luján de Cuyo', stateId: 1, status: 'Approved' },
-    { id: 11, name: 'Maipú', stateId: 1, status: 'Approved' },
-    { id: 12, name: 'Tupungato', stateId: 1, status: 'Approved' },
+  const mockLocationsMendoza: LocationResponseDto[] = [
+    { id: 110, cityId: 10, cityName: 'Luján de Cuyo', stateId: 1, stateName: 'Mendoza' },
+    { id: 111, cityId: 11, cityName: 'Maipú', stateId: 1, stateName: 'Mendoza' },
+    { id: 112, cityId: 12, cityName: 'San Rafael', stateId: 1, stateName: 'Mendoza' },
   ];
 
   const mockResolved: ResolvedLocationResponseDto = {
-    locationId: 10,
+    locationId: 110,
     stateId: 1,
     stateName: 'Mendoza',
     regionId: 10,
@@ -92,7 +92,7 @@ describe('RegionPicker Component', () => {
     vi.clearAllMocks();
     mapClickHandler = null;
     vi.mocked(locationApi.getStates).mockResolvedValue(mockStates);
-    vi.mocked(locationApi.getCities).mockResolvedValue(mockCitiesMendoza);
+    vi.mocked(locationApi.getLocations).mockResolvedValue(mockLocationsMendoza);
     vi.mocked(locationApi.resolveLocation).mockResolvedValue(mockResolved);
   });
 
@@ -120,7 +120,7 @@ describe('RegionPicker Component', () => {
           mode: 'map',
           latitude: -32.8895,
           longitude: -68.8458,
-          locationId: 10,
+          locationId: 110,
           regionName: 'Luján de Cuyo',
           stateName: 'Mendoza',
           municipalityName: 'Mayor Drummond',
@@ -203,7 +203,7 @@ describe('RegionPicker Component', () => {
     });
   });
 
-  it('toggles to manual mode, loads states and cities with pageSize 250, and filters by text', async () => {
+  it('toggles to manual mode, loads states and locations with pageSize 250 using real location.id (not cityId)', async () => {
     const onChangeMock = vi.fn();
     render(<RegionPicker value={null} onChange={onChangeMock} />);
 
@@ -221,21 +221,21 @@ describe('RegionPicker Component', () => {
     fireEvent.change(stateSelect, { target: { value: '1' } });
 
     await waitFor(() => {
-      expect(locationApi.getCities).toHaveBeenCalledWith({ stateId: 1, pageSize: 250 });
+      expect(locationApi.getLocations).toHaveBeenCalledWith({ stateId: 1, pageSize: 250 });
       expect(screen.getByText('Luján de Cuyo')).toBeInTheDocument();
       expect(screen.getByText('Maipú')).toBeInTheDocument();
-      expect(screen.getByText('Tupungato')).toBeInTheDocument();
+      expect(screen.getByText('San Rafael')).toBeInTheDocument();
     });
 
-    // Select Tupungato
+    // Select San Rafael (location.id = 112, cityId = 12)
     const citySelect = screen.getByLabelText('Región oficial');
-    fireEvent.change(citySelect, { target: { value: '12' } });
+    fireEvent.change(citySelect, { target: { value: '112' } });
 
     expect(onChangeMock).toHaveBeenCalledWith({
       mode: 'manual',
-      locationId: 12,
+      locationId: 112,
       address: null,
-      regionName: 'Tupungato',
+      regionName: 'San Rafael',
       stateName: 'Mendoza',
     });
   });
@@ -247,7 +247,7 @@ describe('RegionPicker Component', () => {
           mode: 'map',
           latitude: -32.8895,
           longitude: -68.8458,
-          locationId: 10,
+          locationId: 110,
           regionName: 'Luján de Cuyo',
           stateName: 'Mendoza',
           municipalityName: 'Mayor Drummond',

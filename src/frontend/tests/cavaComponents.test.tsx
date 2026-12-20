@@ -449,4 +449,75 @@ describe('Cava refactored components', () => {
     fireEvent.change(vintageInput, { target: { value: String(currentYear + 5) } });
     expect(vintageInput).toHaveValue(currentYear);
   });
+
+  it('QuickAddBottleModal sends wineType and mainGrapeId on check-duplicate and saves unmatched official vintage as community', async () => {
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/wines/check-duplicate') {
+        return Promise.resolve({
+          data: {
+            hasMatch: true,
+            matchedWine: {
+              id: 50,
+              wineryId: 10,
+              name: 'Santa Julia',
+              wineryNameText: 'Santa Julia',
+              wineType: 'White',
+              sourceType: 'Official',
+              averageRating: null,
+              reviewCount: 0,
+            },
+            existingYears: [2022],
+          },
+        });
+      }
+      return Promise.resolve({ data: [] });
+    });
+    mockApiPost.mockResolvedValue({ data: { wineId: 77, wineVintageId: 201 } });
+
+    renderWithTheme(<QuickAddBottleModal isOpen mode="cava" onClose={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Blanco' }));
+    const grapeInput = screen.getByLabelText(/Uva principal/i);
+    fireEvent.focus(grapeInput);
+    fireEvent.change(grapeInput, { target: { value: 'Sauvignon' } });
+    fireEvent.click(await screen.findByText('Sauvignon Blanc'));
+
+    fireEvent.change(screen.getByLabelText(/Nombre de la etiqueta/i), { target: { value: 'Santa Julia' } });
+    fireEvent.change(screen.getByLabelText(/Bodega productora/i), { target: { value: 'Santa Julia' } });
+    fireEvent.change(screen.getByLabelText(/Añada \(Cosecha\)/i), { target: { value: '2021' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Guardar en mi cava/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Esta etiqueta oficial aún no tiene esa añada/i)).toBeInTheDocument();
+    });
+
+    expect(mockApiGet).toHaveBeenCalledWith(
+      '/wines/check-duplicate',
+      expect.objectContaining({
+        params: {
+          name: 'Santa Julia',
+          winery: 'Santa Julia',
+          wineType: 'White',
+          mainGrapeId: 2,
+        },
+      }),
+    );
+
+    const saveCommunityBtn = screen.getByRole('button', { name: /Guardar como aporte comunitario/i });
+    expect(saveCommunityBtn).toBeInTheDocument();
+    fireEvent.click(saveCommunityBtn);
+
+    await waitFor(() => {
+      expect(mockApiPost).toHaveBeenCalledWith(
+        '/cellars/me/quick-add',
+        expect.objectContaining({
+          matchedWineId: null,
+          wineType: 'White',
+          year: 2021,
+          mainGrapeId: 2,
+        }),
+      );
+    });
+  });
 });

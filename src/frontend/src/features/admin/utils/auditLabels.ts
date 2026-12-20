@@ -17,6 +17,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   WineDeleted: 'Eliminación de vino',
   ReviewDeletedByAdmin: 'Eliminación de reseña por admin',
   WineMerged: 'Fusión de vinos',
+  VintageDetached: 'Desvinculación de cosecha comunitaria',
 };
 
 export const AUDIT_ENTITY_LABELS: Record<string, string> = {
@@ -54,7 +55,7 @@ export function getEntityLink(entityType: string, entityId: number | null): stri
     case 'Winery':
       return '/admin/bodegas';
     case 'City':
-      return '/admin/ciudades';
+      return null;
     case 'Vintage':
       return '/admin/cosechas';
     case 'User':

@@ -173,7 +173,7 @@ describe('WineryDashboardPage (/bodega/dashboard)', () => {
     renderComponent();
 
     await waitFor(() => {
-      expect(screen.getByText('En Verificación')).toBeInTheDocument();
+      expect(screen.queryByText('En Verificación')).not.toBeInTheDocument();
       expect(screen.getByText('Disponible al aprobarse')).toBeInTheDocument();
     });
   });

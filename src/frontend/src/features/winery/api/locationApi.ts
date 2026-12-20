@@ -57,11 +57,13 @@ export async function getCityById(id: number): Promise<CityResponseDto> {
 export async function getLocations(params?: {
   pageNumber?: number;
   pageSize?: number;
+  stateId?: number;
 }): Promise<LocationResponseDto[]> {
   const response = await apiClient.get<LocationResponseDto[]>('/locations', {
     params: {
       pageNumber: params?.pageNumber ?? 1,
       pageSize: params?.pageSize ?? 100,
+      stateId: params?.stateId,
     },
   });
   return response.data;

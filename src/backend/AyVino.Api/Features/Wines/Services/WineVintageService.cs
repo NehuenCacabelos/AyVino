@@ -240,6 +240,33 @@ public class WineVintageService(
 
             if (winery.Status != WineryStatus.Approved)
                 throw new ForbiddenException("La bodega debe estar aprobada para moderar cosechas.");
+
+            var currentVintage = await vintageRepository.GetByIdAsync(vintageId, ct)
+                ?? throw new NotFoundException($"Vintage with ID {vintageId} not found.");
+
+            // Si la bodega rechaza una cosecha cargada por terceros y la etiqueta tiene más añadas,
+            // se desvincula automáticamente hacia un vino comunitario independiente sin romper cavas ni reseñas.
+            if (parsedStatus == ApprovalStatus.Rejected && currentVintage.UploadedByUserId != winery.UserId)
+            {
+                var allVintages = await vintageRepository.GetAllByWineIdAsync(wineId, ct);
+                if (allVintages.Count() > 1)
+                {
+                    var communityWine = BuildDetachedCommunityWine(wine, winery);
+                    var detachedWineId = await vintageRepository.DetachToCommunityWineAsync(
+                        wineId,
+                        vintageId,
+                        communityWine,
+                        ApprovalStatus.Pending,
+                        ct);
+                    if (detachedWineId > 0)
+                    {
+                        var detachedVintage = await vintageRepository.GetByIdAsync(vintageId, ct)
+                            ?? throw new NotFoundException($"Vintage with ID {vintageId} not found.");
+                        var detachedGrapes = await vintageRepository.GetGrapesByVintageIdAsync(vintageId, ct);
+                        return detachedVintage.ToResponseDto(detachedGrapes);
+                    }
+                }
+            }
         }
 
         var updated = await vintageRepository.UpdateStatusAsync(vintageId, (int)parsedStatus, ct);
@@ -250,6 +277,51 @@ public class WineVintageService(
         var grapes = await vintageRepository.GetGrapesByVintageIdAsync(vintageId, ct);
         return vintage.ToResponseDto(grapes);
     }
+
+    public async Task<DetachWineVintageResultDto> DetachToCommunityAsync(int wineId, int vintageId, Actor actor, CancellationToken ct = default)
+    {
+        var vintage = await GetOwnedVintageOrThrowAsync(wineId, vintageId, ct);
+        var wine = await wineRepository.GetByIdAsync(wineId, ct)
+            ?? throw new NotFoundException($"Wine with ID {wineId} not found.");
+
+        if (!wine.WineryId.HasValue)
+            throw new ValidationException("Solo se pueden desvincular cosechas de vinos asignados a una bodega.");
+
+        var winery = await wineryRepository.GetByIdAsync(wine.WineryId.Value, ct);
+        if (!actor.IsAdmin && !WineryAccessRules.IsOwner(winery, actor))
+            throw new ForbiddenException("No tenés permiso para desvincular esta cosecha.");
+
+        if (!actor.IsAdmin && winery != null && vintage.UploadedByUserId == winery.UserId && vintage.ApprovalStatus != ApprovalStatus.Rejected)
+            throw new ValidationException("Solo podés desvincular cosechas cargadas por la comunidad o rechazadas. Para añadas propias usá Eliminar.");
+
+        var allVintages = await vintageRepository.GetAllByWineIdAsync(wineId, ct);
+        if (allVintages.Count() <= 1)
+            throw new ConflictException("No se puede desvincular la única añada del vino.");
+
+        var communityWine = BuildDetachedCommunityWine(wine, winery);
+        var detachedWineId = await vintageRepository.DetachToCommunityWineAsync(
+            wineId,
+            vintageId,
+            communityWine,
+            ApprovalStatus.Pending,
+            ct);
+
+        if (detachedWineId <= 0)
+            throw new NotFoundException($"Vintage with ID {vintageId} not found for wine {wineId}.");
+
+        return new DetachWineVintageResultDto(detachedWineId, vintageId, ApprovalStatus.Pending.ToString());
+    }
+
+    private static Wine BuildDetachedCommunityWine(Wine sourceWine, Winery? winery) => new()
+    {
+        WineryId = null,
+        WineryNameText = winery?.Name ?? sourceWine.WineryNameText,
+        Name = sourceWine.Name,
+        Description = sourceWine.Description,
+        WineType = sourceWine.WineType,
+        LocationId = sourceWine.LocationId,
+        SourceType = SourceType.Community
+    };
 
     public async Task<IEnumerable<AdminWineVintageListItemDto>> GetClaimVintageCandidatesAsync(int wineryId, Actor actor, CancellationToken ct = default)
     {

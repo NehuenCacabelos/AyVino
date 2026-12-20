@@ -80,6 +80,16 @@ export interface UpdateWineryRequestDto {
 }
 
 /**
+ * Contrato de actualización parcial de ubicación y terruño de bodega (PATCH /api/wineries/{id}/location).
+ */
+export interface UpdateWineryLocationRequestDto {
+  locationId?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  address?: string | null;
+}
+
+/**
  * Contrato de respuesta de seguidor de bodega (C# FollowUserResponseDto).
  */
 export interface WineryFollowerDto {

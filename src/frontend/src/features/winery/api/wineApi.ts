@@ -8,6 +8,7 @@ import type {
   UpdateWineVintageRequestDto,
   ClaimWinesRequestDto,
   ClaimVintageCandidateDto,
+  DetachWineVintageResultDto,
   ApprovalStatus,
 } from '../types';
 
@@ -194,6 +195,19 @@ export async function updateWineVintage(
  */
 export async function deleteWineVintage(wineId: number, vintageId: number): Promise<void> {
   await apiClient.delete<void>(`/wines/${wineId}/vintages/${vintageId}`);
+}
+
+/**
+ * Desvincula una cosecha comunitaria o rechazada de una etiqueta oficial hacia un vino comunitario independiente.
+ */
+export async function detachWineVintage(
+  wineId: number,
+  vintageId: number,
+): Promise<DetachWineVintageResultDto> {
+  const response = await apiClient.post<DetachWineVintageResultDto>(
+    `/wines/${wineId}/vintages/${vintageId}/detach`,
+  );
+  return response.data;
 }
 
 

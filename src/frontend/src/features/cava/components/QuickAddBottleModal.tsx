@@ -21,6 +21,7 @@ import {
   DialogTitle,
   FormControl,
   FormControlLabel,
+  FormHelperText,
   Grid,
   IconButton,
   InputLabel,
@@ -685,6 +686,8 @@ export default function QuickAddBottleModal({
         params: {
           name: name.trim(),
           winery: winery.trim(),
+          wineType: selectedWineType,
+          mainGrapeId: selectedGrapeId ?? undefined,
         },
       });
 
@@ -707,6 +710,9 @@ export default function QuickAddBottleModal({
 
   const isExactVintageMatch = Boolean(
     matchedCandidate && matchedCandidate.existingYears.includes(Number(vintage)),
+  );
+  const isOfficialUnmatchedVintage = Boolean(
+    matchedCandidate && matchedCandidate.wineryId != null && !isExactVintageMatch,
   );
 
   const modalTitle = matchedCandidate
@@ -825,12 +831,16 @@ export default function QuickAddBottleModal({
                 <Typography variant="h4" sx={{ fontSize: '1.15rem', color: 'text.primary', mb: 0.5 }}>
                   {isExactVintageMatch
                     ? 'Este vino ya existe en el catálogo'
-                    : '¿Te referís a esta etiqueta ya registrada?'}
+                    : isOfficialUnmatchedVintage
+                      ? 'Esta etiqueta oficial aún no tiene esa añada'
+                      : '¿Te referís a esta etiqueta ya registrada?'}
                 </Typography>
                 <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                   {isExactVintageMatch
                     ? 'Encontramos exactamente esta etiqueta, bodega y añada. Podés vincular tu carga al registro existente sin crear duplicados.'
-                    : 'Encontramos una etiqueta con nombre y bodega coincidentes. Podés asociar tu botella o crear una etiqueta nueva.'}
+                    : isOfficialUnmatchedVintage
+                      ? `La bodega oficial todavía no publicó la añada ${vintage}. Tu botella se guardará como un aporte comunitario independiente sin modificar la ficha oficial.`
+                      : 'Encontramos una etiqueta con nombre y bodega coincidentes. Podés asociar tu botella o crear una etiqueta nueva.'}
                 </Typography>
               </Box>
 
@@ -909,34 +919,52 @@ export default function QuickAddBottleModal({
             </Button>
 
             <Stack direction="row" spacing={1}>
-              {!isExactVintageMatch && (
+              {isOfficialUnmatchedVintage ? (
                 <Button
                   type="button"
-                  variant="outlined"
+                  variant="contained"
+                  color="primary"
                   onClick={() => executeSave(null)}
                   disabled={isSubmitting}
-                  sx={{ borderRadius: '6px', borderColor: 'rgba(255, 255, 255, 0.18)', color: 'text.primary' }}
+                  startIcon={
+                    isSubmitting ? <CircularProgress size={16} color="inherit" /> : <CheckCircleOutlineIcon />
+                  }
+                  sx={{ borderRadius: '6px' }}
                 >
-                  Crear como nuevo vino
+                  {isSubmitting ? 'Guardando...' : 'Guardar como aporte comunitario'}
                 </Button>
+              ) : (
+                <>
+                  {!isExactVintageMatch && (
+                    <Button
+                      type="button"
+                      variant="outlined"
+                      onClick={() => executeSave(null)}
+                      disabled={isSubmitting}
+                      sx={{ borderRadius: '6px', borderColor: 'rgba(255, 255, 255, 0.18)', color: 'text.primary' }}
+                    >
+                      Crear como nuevo vino
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="contained"
+                    color="primary"
+                    onClick={() => executeSave(matchedCandidate.id, true)}
+                    disabled={isSubmitting}
+                    startIcon={
+                      isSubmitting ? <CircularProgress size={16} color="inherit" /> : <CheckCircleOutlineIcon />
+                    }
+                    sx={{ borderRadius: '6px' }}
+                  >
+                    {isSubmitting
+                      ? 'Guardando...'
+                      : effectiveSaveToCellar
+                        ? 'Vincular y guardar en cava'
+                        : 'Vincular y sumar a mi cava'}
+                  </Button>
+                </>
               )}
-              <Button
-                type="button"
-                variant="contained"
-                color="primary"
-                onClick={() => executeSave(matchedCandidate.id, true)}
-                disabled={isSubmitting}
-                startIcon={
-                  isSubmitting ? <CircularProgress size={16} color="inherit" /> : <CheckCircleOutlineIcon />
-                }
-                sx={{ borderRadius: '6px' }}
-              >
-                {isSubmitting
-                  ? 'Guardando...'
-                  : effectiveSaveToCellar
-                    ? 'Vincular y guardar en cava'
-                    : 'Vincular y sumar a mi cava'}
-              </Button>
             </Stack>
           </DialogActions>
         </>
@@ -1162,6 +1190,11 @@ export default function QuickAddBottleModal({
                           <MenuItem value={vintage}>{vintage} (Nueva)</MenuItem>
                         )}
                       </Select>
+                      {!isLoadingYears && !existingYears.includes(vintage) && (
+                        <FormHelperText sx={{ color: 'text.secondary', fontSize: '0.72rem' }}>
+                          Añada nueva: si pertenece a una bodega oficial se guardará como aporte comunitario independiente.
+                        </FormHelperText>
+                      )}
                     </FormControl>
                   ) : (
                     <TextField

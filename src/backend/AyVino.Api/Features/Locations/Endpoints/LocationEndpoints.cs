@@ -33,10 +33,10 @@ public static class LocationEndpoints
             .WithName("GetLocationById")
             .WithSummary("Gets a location with its city/state names");
 
-        group.MapGet("/", async (ILocationService locationService, CancellationToken ct, int pageNumber = 1, int pageSize = 10) =>
-            Results.Ok(await locationService.GetAllAsync(pageNumber, pageSize, ct)))
+        group.MapGet("/", async (ILocationService locationService, CancellationToken ct, int pageNumber = 1, int pageSize = 10, int? stateId = null) =>
+            Results.Ok(await locationService.GetAllAsync(pageNumber, pageSize, stateId, ct)))
             .WithName("GetAllLocations")
-            .WithSummary("Gets a paginated list of locations with resolved city/state names");    
+            .WithSummary("Gets a paginated list of locations with resolved city/state names, optionally filtered by stateId");    
 
         return app;
     }

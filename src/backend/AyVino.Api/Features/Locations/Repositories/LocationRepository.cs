@@ -69,4 +69,20 @@ public class LocationRepository(IDbConnectionFactory connectionFactory) : ILocat
         return await connection.QueryAsync<Location>(
             new CommandDefinition(sql, new { Offset = offset, PageSize = pageSize }, cancellationToken: ct));
     }
+
+    public async Task<IEnumerable<Location>> GetByStateAsync(int stateId, int pageNumber, int pageSize, CancellationToken ct = default)
+    {
+        var sql = $"""
+            SELECT {SelectColumns}
+            WHERE c.state_id = @StateId AND c.Status = 1
+            ORDER BY c.Name ASC, l.Id ASC
+            OFFSET @Offset LIMIT @PageSize;
+            """;
+
+        var offset = (pageNumber - 1) * pageSize;
+
+        await using var connection = await connectionFactory.CreateConnectionAsync(ct);
+        return await connection.QueryAsync<Location>(
+            new CommandDefinition(sql, new { StateId = stateId, Offset = offset, PageSize = pageSize }, cancellationToken: ct));
+    }
 }

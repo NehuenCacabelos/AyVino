@@ -31,6 +31,7 @@ export interface WineVintageDetail {
   servingTemperatureMax?: number | null;
   rawAgingAdvice?: string | null;
   approvalStatus?: 'Pending' | 'Approved' | 'Rejected' | string;
+  uploadedByUserId?: number;
   grapes: WineGrapeRatio[];
 }
 

@@ -37,6 +37,8 @@ A partir de la ronda 2, se flexibiliza el proceso de onboarding para que las bod
 
 2. **Reclamo y Moderación de Aportes Comunitarios (`CanClaim`)**:
    - Reclamar vinos (`GET /api/wines/claim-candidates/{wineryId}` y `POST /api/wines/claim/{wineryId}`) y listar/moderar añadas comunitarias pendientes sobre etiquetas propias (`GET /api/wines/claim-candidates/{wineryId}/vintages` y `PATCH /api/wines/{wineId}/vintages/{vintageId}/status`) exige **estrictamente** que la bodega esté `Approved`. Las bodegas `Pending` o `Rejected` no pueden certificar ni aprobar aportes de la comunidad.
+   - **Aislamiento de Carga Rápida (`QuickAdd`)**: Al cargar botellas desde Cava sobre una etiqueta oficial existente (`winery_id IS NOT NULL`), si la añada no existe en la etiqueta oficial o el `WineType` difiere, el sistema crea un vino `Community` independiente en lugar de inyectar cosechas no aprobadas dentro del vino oficial de la bodega.
+   - **Desvinculación de Cosechas Comunitarias/Rechazadas (`Detach`)**: Cuando la bodega rechaza una cosecha de terceros sobre un vino con múltiples añadas o ejecuta `POST /api/wines/{wineId}/vintages/{vintageId}/detach`, la cosecha se mueve transaccionalmente a un vino `Community` independiente (`WineryId = NULL`, `ApprovalStatus = Pending`) conservando intactos los `cellar_items` y `reviews` de los usuarios sin bloquear la gestión o eliminación del vino oficial.
    - Las cosechas en estado `Pending` nunca se muestran al público en el catálogo, búsqueda, sugerencias o ficha pública del vino hasta que sean aprobadas por un Admin o por la bodega dueña aprobada (solo las ven el Admin, la bodega dueña y el usuario que las cargó con indicador `"En revisión"`).
 
 ---

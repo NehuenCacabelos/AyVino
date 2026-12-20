@@ -68,13 +68,16 @@ public class CellarItemService(
 
             var vintages = await wineVintageRepository.GetAllByWineIdAsync(existingWine.Id, ct);
             var matchingVintage = vintages.FirstOrDefault(v => v.Year == request.Year);
+            var isSameWineType = existingWine.WineType == parsedWineType;
 
-            if (matchingVintage is not null)
+            if (isSameWineType && matchingVintage is not null)
             {
                 targetVintageId = matchingVintage.Id;
             }
-            else
+            else if (isSameWineType && !existingWine.WineryId.HasValue)
             {
+                // Solo se agregan nuevas añadas pendientes directamente sobre vinos comunitarios sin bodega asignada.
+                var grapes = await BuildQuickAddGrapesAsync(parsedWineType, request.MainGrapeId, requireMainGrape: false, ct);
                 var newVintage = new WineVintage
                 {
                     WineId = existingWine.Id,
@@ -83,65 +86,41 @@ public class CellarItemService(
                     UploadedByUserId = userId,
                     RegisterDate = DateTime.UtcNow
                 };
-                var createdVintage = await wineVintageRepository.CreateAsync(newVintage, Enumerable.Empty<WineGrape>(), ct);
+                var createdVintage = await wineVintageRepository.CreateAsync(newVintage, grapes, ct);
                 targetVintageId = createdVintage.Id;
+            }
+            else
+            {
+                // Nunca inyectar cosechas comunitarias ni tipos incompatibles dentro de un vino oficial de bodega.
+                var resolvedWineryName = !string.IsNullOrWhiteSpace(request.WineryName)
+                    ? request.WineryName.Trim()
+                    : (existingWine.WineryNameText ?? string.Empty);
+                var grapes = await BuildQuickAddGrapesAsync(parsedWineType, request.MainGrapeId, requireMainGrape: false, ct);
+                targetVintageId = await CreateCommunityWineWithFirstVintageAsync(
+                    userId,
+                    request.Name.Trim(),
+                    resolvedWineryName,
+                    parsedWineType,
+                    request.Year,
+                    grapes,
+                    ct);
             }
         }
         else
         {
-            if (grapeRepository is null)
-                throw new InvalidOperationException("GrapeRepository is required for QuickAdd creating a new wine.");
-
-            List<WineGrape> grapes = [];
-
-            if (parsedWineType is WineType.Red or WineType.White)
-            {
-                if (!request.MainGrapeId.HasValue)
-                {
-                    throw new ValidationException("La uva principal es obligatoria para vinos tintos y blancos.");
-                }
-            }
-
-            if (request.MainGrapeId.HasValue)
-            {
-                var grape = await grapeRepository.GetByIdAsync(request.MainGrapeId.Value, ct)
-                    ?? throw new ValidationException($"La uva con ID {request.MainGrapeId.Value} no existe.");
-
-                if (parsedWineType == WineType.Red && grape.ColorType != ColorType.Red)
-                {
-                    throw new ValidationException("Los vinos tintos exigen una uva tinta.");
-                }
-
-                if (parsedWineType == WineType.Orange && grape.ColorType != ColorType.White && grape.ColorType != ColorType.Rose)
-                {
-                    throw new ValidationException("Los vinos naranjos solo aceptan uvas blancas o de piel rosada.");
-                }
-
-                grapes.Add(new WineGrape { GrapeId = grape.Id, Percentage = 100 });
-            }
-
-            var wineEntity = new Wine
-            {
-                Name = request.Name.Trim(),
-                WineType = parsedWineType,
-                WineryNameText = request.WineryName.Trim(),
-                WineryId = null,
-                SourceType = SourceType.Community
-            };
-
-            var firstVintageEntity = new WineVintage
-            {
-                Year = request.Year,
-                ApprovalStatus = ApprovalStatus.Pending,
-                UploadedByUserId = userId,
-                RegisterDate = DateTime.UtcNow
-            };
-
-            var createdWine = await wineRepository.CreateWithFirstVintageAsync(wineEntity, firstVintageEntity, grapes, ct);
-            var vintages = await wineVintageRepository.GetAllByWineIdAsync(createdWine.Id, ct);
-            var createdVintage = vintages.FirstOrDefault()
-                ?? throw new InvalidOperationException("Failed to retrieve created wine vintage.");
-            targetVintageId = createdVintage.Id;
+            var grapes = await BuildQuickAddGrapesAsync(
+                parsedWineType,
+                request.MainGrapeId,
+                requireMainGrape: parsedWineType is WineType.Red or WineType.White,
+                ct);
+            targetVintageId = await CreateCommunityWineWithFirstVintageAsync(
+                userId,
+                request.Name.Trim(),
+                request.WineryName.Trim(),
+                parsedWineType,
+                request.Year,
+                grapes,
+                ct);
         }
 
         // 3. Formatear notas con ubicación si se especificó
@@ -335,5 +314,67 @@ public class CellarItemService(
     {
         if (pageNumber <= 0) throw new ValidationException("pageNumber debe ser mayor a 0.");
         if (pageSize is < 1 or > 100) throw new ValidationException("pageSize debe estar entre 1 y 100.");
+    }
+
+    private async Task<List<WineGrape>> BuildQuickAddGrapesAsync(
+        WineType parsedWineType,
+        int? mainGrapeId,
+        bool requireMainGrape,
+        CancellationToken ct)
+    {
+        if (requireMainGrape && grapeRepository is null)
+            throw new InvalidOperationException("GrapeRepository is required for QuickAdd creating a new wine.");
+
+        if (requireMainGrape && !mainGrapeId.HasValue)
+            throw new ValidationException("La uva principal es obligatoria para vinos tintos y blancos.");
+
+        List<WineGrape> grapes = [];
+        if (!mainGrapeId.HasValue || grapeRepository is null)
+            return grapes;
+
+        var grape = await grapeRepository.GetByIdAsync(mainGrapeId.Value, ct)
+            ?? throw new ValidationException($"La uva con ID {mainGrapeId.Value} no existe.");
+
+        if (parsedWineType == WineType.Red && grape.ColorType != ColorType.Red)
+            throw new ValidationException("Los vinos tintos exigen una uva tinta.");
+
+        if (parsedWineType == WineType.Orange && grape.ColorType != ColorType.White && grape.ColorType != ColorType.Rose)
+            throw new ValidationException("Los vinos naranjos solo aceptan uvas blancas o de piel rosada.");
+
+        grapes.Add(new WineGrape { GrapeId = grape.Id, Percentage = 100 });
+        return grapes;
+    }
+
+    private async Task<int> CreateCommunityWineWithFirstVintageAsync(
+        int userId,
+        string name,
+        string wineryName,
+        WineType parsedWineType,
+        int? year,
+        List<WineGrape> grapes,
+        CancellationToken ct)
+    {
+        var wineEntity = new Wine
+        {
+            Name = name,
+            WineType = parsedWineType,
+            WineryNameText = wineryName,
+            WineryId = null,
+            SourceType = SourceType.Community
+        };
+
+        var firstVintageEntity = new WineVintage
+        {
+            Year = year,
+            ApprovalStatus = ApprovalStatus.Pending,
+            UploadedByUserId = userId,
+            RegisterDate = DateTime.UtcNow
+        };
+
+        var createdWine = await wineRepository!.CreateWithFirstVintageAsync(wineEntity, firstVintageEntity, grapes, ct);
+        var vintages = await wineVintageRepository.GetAllByWineIdAsync(createdWine.Id, ct);
+        var createdVintage = vintages.FirstOrDefault()
+            ?? throw new InvalidOperationException("Failed to retrieve created wine vintage.");
+        return createdVintage.Id;
     }
 }
