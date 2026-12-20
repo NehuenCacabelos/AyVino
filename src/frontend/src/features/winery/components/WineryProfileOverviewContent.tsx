@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { Building2, Wine, Layers, Calendar, Globe, MapPin, ArrowRight } from 'lucide-react';
 import type { WineryPublicProfileResponseDto } from '../types';
 import WineryReadOnlyMap from './WineryReadOnlyMap';
+import { sanitizeExternalUrl } from '../../../lib/sanitizeExternalUrl';
 
 export interface WineryProfileOverviewContentProps {
   profile: WineryPublicProfileResponseDto;
@@ -18,6 +19,8 @@ export default function WineryProfileOverviewContent({
   locationLabel,
   basePath,
 }: WineryProfileOverviewContentProps) {
+  const safeWebsiteUrl = sanitizeExternalUrl(profile.website);
+
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
       {/* 1. Malla Principal: Semblanza Histórica + Panel Geográfico y Mapa */}
@@ -132,18 +135,14 @@ export default function WineryProfileOverviewContent({
                 </div>
               )}
 
-              {profile.website && (
+              {profile.website && safeWebsiteUrl && (
                 <div className="flex items-center justify-between text-zinc-400">
                   <span className="flex items-center gap-1.5">
                     <Globe className="w-3.5 h-3.5 text-zinc-500" />
                     <span>Web:</span>
                   </span>
                   <a
-                    href={
-                      /^https?:\/\//i.test(profile.website)
-                        ? profile.website
-                        : `https://${profile.website}`
-                    }
+                    href={safeWebsiteUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-rose-300 hover:text-rose-200 underline truncate max-w-[180px]"

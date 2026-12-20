@@ -43,7 +43,7 @@ export default function LoginPage() {
 
   // Validación segura de la ruta de redirección desde el state de navegación
   const locationState = location.state as Record<string, unknown> | null;
-  const customRedirectPath =
+  const rawRedirectPath =
     locationState &&
     typeof locationState === 'object' &&
     'from' in locationState &&
@@ -55,6 +55,12 @@ export default function LoginPage() {
           typeof (locationState.from as Record<string, unknown>).pathname === 'string'
         ? ((locationState.from as Record<string, unknown>).pathname as string)
         : null
+      : null;
+
+  // Solo se aceptan rutas internas simples ("/x"), nunca "//host" ni URLs absolutas
+  const customRedirectPath =
+    rawRedirectPath && rawRedirectPath.startsWith('/') && !rawRedirectPath.startsWith('//')
+      ? rawRedirectPath
       : null;
 
   // Redirigir al Dashboard correspondiente si ya tiene sesión activa
@@ -101,7 +107,7 @@ export default function LoginPage() {
       let detail: string | undefined;
       if (isAxiosError<{ detail?: string; title?: string }>(err)) {
         if (!err.response) {
-          detail = 'No se pudo conectar con el servidor backend. Verificá que la API esté iniciada en http://localhost:5230.';
+          detail = 'No se pudo conectar con el servidor. Verificá tu conexión e intentá nuevamente en unos minutos.';
         } else {
           detail = err.response?.data?.detail ?? err.response?.data?.title;
         }

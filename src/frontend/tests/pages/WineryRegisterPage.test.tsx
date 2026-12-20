@@ -15,7 +15,6 @@ vi.mock('@/features/auth', () => ({
     user: null,
     login: mockLogin,
     register: vi.fn(),
-    loginDemo: vi.fn(),
     logout: vi.fn(),
     isLoading: false,
   }),

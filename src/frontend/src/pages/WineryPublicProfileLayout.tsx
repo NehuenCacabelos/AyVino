@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useParams, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
   Copy,
@@ -51,6 +51,16 @@ export default function WineryPublicProfileLayout() {
   const [isFollowingPending, setIsFollowingPending] = useState<boolean>(false);
   const [copiedToast, setCopiedToast] = useState<boolean>(false);
   const [ownerToast, setOwnerToast] = useState<boolean>(false);
+  const ownerToastTimerRef = useRef<number | null>(null);
+  const copiedToastTimerRef = useRef<number | null>(null);
+
+  // Limpieza de timers de toasts al desmontar
+  useEffect(() => {
+    return () => {
+      if (ownerToastTimerRef.current !== null) window.clearTimeout(ownerToastTimerRef.current);
+      if (copiedToastTimerRef.current !== null) window.clearTimeout(copiedToastTimerRef.current);
+    };
+  }, []);
 
   const loadProfile = useCallback(
     async (signal?: AbortSignal) => {
@@ -121,7 +131,8 @@ export default function WineryPublicProfileLayout() {
 
     if (profile.isOwner) {
       setOwnerToast(true);
-      window.setTimeout(() => setOwnerToast(false), 2500);
+      if (ownerToastTimerRef.current !== null) window.clearTimeout(ownerToastTimerRef.current);
+      ownerToastTimerRef.current = window.setTimeout(() => setOwnerToast(false), 2500);
       return;
     }
 
@@ -154,8 +165,8 @@ export default function WineryPublicProfileLayout() {
     try {
       await navigator.clipboard.writeText(window.location.href);
       setCopiedToast(true);
-      const timer = window.setTimeout(() => setCopiedToast(false), 2000);
-      return () => clearTimeout(timer);
+      if (copiedToastTimerRef.current !== null) window.clearTimeout(copiedToastTimerRef.current);
+      copiedToastTimerRef.current = window.setTimeout(() => setCopiedToast(false), 2000);
     } catch {
       // Ignorar fallo de portapapeles
     }
@@ -214,33 +225,7 @@ export default function WineryPublicProfileLayout() {
   }
 
   // =========================================================================
-  // ESTADO 2: CARGA CON ESQUELETOS
-  // =========================================================================
-  if (isLoading || !profile) {
-    return (
-      <div className="min-h-screen bg-[#0b0b0e] text-neutral-200 font-sans flex flex-col">
-        <WineryPublicTopBar />
-        <div className="pt-14 flex-1 flex flex-col">
-          <div className="w-full h-36 sm:h-44 md:h-52 bg-zinc-900/40 animate-pulse" />
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full -mt-14 sm:-mt-16">
-            <div className="flex flex-col sm:flex-row items-start gap-6">
-              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-zinc-900 border-4 border-[#0b0b0e] animate-pulse" />
-              <div className="space-y-3 pt-4 sm:pt-6 flex-1">
-                <div className="h-8 w-64 bg-zinc-900 rounded-lg animate-pulse" />
-                <div className="h-4 w-40 bg-zinc-900/60 rounded animate-pulse" />
-              </div>
-            </div>
-          </div>
-          <div className="flex-1 flex items-center justify-center p-12">
-            <Loader2 className="w-8 h-8 text-rose-500 animate-spin" />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // =========================================================================
-  // ESTADO 3: ERROR GENÉRICO CON REINTENTO
+  // ESTADO 2: ERROR GENÉRICO CON REINTENTO (antes de la carga para evitar skeleton infinito)
   // =========================================================================
   if (error) {
     return (
@@ -264,6 +249,32 @@ export default function WineryPublicProfileLayout() {
             </button>
           </div>
         </main>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // ESTADO 3: CARGA CON ESQUELETOS
+  // =========================================================================
+  if (isLoading || !profile) {
+    return (
+      <div className="min-h-screen bg-[#0b0b0e] text-neutral-200 font-sans flex flex-col">
+        <WineryPublicTopBar />
+        <div className="pt-14 flex-1 flex flex-col">
+          <div className="w-full h-36 sm:h-44 md:h-52 bg-zinc-900/40 animate-pulse" />
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full -mt-14 sm:-mt-16">
+            <div className="flex flex-col sm:flex-row items-start gap-6">
+              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-zinc-900 border-4 border-[#0b0b0e] animate-pulse" />
+              <div className="space-y-3 pt-4 sm:pt-6 flex-1">
+                <div className="h-8 w-64 bg-zinc-900 rounded-lg animate-pulse" />
+                <div className="h-4 w-40 bg-zinc-900/60 rounded animate-pulse" />
+              </div>
+            </div>
+          </div>
+          <div className="flex-1 flex items-center justify-center p-12">
+            <Loader2 className="w-8 h-8 text-rose-500 animate-spin" />
+          </div>
+        </div>
       </div>
     );
   }

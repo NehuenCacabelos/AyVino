@@ -23,7 +23,7 @@ export function imageUrl(
   variant?: ImageVariant,
 ): string | null {
   if (!imageId || imageId.trim() === '') return null;
-  const cleanId = imageId.trim();
+  const cleanId = encodeURIComponent(imageId.trim());
   const base = `/api/images/${cleanId}`;
 
   // Si no se especifica variante, cae en 'card'

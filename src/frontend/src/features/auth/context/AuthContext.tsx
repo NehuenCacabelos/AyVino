@@ -18,7 +18,6 @@ export interface AuthContextType {
   isLoading: boolean;
   login: (credentials: LoginRequestDto) => Promise<UserProfileDto>;
   register: (data: RegisterRequestDto) => Promise<void>;
-  loginDemo: (customUser?: Partial<UserProfileDto>) => void;
   logout: () => Promise<void>;
   updateUserContext: (updatedUser: UserProfileDto) => void;
 }
@@ -108,31 +107,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, []);
 
-  const loginDemo = useCallback((customUser?: Partial<UserProfileDto>): void => {
-    if (!import.meta.env.DEV) {
-      console.warn('loginDemo solo está disponible en entorno de desarrollo.');
-      return;
-    }
-
-    const demoUser: UserProfileDto = {
-      id: customUser?.id ?? 1,
-      username: customUser?.username ?? 'Martina Sommelier',
-      email: customUser?.email ?? 'sommelier@ayvino.com',
-      role: customUser?.role ?? 'User',
-      registerDate: new Date().toISOString(),
-      isActive: true,
-      bio: 'Amante de los terruños andinos y cepas de altura.',
-      ...customUser,
-    };
-
-    const demoToken = 'demo-jwt-token-ayvino';
-    localStorage.setItem(TOKEN_KEY, demoToken);
-    localStorage.setItem(REFRESH_TOKEN_KEY, 'demo-refresh-token');
-    localStorage.setItem(USER_KEY, JSON.stringify(demoUser));
-
-    setUser(demoUser);
-  }, []);
-
   const logout = useCallback(async (): Promise<void> => {
     setIsLoading(true);
     try {
@@ -146,6 +120,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(REFRESH_TOKEN_KEY);
       localStorage.removeItem(USER_KEY);
+      try {
+        sessionStorage.removeItem('ayvino_grapes_catalog');
+        sessionStorage.removeItem('ayvino_catalog_filters');
+      } catch {
+        // sessionStorage no disponible: ignorar
+      }
 
       setUser(null);
       setIsLoading(false);
@@ -164,7 +144,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
       isLoading,
       login,
       register,
-      loginDemo,
       logout,
       updateUserContext,
     }),
@@ -174,7 +153,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
       isLoading,
       login,
       register,
-      loginDemo,
       logout,
       updateUserContext,
     ]

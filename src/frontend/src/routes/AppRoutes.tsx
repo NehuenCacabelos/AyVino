@@ -318,7 +318,9 @@ export const router = createBrowserRouter([
         path: '/bodega',
         element: (
           <ProtectedRoute allowedRoles={['Winery', 'Admin']}>
-            <WineryLayout />
+            <Suspense fallback={<RouteFallbackLoader />}>
+              <WineryLayout />
+            </Suspense>
           </ProtectedRoute>
         ),
         children: [

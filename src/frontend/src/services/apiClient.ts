@@ -8,7 +8,7 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5230/api'
  */
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: import.meta.env.VITE_API_TIMEOUT || 10000,
+  timeout: Number(import.meta.env.VITE_API_TIMEOUT) || 10000,
   headers: {
     'Content-Type': 'application/json',
     'Accept': 'application/json',
@@ -16,14 +16,15 @@ export const apiClient = axios.create({
 });
 
 /** Origen permitido para inyectar tokens de autorización. */
-const apiOrigin = new URL(API_BASE_URL).origin;
+const resolvedApiBaseUrl = new URL(API_BASE_URL, window.location.origin);
+const apiOrigin = resolvedApiBaseUrl.origin;
 
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    const token = localStorage.getItem('accessToken') || localStorage.getItem('token');
+    const token = localStorage.getItem('accessToken');
     if (token && config.headers) {
       // Solo inyectar el Bearer token cuando el destino coincide con el host de la API
-      const targetUrl = new URL(config.url ?? '', config.baseURL);
+      const targetUrl = new URL(config.url ?? '', new URL(config.baseURL ?? API_BASE_URL, window.location.origin));
       if (targetUrl.origin === apiOrigin) {
         config.headers.Authorization = `Bearer ${token}`;
       }
@@ -41,7 +42,6 @@ apiClient.interceptors.request.use(
 function purgeAndSignalUnauthorized(): void {
   localStorage.removeItem('accessToken');
   localStorage.removeItem('refreshToken');
-  localStorage.removeItem('token');
   localStorage.removeItem('user');
   window.dispatchEvent(new CustomEvent('auth:unauthorized'));
 }
