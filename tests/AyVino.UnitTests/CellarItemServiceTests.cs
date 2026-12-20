@@ -395,4 +395,143 @@ public class CellarItemServiceTests
         await _cellarRepository.Received(1).CreateAsync(1, "Mi Cava", Arg.Any<CancellationToken>());
         await _itemRepository.Received(1).CreateAsync(Arg.Is<CellarItem>(ci => ci.CellarId == 99 && ci.WineVintageId == 120), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task QuickAddAsync_MatchedOfficialWine_MissingVintage_CreatesIndependentCommunityWine()
+    {
+        // Arrange: Vino oficial Blanco (WineryId = 10) solo tiene cosecha 2022; usuario carga cosecha 2021
+        var cellar = new Cellar { Id = 10, UserId = 1, Name = "Mi Cava", CreatedAt = DateTime.UtcNow };
+        _cellarRepository.GetByIdAsync(10, 1, Arg.Any<CancellationToken>()).Returns(cellar);
+
+        var officialWine = new Wine
+        {
+            Id = 50,
+            WineryId = 10,
+            WineryNameText = "Santa Julia",
+            Name = "Santa Julia",
+            WineType = AyVino.Api.Features.Wines.Enums.WineType.White,
+            SourceType = AyVino.Api.Features.Wines.Enums.SourceType.Official
+        };
+        _wineRepository.GetByIdAsync(50, Arg.Any<CancellationToken>()).Returns(officialWine);
+        _wineVintageRepository.GetAllByWineIdAsync(50, Arg.Any<CancellationToken>())
+            .Returns(new[] { new WineVintage { Id = 100, WineId = 50, Year = 2022 } });
+
+        var communityWine = new Wine
+        {
+            Id = 77,
+            WineryId = null,
+            WineryNameText = "Santa Julia",
+            Name = "Santa Julia",
+            WineType = AyVino.Api.Features.Wines.Enums.WineType.White,
+            SourceType = AyVino.Api.Features.Wines.Enums.SourceType.Community
+        };
+        _wineRepository.CreateWithFirstVintageAsync(Arg.Any<Wine>(), Arg.Any<WineVintage>(), Arg.Any<IEnumerable<WineGrape>>(), Arg.Any<CancellationToken>())
+            .Returns(communityWine);
+        _wineVintageRepository.GetAllByWineIdAsync(77, Arg.Any<CancellationToken>())
+            .Returns(new[] { new WineVintage { Id = 201, WineId = 77, Year = 2021 } });
+
+        _itemRepository.GetAsync(10, 201, Arg.Any<CancellationToken>()).Returns((CellarItem?)null);
+        _itemRepository.GetRowAsync(10, 201, Arg.Any<CancellationToken>()).Returns(new CellarItemListRow
+        {
+            WineVintageId = 201,
+            WineId = 77,
+            Name = "Santa Julia",
+            WineType = AyVino.Api.Features.Wines.Enums.WineType.White,
+            WineryNameText = "Santa Julia",
+            Year = 2021,
+            Quantity = 1,
+            LastChangeAt = DateTime.UtcNow
+        });
+
+        var request = new QuickAddCellarWineRequestDto(
+            Name: "Santa Julia",
+            WineryName: "Santa Julia",
+            WineType: "White",
+            Year: 2021,
+            Quantity: 1,
+            MatchedWineId: 50);
+
+        // Act
+        var result = await _cellarItemService.QuickAddAsync(1, 10, request);
+
+        // Assert: Nunca se inyecta una añada en WineId 50; se crea vino comunitario independiente
+        Assert.Equal(77, result.WineId);
+        Assert.Equal(201, result.WineVintageId);
+        await _wineVintageRepository.DidNotReceive().CreateAsync(
+            Arg.Is<WineVintage>(v => v.WineId == 50),
+            Arg.Any<IEnumerable<WineGrape>>(),
+            Arg.Any<CancellationToken>());
+        await _wineRepository.Received(1).CreateWithFirstVintageAsync(
+            Arg.Is<Wine>(w => w.WineryId == null && w.SourceType == AyVino.Api.Features.Wines.Enums.SourceType.Community),
+            Arg.Is<WineVintage>(v => v.Year == 2021),
+            Arg.Any<IEnumerable<WineGrape>>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task QuickAddAsync_MatchedExistingWine_DifferentWineType_CreatesIndependentCommunityWine()
+    {
+        // Arrange: Vino oficial White (2022) y usuario carga Red Malbec (2022) con MatchedWineId erróneo
+        var cellar = new Cellar { Id = 10, UserId = 1, Name = "Mi Cava", CreatedAt = DateTime.UtcNow };
+        _cellarRepository.GetByIdAsync(10, 1, Arg.Any<CancellationToken>()).Returns(cellar);
+
+        var officialWhite = new Wine
+        {
+            Id = 50,
+            WineryId = 10,
+            WineryNameText = "Santa Julia",
+            Name = "Santa Julia",
+            WineType = AyVino.Api.Features.Wines.Enums.WineType.White,
+            SourceType = AyVino.Api.Features.Wines.Enums.SourceType.Official
+        };
+        _wineRepository.GetByIdAsync(50, Arg.Any<CancellationToken>()).Returns(officialWhite);
+        _wineVintageRepository.GetAllByWineIdAsync(50, Arg.Any<CancellationToken>())
+            .Returns(new[] { new WineVintage { Id = 100, WineId = 50, Year = 2022 } });
+        _grapeRepository.GetByIdAsync(1, Arg.Any<CancellationToken>())
+            .Returns(new Grape { Id = 1, Name = "Malbec", ColorType = ColorType.Red });
+
+        var communityRed = new Wine
+        {
+            Id = 88,
+            WineryId = null,
+            WineryNameText = "Santa Julia",
+            Name = "Santa Julia",
+            WineType = AyVino.Api.Features.Wines.Enums.WineType.Red,
+            SourceType = AyVino.Api.Features.Wines.Enums.SourceType.Community
+        };
+        _wineRepository.CreateWithFirstVintageAsync(Arg.Any<Wine>(), Arg.Any<WineVintage>(), Arg.Any<IEnumerable<WineGrape>>(), Arg.Any<CancellationToken>())
+            .Returns(communityRed);
+        _wineVintageRepository.GetAllByWineIdAsync(88, Arg.Any<CancellationToken>())
+            .Returns(new[] { new WineVintage { Id = 202, WineId = 88, Year = 2022 } });
+
+        _itemRepository.GetAsync(10, 202, Arg.Any<CancellationToken>()).Returns((CellarItem?)null);
+        _itemRepository.GetRowAsync(10, 202, Arg.Any<CancellationToken>()).Returns(new CellarItemListRow
+        {
+            WineVintageId = 202,
+            WineId = 88,
+            Name = "Santa Julia",
+            WineType = AyVino.Api.Features.Wines.Enums.WineType.Red,
+            WineryNameText = "Santa Julia",
+            Year = 2022,
+            Quantity = 1,
+            LastChangeAt = DateTime.UtcNow
+        });
+
+        var request = new QuickAddCellarWineRequestDto(
+            Name: "Santa Julia",
+            WineryName: "Santa Julia",
+            WineType: "Red",
+            Year: 2022,
+            Quantity: 1,
+            MatchedWineId: 50,
+            MainGrapeId: 1);
+
+        // Act
+        var result = await _cellarItemService.QuickAddAsync(1, 10, request);
+
+        // Assert
+        Assert.Equal(88, result.WineId);
+        Assert.Equal(202, result.WineVintageId);
+        await _itemRepository.Received(1).CreateAsync(Arg.Is<CellarItem>(ci => ci.WineVintageId == 202), Arg.Any<CancellationToken>());
+    }
 }

@@ -1,5 +1,6 @@
 using System.Data;
 using AyVino.Api.Common.Data;
+using AyVino.Api.Features.Wines;
 using AyVino.Api.Features.Wines.Enums;
 using AyVino.Api.Features.Wines.Models;
 using Dapper;
@@ -348,5 +349,72 @@ public class WineVintageRepository(IDbConnectionFactory connectionFactory) : IWi
         await using var connection = await connectionFactory.CreateConnectionAsync(ct);
         return await connection.QueryAsync<AdminWineVintageListRow>(
             new CommandDefinition(sql, new { WineryId = wineryId, PendingStatus = (int)ApprovalStatus.Pending }, cancellationToken: ct));
+    }
+
+    public async Task<int> DetachToCommunityWineAsync(int sourceWineId, int vintageId, Wine newCommunityWine, ApprovalStatus targetStatus, CancellationToken ct = default)
+    {
+        var (nameKey, wineryTextKey) = WineLabelNormalizer.ComputeWineKeys(newCommunityWine.Name, newCommunityWine.WineryNameText);
+
+        const string insertWineSql = """
+            INSERT INTO wines (winery_id, winery_name_text, name, description, wine_type, location_id, source_type, rating_sum, review_count, name_key, winery_text_key)
+            VALUES (NULL, @WineryNameText, @Name, @Description, @WineType, @LocationId, @SourceType, 0, 0, @NameKey, @WineryTextKey)
+            RETURNING id;
+            """;
+
+        const string moveVintageSql = """
+            UPDATE wine_vintages
+            SET wine_id = @NewWineId,
+                approval_status = @TargetStatus
+            WHERE id = @VintageId
+              AND wine_id = @SourceWineId;
+            """;
+
+        const string recalcWineRatingsSql = """
+            UPDATE wines
+            SET rating_sum = COALESCE((SELECT SUM(rating_sum) FROM wine_vintages WHERE wine_id = wines.id), 0),
+                review_count = COALESCE((SELECT SUM(review_count) FROM wine_vintages WHERE wine_id = wines.id), 0)
+            WHERE id IN (@SourceWineId, @NewWineId);
+            """;
+
+        await using var connection = await connectionFactory.CreateConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+
+        var newWineId = await connection.ExecuteScalarAsync<int>(
+            new CommandDefinition(insertWineSql, new
+            {
+                newCommunityWine.WineryNameText,
+                newCommunityWine.Name,
+                newCommunityWine.Description,
+                WineType = (int)newCommunityWine.WineType,
+                newCommunityWine.LocationId,
+                SourceType = (int)SourceType.Community,
+                NameKey = nameKey,
+                WineryTextKey = wineryTextKey
+            }, transaction: transaction, cancellationToken: ct));
+
+        var movedRows = await connection.ExecuteAsync(
+            new CommandDefinition(moveVintageSql, new
+            {
+                NewWineId = newWineId,
+                TargetStatus = (int)targetStatus,
+                VintageId = vintageId,
+                SourceWineId = sourceWineId
+            }, transaction: transaction, cancellationToken: ct));
+
+        if (movedRows == 0)
+        {
+            await transaction.RollbackAsync(ct);
+            return 0;
+        }
+
+        await connection.ExecuteAsync(
+            new CommandDefinition(recalcWineRatingsSql, new
+            {
+                SourceWineId = sourceWineId,
+                NewWineId = newWineId
+            }, transaction: transaction, cancellationToken: ct));
+
+        await transaction.CommitAsync(ct);
+        return newWineId;
     }
 }

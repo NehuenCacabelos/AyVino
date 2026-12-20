@@ -22,6 +22,7 @@ import {
 } from '@mui/material';
 import {
   useWinery,
+  useWineryCatalog,
   getClaimCandidates,
   getClaimVintageCandidates,
   claimWines,
@@ -54,6 +55,7 @@ function normalizeSearchText(value: string): string {
  */
 export default function WineryClaimPage() {
   const { winery } = useWinery();
+  const { reload: reloadWineryCatalog } = useWineryCatalog();
   const isApproved = winery?.status === 'Approved';
 
   const [candidates, setCandidates] = useState<WineResponseDto[]>([]);
@@ -280,6 +282,7 @@ export default function WineryClaimPage() {
 
     try {
       await claimWines(winery.id, { wineIds: toClaim });
+      await reloadWineryCatalog();
       const claimedCount = toClaim.length;
       setSuccessMessage(
         `¡Excelente! Se ${
@@ -314,6 +317,7 @@ export default function WineryClaimPage() {
 
     try {
       await changeWineVintageStatus(item.wineId, item.vintageId, nextStatus);
+      await reloadWineryCatalog();
       setVintageCandidates((prev) => prev.filter((v) => v.vintageId !== item.vintageId));
       const yearLabel = item.year ? `${item.year}` : 'Sin año';
       setSuccessMessage(

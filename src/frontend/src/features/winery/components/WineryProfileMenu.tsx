@@ -1,6 +1,5 @@
 import { useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
-import Avatar from '@mui/material/Avatar';
 import Badge from '@mui/material/Badge';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
@@ -15,6 +14,7 @@ import Typography from '@mui/material/Typography';
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
 import { LogOut, Settings } from 'lucide-react';
 import type { WineryResponseDto } from '../types';
+import WineryLogo from './WineryLogo';
 
 export interface WineryProfileMenuProps {
   winery: WineryResponseDto | null | undefined;
@@ -63,8 +63,6 @@ export default function WineryProfileMenu({
   };
 
   const wineryName = winery?.name || 'Mi Bodega';
-  const logoSrc = winery?.logoUrl?.trim() ? winery.logoUrl.trim() : undefined;
-  const initial = (wineryName.trim().charAt(0) || 'B').toUpperCase();
   const statusConfig =
     winery?.status === 'Approved'
       ? STATUS_CHIP_CONFIG.Approved
@@ -116,23 +114,14 @@ export default function WineryProfileMenu({
             </Box>
           }
         >
-          <Avatar
-            src={logoSrc}
-            alt={wineryName}
-            sx={{
-              width: { xs: 38, sm: 42 },
-              height: { xs: 38, sm: 42 },
-              bgcolor: '#292524',
-              fontSize: '0.9rem',
-              border: '1px solid',
-              borderColor: isMenuOpen
-                ? 'rgba(244, 63, 94, 0.55)'
-                : 'rgba(255, 255, 255, 0.16)',
-              transition: 'border-color 160ms ease',
-            }}
-          >
-            {initial}
-          </Avatar>
+          <WineryLogo
+            framed
+            src={winery?.logoUrl}
+            logoImageId={winery?.logoImageId}
+            name={wineryName}
+            size="md"
+            className="w-[38px] h-[38px] sm:w-[42px] sm:h-[42px] shadow-none transition-colors"
+          />
         </Badge>
       </IconButton>
 
@@ -176,20 +165,14 @@ export default function WineryProfileMenu({
           }}
         >
           <Stack direction="row" spacing={1.5} sx={{ width: '100%', minWidth: 0, alignItems: 'center' }}>
-            <Avatar
-              src={logoSrc}
-              alt={wineryName}
-              sx={{
-                width: 36,
-                height: 36,
-                bgcolor: '#292524',
-                fontSize: '0.85rem',
-                border: '1px solid rgba(255, 255, 255, 0.12)',
-                flexShrink: 0,
-              }}
-            >
-              {initial}
-            </Avatar>
+            <WineryLogo
+              framed
+              src={winery?.logoUrl}
+              logoImageId={winery?.logoImageId}
+              name={wineryName}
+              size="sm"
+              className="w-9 h-9 shadow-none"
+            />
             <Box sx={{ minWidth: 0, flex: 1 }}>
               <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
                 <Typography

@@ -15,6 +15,8 @@ public interface IWineryService
         GetAllPagedAsync(pageNumber, pageSize, status, locationId, actor, ct);
     Task<WineryResponseDto> CreateAsync(CreateWineryRequestDto dto, CancellationToken ct = default);
     Task<WineryResponseDto> UpdateAsync(int id, UpdateWineryRequestDto dto, Actor actor, CancellationToken ct = default);
+    Task<WineryResponseDto> UpdateLocationAsync(int id, UpdateWineryLocationRequestDto dto, Actor actor, CancellationToken ct = default) =>
+        throw new NotImplementedException();
     Task DeleteAsync(int id, CancellationToken ct = default);
     Task<WineryResponseDto> ChangeStatusAsync(int id, ChangeWineryStatusRequestDto dto, CancellationToken ct = default);
     Task<RegisterWineryResponseDto> RegisterWineryAsync(RegisterWineryRequestDto dto, CancellationToken ct = default);

@@ -88,12 +88,18 @@ describe('WineryNavbar Component', () => {
     expect(screen.queryByText('Oficial')).not.toBeInTheDocument();
   });
 
-  it('muestra el badge "En revisión" en desktop cuando la bodega está en estado Pending', () => {
+  it('muestra el badge "En revisión" en desktop cuando la bodega está en estado Pending con tooltip explicativo al hacer hover', async () => {
     currentWinery = { ...currentWinery, status: 'Pending' };
     renderComponent();
 
-    expect(screen.getByText('En revisión')).toBeInTheDocument();
+    const badge = screen.getByText('En revisión');
+    expect(badge).toBeInTheDocument();
     expect(screen.queryByText('Oficial')).not.toBeInTheDocument();
+
+    fireEvent.mouseOver(badge);
+    expect(
+      await screen.findByText(/Podés editar tu perfil y preparar etiquetas; se publicarán al aprobarse la cuenta\./i)
+    ).toBeInTheDocument();
   });
 
   it('muestra el badge "Rechazada" en desktop cuando la bodega está en estado Rejected', () => {
@@ -191,5 +197,19 @@ describe('WineryNavbar Component', () => {
       expect(mockLogout).toHaveBeenCalledTimes(1);
       expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true });
     });
+  });
+
+  it('resuelve logoImageId en el botón desplegable y menú cuando logoUrl no está presente', async () => {
+    currentWinery = {
+      ...currentWinery,
+      logoUrl: null,
+      logoImageId: 'abc-logo-123',
+    };
+
+    renderComponent();
+
+    const triggerImg = screen.getByRole('img', { name: /Logo oficial de Bodega El Terruño/i });
+    expect(triggerImg).toHaveAttribute('src', '/api/images/abc-logo-123?variant=logo');
+    expect(triggerImg.parentElement?.className).toContain('bg-white');
   });
 });

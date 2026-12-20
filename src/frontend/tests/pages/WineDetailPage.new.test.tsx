@@ -590,4 +590,14 @@ describe('Alta de Vino Nuevo en Plantilla (Paso 3)', () => {
     // Total muestra 100%
     expect(screen.getByText('100%')).toBeInTheDocument();
   });
+
+  it('ubica el botón "Publicar etiqueta" como último elemento después de "Descripción & Terruño"', () => {
+    renderComponent();
+
+    const descriptionHeading = screen.getByText('Descripción & Terruño');
+    const publishButton = screen.getByRole('button', { name: /Publicar etiqueta/i });
+
+    const position = descriptionHeading.compareDocumentPosition(publishButton);
+    expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });

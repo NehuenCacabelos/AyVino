@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import {
   MapPin,
   Calendar,
-  Clock,
   AlertTriangle,
 } from 'lucide-react';
 import {
@@ -137,7 +136,6 @@ export default function WineryDashboardPage() {
   }, [fetchPublicData]);
 
   const isApproved = winery?.status === 'Approved';
-  const isPending = winery?.status === 'Pending';
   const isRejected = winery?.status === 'Rejected';
 
   return (
@@ -157,11 +155,12 @@ export default function WineryDashboardPage() {
 
           <div className="flex items-center gap-4">
             <WineryLogo
+              framed
               src={winery?.logoUrl}
               logoImageId={winery?.logoImageId}
               name={winery?.name}
               size="lg"
-              className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl shrink-0"
+              className="w-14 h-14 sm:w-16 sm:h-16 shrink-0"
             />
 
             <div>
@@ -170,13 +169,6 @@ export default function WineryDashboardPage() {
                   {winery?.name || 'Mi Bodega'}
                 </h1>
 
-                {/* Badge de Estado: solo "En Verificación" y "Observaciones Pendientes" */}
-                {isPending && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-medium bg-amber-950/40 text-amber-300 border border-amber-800/40">
-                    <Clock className="w-3.5 h-3.5" />
-                    <span>En Verificación</span>
-                  </span>
-                )}
                 {isRejected && (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-medium bg-rose-950/40 text-rose-300 border border-rose-800/40">
                     <AlertTriangle className="w-3.5 h-3.5" />

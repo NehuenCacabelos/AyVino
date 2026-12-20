@@ -49,6 +49,15 @@ En edición y alta (`WineDetailView.tsx`), la tira de especificaciones técnicas
    - **Al abrir el alta**: no se muestra el `Alert` de ejes faltantes; en su lugar se muestra una línea fija (`Typography` `variant="caption"`, `color="text.secondary"`): `"Cuerpo, taninos, acidez y fruta se calculan al elegir las uvas. Crianza y persistencia las completás vos."`.
    - **Al publicar con ejes pendientes**: en `isNewMode`, al presionar `"Publicar etiqueta"` se abre el `Dialog` de MUI (`"Perfil sensorial incompleto"`) con `"Completar ahora"` y `"Publicar igual"`. Si los 6 ejes tienen valor, publica directamente.
    - **Tras elegir `"Completar ahora"`**: se activa `showSensoryPendingAlert` (`true`), se cierra el diálogo, se desplaza al bloque sensorial y se muestra el `Alert` (`severity="info"`) con la lista de ejes pendientes; este `Alert` se oculta automáticamente en render cuando no quedan ejes pendientes.
-   - **En edición de vino existente**: se mantiene el `Alert` mientras haya ejes pendientes y no se muestra la línea fija ni el `Dialog` de confirmación.
+5. **Orden de publicación y detección de etiqueta existente**:
+   - En `/bodega/vinos/nuevo`, el botón `"Publicar etiqueta"` se ubica al final de toda la plantilla, debajo de `"Descripción & Terruño"`.
+   - Al crear un vino oficial en `WineRepository.CreateWithFirstVintageAsync`, la detección de duplicados (`WINE_EXISTS_ADD_VINTAGE` / `WINE_VINTAGE_DUPLICATE`) compara por bodega, nombre normalizado, tipo de vino **y uva principal (`MainGrapeId`)** (o candidatos sin uvas). Si existe una etiqueta homónima de otra variedad principal (por ejemplo, Malbec vs Pinot Noir), se crea la nueva etiqueta directamente sin pedir confirmación.
+
+## Edición de bodega por administrador
+
+- En `/admin/vinos/:wineId` (`RealWineEditView` → `WineDetailView` con usuario `Admin`), el modo edición permite modificar la bodega elaboradora del vino:
+  - Seleccionar una bodega oficial registrada (`wineryId`, convirtiendo un vino comunitario en `Official`), o
+  - Mantener/desvincular como vino comunitario (`wineryId: null`) y editar `wineryNameText` en texto libre.
+
 
 

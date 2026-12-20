@@ -30,13 +30,26 @@ public class LocationService(
         return created.ToResponseDto();
     }
 
-    public async Task<IEnumerable<LocationResponseDto>> GetAllAsync(int pageNumber, int pageSize, CancellationToken ct = default)
+    public Task<IEnumerable<LocationResponseDto>> GetAllAsync(int pageNumber, int pageSize, CancellationToken ct = default) =>
+        GetAllAsync(pageNumber, pageSize, null, ct);
+
+    public async Task<IEnumerable<LocationResponseDto>> GetAllAsync(int pageNumber, int pageSize, int? stateId, CancellationToken ct = default)
     {
         if (pageNumber <= 0)
             throw new ValidationException("pageNumber debe ser mayor a 0.");
 
-        if (pageSize <= 0 || pageSize > 100)
-            throw new ValidationException("pageSize debe estar entre 1 y 100.");
+        var maxPageSize = stateId.HasValue ? 250 : 100;
+        if (pageSize <= 0 || pageSize > maxPageSize)
+            throw new ValidationException($"pageSize debe estar entre 1 y {maxPageSize}.");
+
+        if (stateId.HasValue)
+        {
+            if (stateId.Value <= 0)
+                throw new ValidationException("stateId debe ser mayor a 0.");
+
+            var byState = await locationRepository.GetByStateAsync(stateId.Value, pageNumber, pageSize, ct);
+            return byState.Select(l => l.ToResponseDto());
+        }
 
         var locations = await locationRepository.GetAllAsync(pageNumber, pageSize, ct);
         return locations.Select(l => l.ToResponseDto());

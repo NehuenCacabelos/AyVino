@@ -4,6 +4,7 @@ import type {
   RegisterWineryRequestDto,
   RegisterWineryResponseDto,
   UpdateWineryRequestDto,
+  UpdateWineryLocationRequestDto,
   WineryFollowerDto,
 } from '../types';
 
@@ -54,6 +55,17 @@ export async function updateWinery(
   data: UpdateWineryRequestDto,
 ): Promise<WineryResponseDto> {
   const response = await apiClient.put<WineryResponseDto>(`/wineries/${id}`, data);
+  return response.data;
+}
+
+/**
+ * Actualiza exclusivamente la ubicación geográfica y dirección de una bodega sin alterar sus metadatos.
+ */
+export async function updateWineryLocation(
+  id: number,
+  data: UpdateWineryLocationRequestDto,
+): Promise<WineryResponseDto> {
+  const response = await apiClient.patch<WineryResponseDto>(`/wineries/${id}/location`, data);
   return response.data;
 }
 

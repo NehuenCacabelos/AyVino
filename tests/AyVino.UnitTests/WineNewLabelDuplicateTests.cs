@@ -192,7 +192,6 @@ public class WineNewLabelDuplicateTests
 
         if (!confirmNewLabel)
         {
-            Wine existingWine;
             if (newVintageMainGrapeId.HasValue)
             {
                 var sharingCandidate = matchingCandidates
@@ -200,14 +199,28 @@ public class WineNewLabelDuplicateTests
                     .OrderBy(w => w.Id)
                     .FirstOrDefault();
 
-                existingWine = sharingCandidate ?? matchingCandidates.OrderBy(w => w.Id).First();
+                var candidateWithoutGrapes = sharingCandidate == null
+                    ? matchingCandidates
+                        .Where(w =>
+                        {
+                            var vintagesForWine = existingVintagesWithMainGrapes.Where(v => v.WineId == w.Id).ToList();
+                            return vintagesForWine.Count == 0 || vintagesForWine.All(v => !v.MainGrapeId.HasValue);
+                        })
+                        .OrderBy(w => w.Id)
+                        .FirstOrDefault()
+                    : null;
+
+                var existingWine = sharingCandidate ?? candidateWithoutGrapes;
+                if (existingWine != null)
+                {
+                    ThrowConflict(existingWine, existingVintagesWithMainGrapes.Where(v => v.WineId == existingWine.Id).ToList());
+                }
             }
             else
             {
-                existingWine = matchingCandidates.OrderBy(w => w.Id).First();
+                var existingWine = matchingCandidates.OrderBy(w => w.Id).First();
+                ThrowConflict(existingWine, existingVintagesWithMainGrapes.Where(v => v.WineId == existingWine.Id).ToList());
             }
-
-            ThrowConflict(existingWine, existingVintagesWithMainGrapes.Where(v => v.WineId == existingWine.Id).ToList());
         }
         else
         {
@@ -227,7 +240,27 @@ public class WineNewLabelDuplicateTests
     }
 
     [Fact]
-    public void CaseA_SameNameAndTypeDifferentGrapeWithoutFlag_Throws409ExistsAddVintageWithExistingVintages()
+    public void CaseA_SameNameAndTypeDifferentGrapeWithoutFlag_CreatesNewWineWithoutConflict()
+    {
+        var existingWines = new List<Wine>
+        {
+            new() { Id = 10, WineryId = 1, Name = "Luigi Bosca", WineType = WineType.Red }
+        };
+        var existingVintages = new List<(int WineId, int? Year, int? MainGrapeId, string? MainGrapeName)>
+        {
+            (10, 2019, 1, "Malbec")
+        };
+
+        var newWine = new Wine { WineryId = 1, Name = "Luigi Bosca", WineType = WineType.Red };
+        var newVintage = new WineVintage { Year = 2021 };
+        var newGrapes = new List<WineGrape> { new() { GrapeId = 2, Percentage = 100m } }; // Pinot Noir
+
+        // Distinta variedad principal: crea nueva etiqueta directo sin pedir confirmación
+        SimulateDuplicateCheck(newWine, newVintage, newGrapes, confirmNewLabel: false, existingWines, existingVintages);
+    }
+
+    [Fact]
+    public void CaseA2_SameNameAndTypeSameGrapeWithoutFlag_Throws409ExistsAddVintage()
     {
         var existingWines = new List<Wine>
         {
@@ -241,7 +274,7 @@ public class WineNewLabelDuplicateTests
 
         var newWine = new Wine { WineryId = 1, Name = "Cordero con Piel de Lobo", WineType = WineType.Red };
         var newVintage = new WineVintage { Year = 2021 };
-        var newGrapes = new List<WineGrape> { new() { GrapeId = 2, Percentage = 100m } }; // Cabernet Sauvignon
+        var newGrapes = new List<WineGrape> { new() { GrapeId = 1, Percentage = 100m } }; // Misma uva: Malbec
 
         var ex = Assert.Throws<ConflictException>(() =>
             SimulateDuplicateCheck(newWine, newVintage, newGrapes, confirmNewLabel: false, existingWines, existingVintages));
@@ -357,7 +390,7 @@ public class WineNewLabelDuplicateTests
     }
 
     [Fact]
-    public void FutureCase_MultipleCandidateWines_WithoutFlag_PicksOneSharingGrapeOrSmallestId()
+    public void FutureCase_MultipleCandidateWines_WithoutFlag_MatchesSharingGrapeAndSkipsDistinctGrapes()
     {
         var existingWines = new List<Wine>
         {
@@ -378,9 +411,7 @@ public class WineNewLabelDuplicateTests
             SimulateDuplicateCheck(newWine, newVintage, [new() { GrapeId = 2, Percentage = 100m }], confirmNewLabel: false, existingWines, existingVintages));
         Assert.Equal(20, exCabernet.Extensions["existingWineId"]);
 
-        // 2. Con uva 3 (Merlot, ninguna la comparte) sin flag: debe elegir el ID menor (10)
-        var exMerlot = Assert.Throws<ConflictException>(() =>
-            SimulateDuplicateCheck(newWine, newVintage, [new() { GrapeId = 3, Percentage = 100m }], confirmNewLabel: false, existingWines, existingVintages));
-        Assert.Equal(10, exMerlot.Extensions["existingWineId"]);
+        // 2. Con uva 3 (Merlot, ninguna la comparte): crea etiqueta nueva sin conflicto
+        SimulateDuplicateCheck(newWine, newVintage, [new() { GrapeId = 3, Percentage = 100m }], confirmNewLabel: false, existingWines, existingVintages);
     }
 }

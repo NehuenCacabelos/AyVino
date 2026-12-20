@@ -136,4 +136,29 @@ describe('WineryChecklistCard', () => {
 
     expect(container.firstChild).toBeNull();
   });
+
+  it('links each checklist action to the specific target route and highlight query param', () => {
+    render(
+      <MemoryRouter>
+        <WineryChecklistCard winery={baseWinery} winesCount={0} />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('link', { name: /subir logo/i })).toHaveAttribute(
+      'href',
+      '/bodega/configuracion?foco=logo'
+    );
+    expect(screen.getByRole('link', { name: /completar/i })).toHaveAttribute(
+      'href',
+      '/bodega/configuracion?seccion=info&foco=historia'
+    );
+    expect(screen.getByRole('link', { name: /agregar/i })).toHaveAttribute(
+      'href',
+      '/bodega/configuracion?seccion=info&foco=web'
+    );
+    expect(screen.getByRole('link', { name: /cargar vino/i })).toHaveAttribute(
+      'href',
+      '/bodega/vinos/nuevo'
+    );
+  });
 });

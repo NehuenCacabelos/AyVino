@@ -14,6 +14,8 @@ public interface IWineVintageService
     Task<WineVintageResponseDto> ChangeStatusAsync(int wineId, int vintageId, ChangeWineVintageStatusRequestDto dto, Actor actor, CancellationToken ct = default) =>
         ChangeStatusAsync(wineId, vintageId, dto, ct);
     Task DeleteAsync(int wineId, int vintageId, Actor actor, CancellationToken ct = default);
+    Task<DetachWineVintageResultDto> DetachToCommunityAsync(int wineId, int vintageId, Actor actor, CancellationToken ct = default) =>
+        throw new NotSupportedException();
     Task<IEnumerable<AdminWineVintageListItemDto>> GetClaimVintageCandidatesAsync(int wineryId, Actor actor, CancellationToken ct = default) =>
         Task.FromResult(Enumerable.Empty<AdminWineVintageListItemDto>());
     Task<IEnumerable<AdminWineVintageListItemDto>> GetPagedForAdminAsync(int pageNumber, int pageSize, string? status, CancellationToken ct = default);

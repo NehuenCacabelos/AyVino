@@ -61,6 +61,13 @@ public static class WineVintageEndpoints
             .WithSummary("Deletes a single vintage.")
             .WithAudit(AuditAction.VintageDeleted, "Vintage", idRouteKey: "vintageId");
 
+        group.MapPost("/{vintageId:int}/detach", async (int wineId, int vintageId, ClaimsPrincipal user, IWineVintageService service, CancellationToken ct) =>
+            Results.Ok(await service.DetachToCommunityAsync(wineId, vintageId, user.GetActor(), ct)))
+            .RequireAuthorization()
+            .WithName("DetachWineVintage")
+            .WithSummary("Detaches a community or rejected vintage from an official winery wine into an independent community wine.")
+            .WithAudit(AuditAction.VintageDetached, "Vintage", idRouteKey: "vintageId");
+
         group.MapPut("/{vintageId:int}/image", async (int wineId, int vintageId, IFormFile file, ClaimsPrincipal user, IImageOrchestrator imageOrchestrator, CancellationToken ct) =>
         {
             var actor = user.GetActor();

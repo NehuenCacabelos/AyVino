@@ -300,7 +300,6 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
 
                 if (!confirmNewLabel)
                 {
-                    Wine existingWine;
                     if (newVintageMainGrapeId.HasValue)
                     {
                         var sharingCandidate = matchingCandidates
@@ -308,14 +307,28 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
                             .OrderBy(w => w.Id)
                             .FirstOrDefault();
 
-                        existingWine = sharingCandidate ?? matchingCandidates.OrderBy(w => w.Id).First();
+                        var candidateWithoutGrapes = sharingCandidate == null
+                            ? matchingCandidates
+                                .Where(w =>
+                                {
+                                    var vintagesForWine = candidateVintages.Where(v => v.WineId == w.Id).ToList();
+                                    return vintagesForWine.Count == 0 || vintagesForWine.All(v => !v.MainGrapeId.HasValue);
+                                })
+                                .OrderBy(w => w.Id)
+                                .FirstOrDefault()
+                            : null;
+
+                        var existingWine = sharingCandidate ?? candidateWithoutGrapes;
+                        if (existingWine != null)
+                        {
+                            ThrowConflict(existingWine, candidateVintages.Where(v => v.WineId == existingWine.Id).ToList());
+                        }
                     }
                     else
                     {
-                        existingWine = matchingCandidates.OrderBy(w => w.Id).First();
+                        var existingWine = matchingCandidates.OrderBy(w => w.Id).First();
+                        ThrowConflict(existingWine, candidateVintages.Where(v => v.WineId == existingWine.Id).ToList());
                     }
-
-                    ThrowConflict(existingWine, candidateVintages.Where(v => v.WineId == existingWine.Id).ToList());
                 }
                 else
                 {
@@ -507,7 +520,10 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         return claimedWineIds.Count;
     }
 
-    public async Task<Wine?> FindDuplicateCandidateAsync(string name, string winery, CancellationToken ct = default)
+    public Task<Wine?> FindDuplicateCandidateAsync(string name, string winery, CancellationToken ct = default) =>
+        FindDuplicateCandidateAsync(name, winery, null, null, ct);
+
+    public async Task<Wine?> FindDuplicateCandidateAsync(string name, string winery, WineType? wineType, int? mainGrapeId = null, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(winery))
             return null;
@@ -518,6 +534,22 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
             FROM wines w
             LEFT JOIN wineries wy ON wy.id = w.winery_id
             WHERE w.duplicate_of_wine_id IS NULL
+              AND (@WineType IS NULL OR w.wine_type = @WineType)
+              AND (
+                  @MainGrapeId IS NULL
+                  OR EXISTS (
+                      SELECT 1
+                      FROM wine_vintages wv
+                      INNER JOIN wine_grapes wg ON wg.wine_vintage_id = wv.id
+                      WHERE wv.wine_id = w.id AND wg.grape_id = @MainGrapeId
+                  )
+                  OR NOT EXISTS (
+                      SELECT 1
+                      FROM wine_vintages wv
+                      INNER JOIN wine_grapes wg ON wg.wine_vintage_id = wv.id
+                      WHERE wv.wine_id = w.id
+                  )
+              )
               AND (
                   LOWER(TRIM(w.name)) = LOWER(TRIM(@Name))
                   OR similarity(w.name, @Name) > 0.35
@@ -543,7 +575,13 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
 
         await using var connection = await connectionFactory.CreateConnectionAsync(ct);
         return await connection.QuerySingleOrDefaultAsync<Wine>(
-            new CommandDefinition(sql, new { Name = name.Trim(), Winery = winery.Trim() }, cancellationToken: ct));
+            new CommandDefinition(sql, new
+            {
+                Name = name.Trim(),
+                Winery = winery.Trim(),
+                WineType = wineType.HasValue ? (int)wineType.Value : (int?)null,
+                MainGrapeId = mainGrapeId
+            }, cancellationToken: ct));
     }
 
     // Umbral de similitud por trigramas: 0 a 1, cuanto más alto más estricto.

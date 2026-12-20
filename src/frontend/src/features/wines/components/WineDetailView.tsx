@@ -47,6 +47,7 @@ import {
 import type { EditorialWine, WineReviewItem, WineVintageDetail } from '../data/editorialWines';
 import { useAuth } from '../../auth';
 import { useOptionalWinery } from '../../winery/context/WineryContext';
+import { useWineryCatalog } from '../../winery/context/WineryCatalogContext';
 import type { AppOutletContext } from '../../../components/layout/AppLayout';
 import type { CellarWine } from '../../cava';
 import QuickAddBottleModal from '../../cava/components/QuickAddBottleModal';
@@ -79,9 +80,11 @@ import {
   updateWineVintage,
   createWineVintage,
   deleteWineVintage,
+  detachWineVintage,
   getWineVintages,
   changeWineVintageStatus,
 } from '../../winery/api/wineApi';
+import { getWineries } from '../../winery/api/wineryApi';
 import { ConfirmDialog, getApiErrorMessage } from '../../admin';
 import { uploadVintageImage, deleteVintageImage } from '../../winery/api/imageApi';
 import {
@@ -114,6 +117,7 @@ import {
 import type {
   WineResponseDto,
   WineVintageResponseDto,
+  WineryResponseDto,
   WineryWinePairingDto,
   CreateWineRequestDto,
   CreateWineVintageRequestDto,
@@ -392,6 +396,7 @@ export default function WineDetailView({
   onPublishNewWine,
 }: WineDetailViewProps) {
   const { user } = useAuth();
+  const { reload: reloadWineryCatalog } = useWineryCatalog();
   const navigate = useNavigate();
   const routeLocation = useLocation();
   const [searchParams] = useSearchParams();
@@ -436,7 +441,9 @@ export default function WineDetailView({
 
   const wineryId = wine.winery?.wineryId ?? wine.wineryId;
   const isWineryViewer = user?.role === 'Winery';
-  const myWineryId = useOptionalWinery()?.winery?.id;
+  const myWinery = useOptionalWinery()?.winery;
+  const myWineryId = myWinery?.id;
+  const wineryOwnerUserId = myWinery?.userId ?? user?.id;
   const isOwnWine = wineryId != null && myWineryId != null && Number(wineryId) === Number(myWineryId);
   const canReview = !isWineryViewer || isOwnWine || ownerMode;
 
@@ -471,6 +478,45 @@ export default function WineDetailView({
   const [draftName, setDraftName] = useState<string>(wine.name);
   const [draftType, setDraftType] = useState<EditorialWine['type']>(wine.type);
   const [draftDescription, setDraftDescription] = useState<string>(wine.description);
+  const [draftWineryId, setDraftWineryId] = useState<number | null>(rawWine?.wineryId ?? null);
+  const [draftWineryNameText, setDraftWineryNameText] = useState<string>(rawWine?.wineryNameText ?? '');
+  const [adminWineries, setAdminWineries] = useState<WineryResponseDto[]>([]);
+  const [isLoadingAdminWineries, setIsLoadingAdminWineries] = useState<boolean>(false);
+
+  const canEditWinery = Boolean(isEditing && !isNewMode && isRealWine && user?.role === 'Admin');
+
+  useEffect(() => {
+    if (!canEditWinery || adminWineries.length > 0 || typeof getWineries !== 'function') {
+      return;
+    }
+
+    let isMounted = true;
+    Promise.resolve().then(async () => {
+      if (!isMounted) return;
+      setIsLoadingAdminWineries(true);
+      try {
+        const collected: WineryResponseDto[] = [];
+        for (let page = 1; page <= 5; page += 1) {
+          const batch = await getWineries({ pageNumber: page, pageSize: 100 });
+          if (!Array.isArray(batch) || batch.length === 0) break;
+          collected.push(...batch);
+          if (batch.length < 100) break;
+        }
+        if (isMounted && collected.length > 0) {
+          const sorted = [...collected].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+          setAdminWineries(sorted);
+        }
+      } catch {
+        // Silencioso: el admin igualmente puede editar el nombre de bodega comunitaria o mantener la actual
+      } finally {
+        if (isMounted) setIsLoadingAdminWineries(false);
+      }
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [canEditWinery, adminWineries.length]);
 
   // Maridajes
   const [draftPairings, setDraftPairings] = useState<WineryWinePairingDto[]>(() =>
@@ -819,20 +865,41 @@ export default function WineDetailView({
 
     try {
       // 1. PUT /api/wines/{id} si cambió algo del vino
+      const initialWineryId = rawWine?.wineryId ?? null;
+      const initialWineryNameText = (rawWine?.wineryNameText ?? '').trim();
+      const trimmedDraftWineryNameText = draftWineryNameText.trim();
+      const wineryChanged =
+        canEditWinery &&
+        (draftWineryId !== initialWineryId ||
+          (draftWineryId == null && trimmedDraftWineryNameText !== initialWineryNameText));
+
       const wineChanged =
         draftName !== wine.name ||
         draftType !== wine.type ||
-        draftDescription !== wine.description;
+        draftDescription !== wine.description ||
+        wineryChanged;
 
       if (wineChanged) {
         try {
+          const effectiveWineryId = canEditWinery
+            ? draftWineryId ?? (initialWineryId != null ? null : undefined)
+            : (rawWine?.wineryId ?? undefined);
+
+          const effectiveWineryNameText = canEditWinery
+            ? draftWineryId != null
+              ? (draftWineryId === initialWineryId && rawWine?.wineryNameText
+                  ? rawWine.wineryNameText
+                  : null)
+              : trimmedDraftWineryNameText || null
+            : rawWine?.wineryNameText;
+
           await updateWine(numericWineId, {
             name: draftName.trim(),
             wineType: draftType,
             description: draftDescription.trim(),
             locationId: rawWine?.locationId ?? undefined,
-            wineryId: rawWine?.wineryId ?? undefined,
-            ...(rawWine?.wineryNameText ? { wineryNameText: rawWine.wineryNameText } : {}),
+            wineryId: effectiveWineryId,
+            ...(effectiveWineryNameText !== undefined ? { wineryNameText: effectiveWineryNameText } : {}),
           });
           savedSteps.push('vino');
         } catch (err: unknown) {
@@ -987,6 +1054,7 @@ export default function WineDetailView({
 
       showToast('¡Edición guardada exitosamente!');
       setIsEditing(false);
+      await reloadWineryCatalog();
       if (onReload) {
         await onReload();
       }
@@ -1187,6 +1255,7 @@ export default function WineDetailView({
         }
       }
 
+      await reloadWineryCatalog();
       navigate(`/bodega/vinos/${created.id}`, { replace: true });
     } catch (err: unknown) {
       const maybeAxios = err as {
@@ -1311,6 +1380,7 @@ export default function WineDetailView({
       }
 
       setConfirmAddVintage(null);
+      await reloadWineryCatalog();
       navigate(`/bodega/vinos/${confirmAddVintage.existingWineId}`, { replace: true });
     } catch (err: unknown) {
       const maybeAxios = err as { response?: { data?: { detail?: string } } };
@@ -1538,6 +1608,8 @@ export default function WineDetailView({
     setDraftName(wine.name);
     setDraftType(wine.type);
     setDraftDescription(wine.description);
+    setDraftWineryId(rawWine?.wineryId ?? null);
+    setDraftWineryNameText(rawWine?.wineryNameText ?? '');
     setDraftPairings(
       wine.pairings.map((p) => ({ id: Number(p.id), name: p.name, category: 'Other' }))
     );
@@ -1594,11 +1666,13 @@ export default function WineDetailView({
     }, 4500);
   };
 
-  // Estados y acciones para eliminación de vino y cosecha (ownerMode)
+  // Estados y acciones para eliminación / desvinculación de vino y cosecha (ownerMode)
   const [isDeleteWineOpen, setIsDeleteWineOpen] = useState(false);
   const [isDeletingWine, setIsDeletingWine] = useState(false);
   const [isDeleteVintageOpen, setIsDeleteVintageOpen] = useState(false);
   const [isDeletingVintage, setIsDeletingVintage] = useState(false);
+  const [isDetachVintageOpen, setIsDetachVintageOpen] = useState(false);
+  const [isDetachingVintage, setIsDetachingVintage] = useState(false);
 
   const handleConfirmDeleteWine = async () => {
     const wineIdNum = Number(wine.id);
@@ -1606,6 +1680,7 @@ export default function WineDetailView({
     setIsDeletingWine(true);
     try {
       await deleteWine(wineIdNum);
+      await reloadWineryCatalog();
       showToast('Vino eliminado exitosamente.');
       setIsDeleteWineOpen(false);
       navigate(ownerBackTo);
@@ -1637,6 +1712,7 @@ export default function WineDetailView({
       if (remaining.length > 0) {
         setSelectedVintageYear(remaining[0].year);
       }
+      await reloadWineryCatalog();
       if (onReload) {
         await onReload();
       }
@@ -1655,6 +1731,38 @@ export default function WineDetailView({
     }
   };
 
+  const handleConfirmDetachVintage = async () => {
+    const wineIdNum = Number(wine.id);
+    const vintageIdNum = Number(activeVintage.id);
+    if (isNaN(wineIdNum) || isNaN(vintageIdNum) || wineIdNum <= 0 || vintageIdNum <= 0) return;
+    setIsDetachingVintage(true);
+    try {
+      await detachWineVintage(wineIdNum, vintageIdNum);
+      showToast('Cosecha desvinculada de tu vino oficial.');
+      setIsDetachVintageOpen(false);
+      const remaining = wine.vintages.filter((v) => Number(v.id) !== vintageIdNum);
+      if (remaining.length > 0) {
+        setSelectedVintageYear(remaining[0].year);
+      }
+      await reloadWineryCatalog();
+      if (onReload) {
+        await onReload();
+      }
+    } catch (err: unknown) {
+      const maybeAxios = err as {
+        response?: { data?: { detail?: string; message?: string; title?: string } };
+      };
+      const errorMsg =
+        maybeAxios?.response?.data?.detail ||
+        maybeAxios?.response?.data?.message ||
+        maybeAxios?.response?.data?.title ||
+        getApiErrorMessage(err);
+      showToast(errorMsg);
+    } finally {
+      setIsDetachingVintage(false);
+    }
+  };
+
   const handleModerateActiveVintage = async (nextStatus: 'Approved' | 'Rejected') => {
     if (!ownerMode || !isRealWine || isModeratingVintage) return;
     const numericWineId = Number(wine.id);
@@ -1663,16 +1771,28 @@ export default function WineDetailView({
 
     setIsModeratingVintage(true);
     try {
-      await changeWineVintageStatus(numericWineId, numericVintageId, nextStatus);
-      setVintageStatusOverrides((prev) => ({
-        ...prev,
-        [String(activeVintage.id)]: nextStatus,
-      }));
-      showToast(
-        nextStatus === 'Approved'
-          ? `Aprobaste la cosecha ${activeVintage.year ?? ''}. Ya es visible al público.`
-          : `Rechazaste la cosecha ${activeVintage.year ?? ''}. No se mostrará al público.`,
-      );
+      const updated = await changeWineVintageStatus(numericWineId, numericVintageId, nextStatus);
+      const wasDetached = Boolean(updated?.wineId && updated.wineId !== numericWineId);
+      if (wasDetached) {
+        const remaining = wine.vintages.filter((v) => Number(v.id) !== numericVintageId);
+        if (remaining.length > 0) {
+          setSelectedVintageYear(remaining[0].year);
+        }
+        showToast(
+          `Rechazaste la cosecha ${activeVintage.year ?? ''} y se desvinculó de tu ficha oficial.`,
+        );
+      } else {
+        setVintageStatusOverrides((prev) => ({
+          ...prev,
+          [String(activeVintage.id)]: nextStatus,
+        }));
+        showToast(
+          nextStatus === 'Approved'
+            ? `Aprobaste la cosecha ${activeVintage.year ?? ''}. Ya es visible al público.`
+            : `Rechazaste la cosecha ${activeVintage.year ?? ''}. No se mostrará al público.`,
+        );
+      }
+      await reloadWineryCatalog();
       if (onReload) {
         await onReload();
       }
@@ -2102,43 +2222,72 @@ export default function WineDetailView({
                 </div>
 
                 {/* Estado de moderación de la añada activa y acciones de bodega */}
-                {!isEditing && (activeApprovalStatus === 'Pending' || activeApprovalStatus === 'Rejected') && (
-                  <Alert
-                    severity={activeApprovalStatus === 'Pending' ? 'warning' : 'error'}
-                    variant="outlined"
-                    sx={{ mt: 1.5 }}
-                  >
-                    <Stack spacing={1}>
-                      <Typography variant="caption" component="div">
-                        {activeApprovalStatus === 'Pending'
-                          ? 'Esta cosecha está en revisión y aún no es visible para el público.'
-                          : 'Esta cosecha fue rechazada y no es visible para el público.'}
-                      </Typography>
-                      {ownerMode && isRealWine && activeApprovalStatus === 'Pending' && (
-                        <Stack direction="row" spacing={1}>
-                          <Button
-                            size="small"
-                            variant="contained"
-                            color="success"
-                            disabled={isModeratingVintage}
-                            onClick={() => void handleModerateActiveVintage('Approved')}
-                          >
-                            Aprobar cosecha
-                          </Button>
-                          <Button
-                            size="small"
-                            variant="outlined"
-                            color="error"
-                            disabled={isModeratingVintage}
-                            onClick={() => void handleModerateActiveVintage('Rejected')}
-                          >
-                            Rechazar cosecha
-                          </Button>
-                        </Stack>
-                      )}
-                    </Stack>
-                  </Alert>
-                )}
+                {!isEditing && (activeApprovalStatus === 'Pending' || activeApprovalStatus === 'Rejected') && (() => {
+                  const isThirdPartyVintage = Boolean(
+                    wineryOwnerUserId &&
+                      activeVintage.uploadedByUserId &&
+                      activeVintage.uploadedByUserId !== wineryOwnerUserId,
+                  );
+                  const canDetachActiveVintage =
+                    ownerMode &&
+                    isRealWine &&
+                    wine.vintages.length > 1 &&
+                    (activeApprovalStatus === 'Rejected' ||
+                      (activeApprovalStatus === 'Pending' && isThirdPartyVintage));
+
+                  return (
+                    <Alert
+                      severity={activeApprovalStatus === 'Pending' ? 'warning' : 'error'}
+                      variant="outlined"
+                      sx={{ mt: 1.5 }}
+                    >
+                      <Stack spacing={1}>
+                        <Typography variant="caption" component="div">
+                          {activeApprovalStatus === 'Pending'
+                            ? 'Esta cosecha está en revisión y aún no es visible para el público.'
+                            : 'Esta cosecha fue rechazada y no es visible para el público.'}
+                        </Typography>
+                        {ownerMode && isRealWine && (activeApprovalStatus === 'Pending' || canDetachActiveVintage) && (
+                          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                            {activeApprovalStatus === 'Pending' && (
+                              <>
+                                <Button
+                                  size="small"
+                                  variant="contained"
+                                  color="success"
+                                  disabled={isModeratingVintage || isDetachingVintage}
+                                  onClick={() => void handleModerateActiveVintage('Approved')}
+                                >
+                                  Aprobar cosecha
+                                </Button>
+                                <Button
+                                  size="small"
+                                  variant="outlined"
+                                  color="error"
+                                  disabled={isModeratingVintage || isDetachingVintage}
+                                  onClick={() => void handleModerateActiveVintage('Rejected')}
+                                >
+                                  Rechazar cosecha
+                                </Button>
+                              </>
+                            )}
+                            {canDetachActiveVintage && (
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                color="warning"
+                                disabled={isDetachingVintage || isModeratingVintage}
+                                onClick={() => setIsDetachVintageOpen(true)}
+                              >
+                                Desvincular de mi vino
+                              </Button>
+                            )}
+                          </Stack>
+                        )}
+                      </Stack>
+                    </Alert>
+                  );
+                })()}
 
                 {/* Botón para eliminar la añada activa en ownerMode */}
                 {ownerMode && isRealWine && (
@@ -2276,28 +2425,135 @@ export default function WineDetailView({
                 </h1>
               )}
 
-              <p className="text-sm sm:text-base text-neutral-400 font-sans flex flex-wrap items-center gap-1.5">
-                <span>Elaborado por</span>
-                {wineryId ? (
-                  <Link
-                    to={`/bodegas/${wineryId}`}
-                    className="inline-flex items-center gap-1 text-amber-200 hover:text-amber-100 font-medium underline-offset-4 hover:underline transition-colors cursor-pointer group/winery-link"
-                  >
-                    <span>{wine.winery?.name || wine.wineryNameText}</span>
-                    <ArrowUpRight className="w-4 h-4 text-amber-300/80 group-hover/winery-link:translate-x-0.5 group-hover/winery-link:-translate-y-0.5 transition-transform" />
-                  </Link>
-                ) : (
-                  <span className="text-neutral-200 font-medium">{wine.winery?.name || wine.wineryNameText}</span>
-                )}
-                {wine.winery?.region && (
-                  <>
-                    <span className="text-neutral-600" aria-hidden="true">·</span>
-                    <span className="text-xs font-mono text-neutral-500">
-                      {wine.winery.region}
-                    </span>
-                  </>
-                )}
-              </p>
+              {canEditWinery ? (
+                <Box
+                  sx={{
+                    mt: 1.5,
+                    p: 2,
+                    borderRadius: 2,
+                    bgcolor: 'rgba(255, 255, 255, 0.03)',
+                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                  }}
+                >
+                  <Stack spacing={1.5}>
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        fontFamily: 'monospace',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.08em',
+                        color: '#a3a3a3',
+                        fontWeight: 600,
+                      }}
+                    >
+                      Bodega elaboradora (Admin)
+                    </Typography>
+
+                    <Select
+                      size="small"
+                      fullWidth
+                      displayEmpty
+                      value={draftWineryId != null ? String(draftWineryId) : ''}
+                      onChange={(e) => {
+                        const rawVal = e.target.value;
+                        if (!rawVal) {
+                          setDraftWineryId(null);
+                        } else {
+                          setDraftWineryId(Number(rawVal));
+                        }
+                      }}
+                      inputProps={{ 'aria-label': 'Seleccionar bodega oficial' }}
+                      MenuProps={{
+                        slotProps: {
+                          paper: {
+                            sx: {
+                              bgcolor: '#141418',
+                              border: '1px solid rgba(255,255,255,0.12)',
+                              color: '#e5e5e5',
+                              maxHeight: 280,
+                            },
+                          },
+                        },
+                      }}
+                      sx={{
+                        fontSize: '0.875rem',
+                        color: '#f5f5f5',
+                        bgcolor: '#121015',
+                        '& .MuiOutlinedInput-notchedOutline': {
+                          borderColor: 'rgba(255,255,255,0.14)',
+                        },
+                        '&:hover .MuiOutlinedInput-notchedOutline': {
+                          borderColor: 'rgba(244, 63, 94, 0.45)',
+                        },
+                        '& .MuiSvgIcon-root': { color: '#a3a3a3' },
+                      }}
+                    >
+                      <MenuItem value="">
+                        Sin bodega oficial (vino comunitario)
+                      </MenuItem>
+                      {draftWineryId != null &&
+                        !adminWineries.some((w) => w.id === draftWineryId) && (
+                          <MenuItem value={String(draftWineryId)}>
+                            {wine.winery?.name || rawWine?.wineryNameText || `Bodega #${draftWineryId}`}
+                          </MenuItem>
+                        )}
+                      {adminWineries.map((w) => (
+                        <MenuItem key={w.id} value={String(w.id)}>
+                          {w.status !== 'Approved'
+                            ? `${w.name} (${w.status === 'Pending' ? 'En revisión' : 'Rechazada'})`
+                            : w.name}
+                        </MenuItem>
+                      ))}
+                    </Select>
+
+                    {draftWineryId == null ? (
+                      <TextField
+                        size="small"
+                        fullWidth
+                        label="Nombre de bodega (texto comunitario)"
+                        placeholder="Ej.: Finca Artesanal Sur"
+                        value={draftWineryNameText}
+                        onChange={(e) => setDraftWineryNameText(e.target.value)}
+                        slotProps={{
+                          htmlInput: {
+                            maxLength: 150,
+                            'aria-label': 'Nombre de bodega comunitaria',
+                          },
+                        }}
+                      />
+                    ) : (
+                      <FormHelperText sx={{ color: '#fcd34d', mx: 0 }}>
+                        {isLoadingAdminWineries
+                          ? 'Cargando bodegas...'
+                          : 'Este vino quedará vinculado como etiqueta oficial de la bodega seleccionada.'}
+                      </FormHelperText>
+                    )}
+                  </Stack>
+                </Box>
+              ) : (
+                <p className="text-sm sm:text-base text-neutral-400 font-sans flex flex-wrap items-center gap-1.5">
+                  <span>Elaborado por</span>
+                  {wineryId ? (
+                    <Link
+                      to={`/bodegas/${wineryId}`}
+                      className="inline-flex items-center gap-1 text-amber-200 hover:text-amber-100 font-medium underline-offset-4 hover:underline transition-colors cursor-pointer group/winery-link"
+                    >
+                      <span>{wine.winery?.name || wine.wineryNameText}</span>
+                      <ArrowUpRight className="w-4 h-4 text-amber-300/80 group-hover/winery-link:translate-x-0.5 group-hover/winery-link:-translate-y-0.5 transition-transform" />
+                    </Link>
+                  ) : (
+                    <span className="text-neutral-200 font-medium">{wine.winery?.name || wine.wineryNameText}</span>
+                  )}
+                  {wine.winery?.region && (
+                    <>
+                      <span className="text-neutral-600" aria-hidden="true">·</span>
+                      <span className="text-xs font-mono text-neutral-500">
+                        {wine.winery.region}
+                      </span>
+                    </>
+                  )}
+                </p>
+              )}
             </header>
 
             {/* Tira de Especificaciones Técnicas */}
@@ -3046,8 +3302,8 @@ export default function WineDetailView({
               </div>
             )}
 
-            {/* Barra de Acciones en el flujo del formulario (debajo de Maridajes sugeridos) */}
-            {((ownerMode && isRealWine) || isNewMode) && (
+            {/* Barra de Acciones en el flujo del formulario en modo lectura/edición (debajo de Maridajes sugeridos) */}
+            {ownerMode && isRealWine && !isNewMode && (
               <div className="space-y-3">
                 <WineEditBar
                   isEditing={isEditing}
@@ -3056,36 +3312,19 @@ export default function WineDetailView({
                   onStartEdit={handleStartEdit}
                   onCancelEdit={handleCancelEdit}
                   onSaveEdit={handleSaveEdit}
-                  isNewMode={isNewMode}
-                  onPublish={() => {
-                    if (onPublishNewWine) {
-                      return onPublishNewWine({
-                        wine: {
-                          ...wine,
-                          name: draftName,
-                          type: draftType,
-                          description: draftDescription,
-                        },
-                        firstVintage: activeVintageDraft,
-                        pairings: draftPairings,
-                      });
-                    }
-                    return handlePublish();
-                  }}
+                  isNewMode={false}
                 />
 
-                {ownerMode && isRealWine && !isNewMode && (
-                  <div className="flex justify-end pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setIsDeleteWineOpen(true)}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-rose-900/60 bg-rose-950/40 text-rose-300 hover:bg-rose-900/60 text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                      <span>Eliminar vino</span>
-                    </button>
-                  </div>
-                )}
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsDeleteWineOpen(true)}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-rose-900/60 bg-rose-950/40 text-rose-300 hover:bg-rose-900/60 text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span>Eliminar vino</span>
+                  </button>
+                </div>
               </div>
             )}
 
@@ -3112,6 +3351,36 @@ export default function WineDetailView({
             </p>
           )}
         </section>
+
+        {/* Barra de Publicación al final del formulario en modo alta (/bodega/vinos/nuevo) */}
+        {isNewMode && (
+          <div className="pt-4">
+            <WineEditBar
+              isEditing={isEditing}
+              isSaving={isSaving}
+              hasChanges={hasChanges}
+              onStartEdit={handleStartEdit}
+              onCancelEdit={handleCancelEdit}
+              onSaveEdit={handleSaveEdit}
+              isNewMode={true}
+              onPublish={() => {
+                if (onPublishNewWine) {
+                  return onPublishNewWine({
+                    wine: {
+                      ...wine,
+                      name: draftName,
+                      type: draftType,
+                      description: draftDescription,
+                    },
+                    firstVintage: activeVintageDraft,
+                    pairings: draftPairings,
+                  });
+                }
+                return handlePublish();
+              }}
+            />
+          </div>
+        )}
 
         {/* 3. SECCIÓN ANCHO COMPLETO: Reseñas de la Comunidad (2 Columnas Equilibradas) */}
         {!isNewMode && (
@@ -3900,6 +4169,19 @@ export default function WineDetailView({
               onConfirm={() => void handleConfirmDeleteVintage()}
               onCancel={() => {
                 if (!isDeletingVintage) setIsDeleteVintageOpen(false);
+              }}
+            />
+
+            <ConfirmDialog
+              open={isDetachVintageOpen}
+              title="¿Desvincular cosecha de tu vino?"
+              message={`La añada ${activeVintage.year || ''} de "${wine.name}" se separará como un vino comunitario independiente. Tu etiqueta oficial quedará limpia y los usuarios conservarán sus botellas y reseñas intactas.`}
+              confirmLabel="Desvincular"
+              tone="default"
+              isLoading={isDetachingVintage}
+              onConfirm={() => void handleConfirmDetachVintage()}
+              onCancel={() => {
+                if (!isDetachingVintage) setIsDetachVintageOpen(false);
               }}
             />
           </>

@@ -24,7 +24,7 @@ describe('AdminRoutes & AdminLayout access control', () => {
     vi.clearAllMocks();
   });
 
-  it('permite el acceso a un usuario con rol Admin, muestra los 10 enlaces en orden y sin badge Admin en el logo', () => {
+  it('permite el acceso a un usuario con rol Admin, muestra los 9 enlaces en orden (sin Ciudades) y sin badge Admin en el logo', () => {
     mockUseAuth.mockReturnValue({
       user: {
         id: 1,
@@ -60,7 +60,7 @@ describe('AdminRoutes & AdminLayout access control', () => {
 
     const nav = screen.getByRole('navigation', { name: /navegación del panel de administración/i });
     const navLinks = within(nav).getAllByRole('link');
-    expect(navLinks).toHaveLength(10);
+    expect(navLinks).toHaveLength(9);
     expect(navLinks.map((link) => link.textContent?.trim())).toEqual([
       'Inicio',
       'Bodegas',
@@ -70,7 +70,6 @@ describe('AdminRoutes & AdminLayout access control', () => {
       'Usuarios',
       'Uvas',
       'Maridajes',
-      'Ciudades',
       'Auditoría',
     ]);
 

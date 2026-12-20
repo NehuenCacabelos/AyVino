@@ -3,7 +3,6 @@ import { NavLink, Link, Outlet, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Building2,
-  MapPin,
   Wine,
   Users,
   Grape,
@@ -31,7 +30,6 @@ const adminNavLinks = [
   { label: 'Usuarios', to: '/admin/usuarios', end: false, icon: Users },
   { label: 'Uvas', to: '/admin/uvas', end: false, icon: Grape },
   { label: 'Maridajes', to: '/admin/maridajes', end: false, icon: UtensilsCrossed },
-  { label: 'Ciudades', to: '/admin/ciudades', end: false, icon: MapPin },
   { label: 'Auditoría', to: '/admin/auditoria', end: false, icon: History },
 ];
 
