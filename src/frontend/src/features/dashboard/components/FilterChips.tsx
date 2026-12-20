@@ -18,7 +18,9 @@ interface FilterChipsProps {
   activeChip?: string;
   onSelectChip?: (chip: string) => void;
   minRating?: number | null;
+  maxRating?: number | null;
   onSelectMinRating?: (minRating: number | null) => void;
+  onSelectRatingRange?: (minRating: number | null, maxRating: number | null) => void;
 }
 
 /**
@@ -30,13 +32,20 @@ export default function FilterChips({
   activeChip = 'Todos',
   onSelectChip,
   minRating = null,
+  maxRating = null,
   onSelectMinRating,
+  onSelectRatingRange,
 }: FilterChipsProps) {
   const [ratingAnchorEl, setRatingAnchorEl] = useState<HTMLElement | null>(null);
   const isRatingMenuOpen = Boolean(ratingAnchorEl);
-  const isRatingActive = minRating !== null;
+  const isRatingActive = minRating !== null || maxRating !== null;
 
-  const ratingLabel = isRatingActive ? `${minRating.toFixed(1)}+` : 'Puntaje';
+  const ratingLabel =
+    minRating !== null
+      ? `${minRating.toFixed(1)}+`
+      : maxRating !== null
+        ? `≤ ${maxRating.toFixed(1)}`
+        : 'Puntaje';
 
   const handleOpenRatingMenu = (event: MouseEvent<HTMLElement>) => {
     setRatingAnchorEl(event.currentTarget);
@@ -46,8 +55,12 @@ export default function FilterChips({
     setRatingAnchorEl(null);
   };
 
-  const handlePickRating = (value: number | null) => {
-    onSelectMinRating?.(value);
+  const handlePickRating = (nextMin: number | null, nextMax: number | null) => {
+    if (onSelectRatingRange) {
+      onSelectRatingRange(nextMin, nextMax);
+    } else {
+      onSelectMinRating?.(nextMin);
+    }
     handleCloseRatingMenu();
   };
 
@@ -211,12 +224,12 @@ export default function FilterChips({
             }}
           >
             {RATING_FILTER_OPTIONS.map((option) => {
-              const selected = minRating === option.value;
+              const selected = minRating === option.minRating && maxRating === option.maxRating;
               return (
                 <MenuItem
                   key={option.label}
                   selected={selected}
-                  onClick={() => handlePickRating(option.value)}
+                  onClick={() => handlePickRating(option.minRating, option.maxRating)}
                   sx={{
                     fontSize: '0.8rem',
                     py: 1,
@@ -231,7 +244,9 @@ export default function FilterChips({
                 >
                   <ListItemText
                     primary={option.label}
-                    primaryTypographyProps={{ fontSize: '0.8rem', fontWeight: selected ? 600 : 400 }}
+                    slotProps={{
+                      primary: { fontSize: '0.8rem', fontWeight: selected ? 600 : 400 },
+                    }}
                   />
                   {selected && <CheckRoundedIcon sx={{ fontSize: 16, ml: 1.5, color: '#fecdd3' }} />}
                 </MenuItem>

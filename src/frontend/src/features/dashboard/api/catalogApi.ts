@@ -45,6 +45,7 @@ export interface CatalogSearchParams {
   stateId?: number;
   wineryId?: number;
   minRating?: number;
+  maxRating?: number;
   pageNumber?: number;
   pageSize?: number;
 }
@@ -193,6 +194,7 @@ export async function searchCatalogWines(
       stateId: params.stateId,
       wineryId: params.wineryId,
       minRating: params.minRating,
+      maxRating: params.maxRating,
       pageNumber: params.pageNumber ?? 1,
       pageSize: params.pageSize ?? 24,
     },

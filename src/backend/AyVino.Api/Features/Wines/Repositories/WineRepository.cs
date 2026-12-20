@@ -701,6 +701,7 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         AND (@WineryId IS NULL OR w.winery_id = @WineryId)
         AND (@SourceType IS NULL OR w.source_type = @SourceType)
         AND (@MinRating IS NULL OR (w.review_count > 0 AND ROUND((w.rating_sum / w.review_count), 1) >= @MinRating))
+        AND (@MaxRating IS NULL OR (w.review_count > 0 AND ROUND((w.rating_sum / w.review_count), 1) <= @MaxRating))
         AND (@Year IS NULL OR EXISTS (
                 SELECT 1 FROM wine_vintages wv WHERE wv.wine_id = w.id AND wv.year = @Year
                 AND (@IsAdmin = TRUE
@@ -792,7 +793,8 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         int? wineryId,
         SourceType? origin,
         decimal? minRating,
-        out bool hasOtherSearchTerms)
+        out bool hasOtherSearchTerms,
+        decimal? maxRating = null)
     {
         var (searchKey, searchYear, searchWineType, isTooShort) = ParseFreeTextSearch(search);
         if (isTooShort)
@@ -824,6 +826,7 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         parameters.Add("WineryId", wineryId, DbType.Int32);
         parameters.Add("SourceType", origin.HasValue ? (int)origin.Value : null, DbType.Int32);
         parameters.Add("MinRating", minRating, DbType.Decimal);
+        parameters.Add("MaxRating", maxRating, DbType.Decimal);
         parameters.Add("CurrentUserId", currentUserId, DbType.Int32);
         parameters.Add("IsAdmin", isAdmin, DbType.Boolean);
         parameters.Add("HasSearchTerm", hasSearchTerm, DbType.Boolean);
@@ -862,7 +865,7 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         int? wineryId,
         SourceType? origin,
         CancellationToken ct = default) =>
-        SearchCatalogAsync(search, name, winery, year, wineType, pageNumber, pageSize, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, null, ct);
+        SearchCatalogAsync(search, name, winery, year, wineType, pageNumber, pageSize, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, null, ct: ct);
 
     public async Task<IEnumerable<CatalogWineItemDto>> SearchCatalogAsync(
         string? search,
@@ -879,10 +882,11 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         int? wineryId,
         SourceType? origin,
         decimal? minRating,
+        decimal? maxRating = null,
         CancellationToken ct = default)
     {
         var parameters = BuildCatalogSearchParameters(
-            search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, minRating, out _);
+            search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, minRating, out _, maxRating);
         if (parameters is null)
         {
             return [];
@@ -1040,7 +1044,7 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         int? wineryId,
         SourceType? origin,
         CancellationToken ct = default) =>
-        CountSearchCatalogAsync(search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, null, ct);
+        CountSearchCatalogAsync(search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, null, ct: ct);
 
     public async Task<int> CountSearchCatalogAsync(
         string? search,
@@ -1055,10 +1059,11 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         int? wineryId,
         SourceType? origin,
         decimal? minRating,
+        decimal? maxRating = null,
         CancellationToken ct = default)
     {
         var parameters = BuildCatalogSearchParameters(
-            search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, minRating, out _);
+            search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, minRating, out _, maxRating);
         if (parameters is null)
         {
             return 0;

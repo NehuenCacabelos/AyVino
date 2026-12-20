@@ -71,10 +71,10 @@ public static class WineEndpoints
             .WithName("ClaimWines")
             .WithSummary("Links unclaimed community wine labels to a registered winery.");
 
-        group.MapGet("/search", async (HttpResponse response, string? search, string? name, string? winery, int? year, string? wineType, int? grapeId, int? stateId, int? wineryId, string? origin, decimal? minRating, int? pageNumber, int? pageSize, ClaimsPrincipal? user, IWineService service, CancellationToken ct) =>
+        group.MapGet("/search", async (HttpResponse response, string? search, string? name, string? winery, int? year, string? wineType, int? grapeId, int? stateId, int? wineryId, string? origin, decimal? minRating, decimal? maxRating, int? pageNumber, int? pageSize, ClaimsPrincipal? user, IWineService service, CancellationToken ct) =>
         {
-            var result = minRating.HasValue
-                ? await service.SearchCatalogPagedAsync(search, name, winery, year, wineType, pageNumber.GetValueOrDefault(1), pageSize.GetValueOrDefault(12), user.GetActorOrNull(), grapeId, stateId, wineryId, origin, minRating, ct)
+            var result = minRating.HasValue || maxRating.HasValue
+                ? await service.SearchCatalogPagedAsync(search, name, winery, year, wineType, pageNumber.GetValueOrDefault(1), pageSize.GetValueOrDefault(12), user.GetActorOrNull(), grapeId, stateId, wineryId, origin, minRating, maxRating, ct)
                 : await service.SearchCatalogPagedAsync(search, name, winery, year, wineType, pageNumber.GetValueOrDefault(1), pageSize.GetValueOrDefault(12), user.GetActorOrNull(), grapeId, stateId, wineryId, origin, ct);
             return response.OkWithTotalCount(result.Items, result.TotalCount);
         })

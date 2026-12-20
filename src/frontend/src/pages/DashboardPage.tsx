@@ -123,6 +123,7 @@ export default function DashboardPage() {
 
   const activeChip = searchParams.get('chip') || 'Todos';
   const minRating = parseRatingParam(searchParams.get('rating'));
+  const maxRating = parseRatingParam(searchParams.get('maxRating'));
   const urlPage = parsePositivePageParam(searchParams.get('page'));
 
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') ?? '');
@@ -182,7 +183,7 @@ export default function DashboardPage() {
   const effectiveQuery = searchQuery.trim();
   const debouncedQuery = useDebounce(effectiveQuery, 350);
   const isSearching = effectiveQuery.length > 0;
-  const isFiltering = isSearching || activeChip !== 'Todos' || minRating !== null;
+  const isFiltering = isSearching || activeChip !== 'Todos' || minRating !== null || maxRating !== null;
   const displayName = user?.username ? user.username.split(' ')[0] : 'Nehuen';
 
   const [reloadKey, setReloadKey] = useState(0);
@@ -304,7 +305,8 @@ export default function DashboardPage() {
             search: debouncedQuery || undefined,
             wineType: wineTypeParam,
             minRating: minRating ?? undefined,
-            pageSize: 48,
+            maxRating: maxRating ?? undefined,
+            pageSize: 100,
           },
           controller.signal,
         );
@@ -333,7 +335,7 @@ export default function DashboardPage() {
       isMounted = false;
       controller.abort();
     };
-  }, [isFiltering, debouncedQuery, activeChip, minRating, reloadKey]);
+  }, [isFiltering, debouncedQuery, activeChip, minRating, maxRating, reloadKey]);
 
   const handleRetry = () => {
     setIsLoading(true);
@@ -446,6 +448,9 @@ export default function DashboardPage() {
         if (minRating !== null && wine.rating < minRating) {
           return false;
         }
+        if (maxRating !== null && (wine.rating <= 0 || wine.rating > maxRating)) {
+          return false;
+        }
 
         if (activeChip === 'Todos') return true;
 
@@ -490,7 +495,7 @@ export default function DashboardPage() {
         ...wine,
         isFavorite: favoriteWineIds.has(Number(wine.id)),
       }));
-  }, [catalogWines, activeChip, minRating, favoriteWineIds]);
+  }, [catalogWines, activeChip, minRating, maxRating, favoriteWineIds]);
 
   // Bloques del feed en reposo derivados desde la página visitada en caché con estado de favoritos
   const currentFeedBlocks = cachedCurrentFeedPage ?? [];
@@ -548,19 +553,19 @@ export default function DashboardPage() {
     return Array.from(grouped.values());
   }, [filteredWines]);
 
-  // Bodegas coincidentes al buscar por texto cuyo término coincide con el nombre de una bodega
+  // Bodegas coincidentes al buscar por texto cuyo término coincide con el nombre de una bodega interactiva
   const matchedWineries = useMemo<WineryGroup[]>(() => {
     if (!isSearching) return [];
     const queryNorm = normalizeFilterLabel(effectiveQuery);
     if (queryNorm.length < 2) return [];
 
-    return wineryGroups.filter((group) =>
-      normalizeFilterLabel(group.name).includes(queryNorm),
+    return wineryGroups.filter(
+      (group) => group.wineryId != null && normalizeFilterLabel(group.name).includes(queryNorm),
     );
   }, [isSearching, effectiveQuery, wineryGroups]);
 
-  // Paginación de vinos sueltos en modo búsqueda / filtro activo (sincronizada con ?page=)
-  const WINES_PER_SEARCH_PAGE = 24;
+  // Paginación de vinos sueltos en modo búsqueda / filtro activo (4 filas x 4 columnas = 16 vinos)
+  const WINES_PER_SEARCH_PAGE = 16;
   const totalPages = Math.max(1, Math.ceil(filteredWines.length / WINES_PER_SEARCH_PAGE));
   const safePage = Math.min(urlPage, totalPages);
 
@@ -625,8 +630,8 @@ export default function DashboardPage() {
     [activeChip, setSearchParams],
   );
 
-  const handleMinRatingSelect = useCallback(
-    (nextMinRating: number | null) => {
+  const handleRatingRangeSelect = useCallback(
+    (nextMinRating: number | null, nextMaxRating: number | null) => {
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -634,6 +639,11 @@ export default function DashboardPage() {
             next.set('rating', String(nextMinRating));
           } else {
             next.delete('rating');
+          }
+          if (nextMaxRating !== null) {
+            next.set('maxRating', String(nextMaxRating));
+          } else {
+            next.delete('maxRating');
           }
           next.delete('page');
           return next;
@@ -844,7 +854,8 @@ export default function DashboardPage() {
               activeChip={activeChip}
               onSelectChip={handleChipSelect}
               minRating={minRating}
-              onSelectMinRating={handleMinRatingSelect}
+              maxRating={maxRating}
+              onSelectRatingRange={handleRatingRangeSelect}
             />
           </Box>
         </Box>
@@ -1046,6 +1057,7 @@ export default function DashboardPage() {
                     {effectiveQuery ? ` para «${effectiveQuery}»` : ''}
                     {activeChip !== 'Todos' ? ` · ${activeChip}` : ''}
                     {minRating !== null ? ` · ★ ${minRating.toFixed(1)}+` : ''}
+                    {maxRating !== null ? ` · ★ ≤ ${maxRating.toFixed(1)}` : ''}
                   </Typography>
                 </Stack>
 
@@ -1097,8 +1109,7 @@ export default function DashboardPage() {
                               {winery.name}
                             </Typography>
                             <Typography variant="caption" noWrap sx={{ color: '#a8a29e', display: 'block' }}>
-                              {winery.region} · {winery.wines.length}{' '}
-                              {winery.wines.length === 1 ? 'etiqueta' : 'etiquetas'}
+                              {winery.region}
                             </Typography>
                           </Box>
 

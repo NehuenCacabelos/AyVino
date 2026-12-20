@@ -307,25 +307,30 @@ public class WineService(
         SearchCatalogPagedAsync(search, name, winery, year, wineType, pageNumber, pageSize, actor, grapeId, stateId, wineryId, null, ct);
 
     public Task<PagedResult<CatalogWineItemDto>> SearchCatalogPagedAsync(string? search, string? name, string? winery, int? year, string? wineType, int pageNumber, int pageSize, Actor? actor, int? grapeId, int? stateId, int? wineryId, string? origin, CancellationToken ct = default) =>
-        SearchCatalogPagedAsync(search, name, winery, year, wineType, pageNumber, pageSize, actor, grapeId, stateId, wineryId, origin, null, ct);
+        SearchCatalogPagedAsync(search, name, winery, year, wineType, pageNumber, pageSize, actor, grapeId, stateId, wineryId, origin, null, ct: ct);
 
-    public async Task<PagedResult<CatalogWineItemDto>> SearchCatalogPagedAsync(string? search, string? name, string? winery, int? year, string? wineType, int pageNumber, int pageSize, Actor? actor, int? grapeId, int? stateId, int? wineryId, string? origin, decimal? minRating, CancellationToken ct = default)
+    public async Task<PagedResult<CatalogWineItemDto>> SearchCatalogPagedAsync(string? search, string? name, string? winery, int? year, string? wineType, int pageNumber, int pageSize, Actor? actor, int? grapeId, int? stateId, int? wineryId, string? origin, decimal? minRating, decimal? maxRating = null, CancellationToken ct = default)
     {
         if (minRating is < 0 or > 5)
         {
             throw new ValidationException("minRating debe estar entre 0 y 5.");
         }
+        if (maxRating is < 0 or > 5)
+        {
+            throw new ValidationException("maxRating debe estar entre 0 y 5.");
+        }
 
         var parsedType = ValidateAndParseCatalogSearch(pageNumber, pageSize, wineType);
         var parsedOrigin = ParseOrigin(origin);
         var isAdmin = actor?.IsAdmin == true;
-        var items = minRating.HasValue
-            ? await wineRepository.SearchCatalogAsync(search, name, winery, year, parsedType, pageNumber, pageSize, actor?.UserId, isAdmin, grapeId, stateId, wineryId, parsedOrigin, minRating, ct)
+        var useRatingFilter = minRating.HasValue || maxRating.HasValue;
+        var items = useRatingFilter
+            ? await wineRepository.SearchCatalogAsync(search, name, winery, year, parsedType, pageNumber, pageSize, actor?.UserId, isAdmin, grapeId, stateId, wineryId, parsedOrigin, minRating, maxRating, ct)
             : parsedOrigin.HasValue
                 ? await wineRepository.SearchCatalogAsync(search, name, winery, year, parsedType, pageNumber, pageSize, actor?.UserId, isAdmin, grapeId, stateId, wineryId, parsedOrigin, ct)
                 : await wineRepository.SearchCatalogAsync(search, name, winery, year, parsedType, pageNumber, pageSize, actor?.UserId, isAdmin, grapeId, stateId, wineryId, ct);
-        var totalCount = minRating.HasValue
-            ? await wineRepository.CountSearchCatalogAsync(search, name, winery, year, parsedType, actor?.UserId, isAdmin, grapeId, stateId, wineryId, parsedOrigin, minRating, ct)
+        var totalCount = useRatingFilter
+            ? await wineRepository.CountSearchCatalogAsync(search, name, winery, year, parsedType, actor?.UserId, isAdmin, grapeId, stateId, wineryId, parsedOrigin, minRating, maxRating, ct)
             : parsedOrigin.HasValue
                 ? await wineRepository.CountSearchCatalogAsync(search, name, winery, year, parsedType, actor?.UserId, isAdmin, grapeId, stateId, wineryId, parsedOrigin, ct)
                 : await wineRepository.CountSearchCatalogAsync(search, name, winery, year, parsedType, actor?.UserId, isAdmin, grapeId, stateId, wineryId, ct);

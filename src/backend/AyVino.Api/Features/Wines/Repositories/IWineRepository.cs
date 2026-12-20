@@ -83,6 +83,7 @@ public interface IWineRepository
         int? wineryId,
         SourceType? origin,
         decimal? minRating,
+        decimal? maxRating = null,
         CancellationToken ct = default) =>
         SearchCatalogAsync(search, name, winery, year, wineType, pageNumber, pageSize, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, ct);
 
@@ -127,6 +128,7 @@ public interface IWineRepository
         int? wineryId,
         SourceType? origin,
         decimal? minRating,
+        decimal? maxRating = null,
         CancellationToken ct = default) =>
         CountSearchCatalogAsync(search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, ct);
 
