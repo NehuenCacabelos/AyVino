@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import WineryWineDetailPage from '@/pages/WineryWineDetailPage';
 import * as wineryModule from '@/features/winery';
@@ -171,6 +171,53 @@ describe('WineryWineDetailPage (ownerMode)', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 2, name: /Etiqueta no encontrada/i })).toBeInTheDocument();
+    });
+  });
+
+  it('muestra estado "En revisión" y permite aprobar o rechazar una cosecha pendiente en ownerMode', async () => {
+    vi.mocked(wineApi.getWineVintages).mockResolvedValue([
+      ...mockOwnerVintages,
+      {
+        id: 202,
+        wineId: 101,
+        year: 2024,
+        alcoholContent: null,
+        servingTemperature: null,
+        agingAdvice: null,
+        imageId: null,
+        approvalStatus: 'Pending',
+        uploadedByUserId: 99,
+        registerDate: '2026-12-19T12:00:00Z',
+        averageRating: null,
+        reviewCount: 0,
+        grapes: [],
+      },
+    ]);
+    vi.mocked(wineApi.changeWineVintageStatus).mockResolvedValue({
+      ...mockOwnerVintages[0],
+      id: 202,
+      year: 2024,
+      approvalStatus: 'Approved',
+    });
+
+    renderComponent('101');
+
+    await waitFor(() => {
+      expect(screen.getByText('2024')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /2024/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Esta cosecha está en revisión y aún no es visible para el público/i),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aprobar cosecha' }));
+
+    await waitFor(() => {
+      expect(wineApi.changeWineVintageStatus).toHaveBeenCalledWith(101, 202, 'Approved');
     });
   });
 });

@@ -1,6 +1,7 @@
 using AyVino.Api.Common.Exceptions;
 using AyVino.Api.Common.Models;
 using AyVino.Api.Common.Security;
+using AyVino.Api.Common.Text;
 using AyVino.Api.Features.Grapes.Repositories;
 using AyVino.Api.Features.Locations.Repositories;
 using AyVino.Api.Features.Wineries.Enums;
@@ -66,6 +67,12 @@ public class WineService(
 
     public async Task<WineResponseDto> CreateAsync(CreateWineRequestDto dto, Actor actor, CancellationToken ct = default)
     {
+        dto = dto with
+        {
+            Name = TextNormalizer.ToTitleCase(dto.Name),
+            WineryNameText = TextNormalizer.ToTitleCaseOrNull(dto.WineryNameText)
+        };
+
         var wineType = await ValidateLabelAsync(dto.Name, dto.WineType, dto.WineryId, dto.LocationId, ct);
 
         ApprovalStatus approvalStatus;
@@ -91,7 +98,11 @@ public class WineService(
             approvalStatus = ApprovalStatus.Pending;
         }
 
-        await ValidateGrapesAsync(dto.FirstVintage.Grapes, ct);
+        if (dto.WineryId.HasValue)
+            ValidateOfficialFirstVintage(dto.FirstVintage);
+
+        WineVintageService.ValidateServingTemperatureRange(dto.FirstVintage.ServingTemperature, dto.FirstVintage.ServingTemperatureMax);
+        await ValidateGrapesAsync(dto.FirstVintage.Grapes, requireExactSum100: dto.WineryId.HasValue, ct);
         var grapes = ToWineGrapes(dto.FirstVintage.Grapes);
         var sourceType = dto.WineryId.HasValue ? SourceType.Official : SourceType.Community;
 
@@ -122,6 +133,12 @@ public class WineService(
             if (dto.WineryId != existing.WineryId)
                 throw new ForbiddenException("Solo un administrador puede cambiar la bodega de un vino.");
         }
+
+        dto = dto with
+        {
+            Name = TextNormalizer.ToTitleCase(dto.Name),
+            WineryNameText = TextNormalizer.ToTitleCaseOrNull(dto.WineryNameText)
+        };
 
         var wineType = await ValidateLabelAsync(dto.Name, dto.WineType, dto.WineryId, dto.LocationId, ct);
         var sourceType = dto.WineryId.HasValue ? SourceType.Official : SourceType.Community;
@@ -234,7 +251,20 @@ public class WineService(
         return parsedType;
     }
 
-    private async Task ValidateGrapesAsync(List<WineGrapeRequestDto>? grapes, CancellationToken ct)
+    // Exige año y al menos una uva únicamente para altas oficiales de bodega; el alta comunitaria conserva campos opcionales.
+    private static void ValidateOfficialFirstVintage(CreateWineVintageRequestDto firstVintage)
+    {
+        if (!firstVintage.Year.HasValue)
+            throw new ValidationException("El año de la primera cosecha es obligatorio para vinos oficiales.");
+
+        if (firstVintage.Year.Value is < 1800 or > 2100)
+            throw new ValidationException("El año de la primera cosecha debe estar entre 1800 y 2100.");
+
+        if (firstVintage.Grapes is not { Count: > 0 })
+            throw new ValidationException("Debe indicar al menos una uva para vinos oficiales.");
+    }
+
+    private async Task ValidateGrapesAsync(List<WineGrapeRequestDto>? grapes, bool requireExactSum100, CancellationToken ct)
     {
         if (grapes is not { Count: > 0 }) return;
 
@@ -250,8 +280,15 @@ public class WineService(
         }
 
         var total = grapes.Sum(g => g.Percentage ?? 0);
-        if (total > 100)
+        if (requireExactSum100)
+        {
+            if (Math.Abs(total - 100m) > 0.01m)
+                throw new ValidationException("La suma de los porcentajes de las uvas debe ser 100% para vinos oficiales.");
+        }
+        else if (total > 100)
+        {
             throw new ValidationException("The sum of the grape percentages cannot exceed 100%.");
+        }
     }
 
     public async Task<IEnumerable<WineResponseDto>> SearchAsync(string? name, string? winery, int? year, string? wineType, int pageNumber, int pageSize, Actor? actor = null, CancellationToken ct = default)
@@ -282,17 +319,34 @@ public class WineService(
     public Task<PagedResult<CatalogWineItemDto>> SearchCatalogPagedAsync(string? search, string? name, string? winery, int? year, string? wineType, int pageNumber, int pageSize, Actor? actor = null, int? grapeId = null, int? stateId = null, int? wineryId = null, CancellationToken ct = default) =>
         SearchCatalogPagedAsync(search, name, winery, year, wineType, pageNumber, pageSize, actor, grapeId, stateId, wineryId, null, ct);
 
-    public async Task<PagedResult<CatalogWineItemDto>> SearchCatalogPagedAsync(string? search, string? name, string? winery, int? year, string? wineType, int pageNumber, int pageSize, Actor? actor, int? grapeId, int? stateId, int? wineryId, string? origin, CancellationToken ct = default)
+    public Task<PagedResult<CatalogWineItemDto>> SearchCatalogPagedAsync(string? search, string? name, string? winery, int? year, string? wineType, int pageNumber, int pageSize, Actor? actor, int? grapeId, int? stateId, int? wineryId, string? origin, CancellationToken ct = default) =>
+        SearchCatalogPagedAsync(search, name, winery, year, wineType, pageNumber, pageSize, actor, grapeId, stateId, wineryId, origin, null, ct: ct);
+
+    public async Task<PagedResult<CatalogWineItemDto>> SearchCatalogPagedAsync(string? search, string? name, string? winery, int? year, string? wineType, int pageNumber, int pageSize, Actor? actor, int? grapeId, int? stateId, int? wineryId, string? origin, decimal? minRating, decimal? maxRating = null, CancellationToken ct = default)
     {
+        if (minRating is < 0 or > 5)
+        {
+            throw new ValidationException("minRating debe estar entre 0 y 5.");
+        }
+        if (maxRating is < 0 or > 5)
+        {
+            throw new ValidationException("maxRating debe estar entre 0 y 5.");
+        }
+
         var parsedType = ValidateAndParseCatalogSearch(pageNumber, pageSize, wineType);
         var parsedOrigin = ParseOrigin(origin);
         var isAdmin = actor?.IsAdmin == true;
-        var items = parsedOrigin.HasValue
-            ? await wineRepository.SearchCatalogAsync(search, name, winery, year, parsedType, pageNumber, pageSize, actor?.UserId, isAdmin, grapeId, stateId, wineryId, parsedOrigin, ct)
-            : await wineRepository.SearchCatalogAsync(search, name, winery, year, parsedType, pageNumber, pageSize, actor?.UserId, isAdmin, grapeId, stateId, wineryId, ct);
-        var totalCount = parsedOrigin.HasValue
-            ? await wineRepository.CountSearchCatalogAsync(search, name, winery, year, parsedType, actor?.UserId, isAdmin, grapeId, stateId, wineryId, parsedOrigin, ct)
-            : await wineRepository.CountSearchCatalogAsync(search, name, winery, year, parsedType, actor?.UserId, isAdmin, grapeId, stateId, wineryId, ct);
+        var useRatingFilter = minRating.HasValue || maxRating.HasValue;
+        var items = useRatingFilter
+            ? await wineRepository.SearchCatalogAsync(search, name, winery, year, parsedType, pageNumber, pageSize, actor?.UserId, isAdmin, grapeId, stateId, wineryId, parsedOrigin, minRating, maxRating, ct)
+            : parsedOrigin.HasValue
+                ? await wineRepository.SearchCatalogAsync(search, name, winery, year, parsedType, pageNumber, pageSize, actor?.UserId, isAdmin, grapeId, stateId, wineryId, parsedOrigin, ct)
+                : await wineRepository.SearchCatalogAsync(search, name, winery, year, parsedType, pageNumber, pageSize, actor?.UserId, isAdmin, grapeId, stateId, wineryId, ct);
+        var totalCount = useRatingFilter
+            ? await wineRepository.CountSearchCatalogAsync(search, name, winery, year, parsedType, actor?.UserId, isAdmin, grapeId, stateId, wineryId, parsedOrigin, minRating, maxRating, ct)
+            : parsedOrigin.HasValue
+                ? await wineRepository.CountSearchCatalogAsync(search, name, winery, year, parsedType, actor?.UserId, isAdmin, grapeId, stateId, wineryId, parsedOrigin, ct)
+                : await wineRepository.CountSearchCatalogAsync(search, name, winery, year, parsedType, actor?.UserId, isAdmin, grapeId, stateId, wineryId, ct);
         return new PagedResult<CatalogWineItemDto>(items, totalCount);
     }
 
@@ -326,14 +380,27 @@ public class WineService(
         return null;
     }
 
-    public async Task<WineDuplicateCheckResponseDto> CheckDuplicateAsync(string? name, string? winery, CancellationToken ct = default)
+    public Task<WineDuplicateCheckResponseDto> CheckDuplicateAsync(string? name, string? winery, CancellationToken ct = default) =>
+        CheckDuplicateAsync(name, winery, null, null, ct);
+
+    public async Task<WineDuplicateCheckResponseDto> CheckDuplicateAsync(string? name, string? winery, string? wineType, int? mainGrapeId = null, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(winery))
         {
             return new WineDuplicateCheckResponseDto(false, null, Array.Empty<int>());
         }
 
-        var candidate = await wineRepository.FindDuplicateCandidateAsync(name.Trim(), winery.Trim(), ct);
+        WineType? parsedType = null;
+        if (!string.IsNullOrWhiteSpace(wineType))
+        {
+            if (!Enum.TryParse<WineType>(wineType, ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed))
+            {
+                throw new ValidationException($"Invalid wine type: '{wineType}'.");
+            }
+            parsedType = parsed;
+        }
+
+        var candidate = await wineRepository.FindDuplicateCandidateAsync(name.Trim(), winery.Trim(), parsedType, mainGrapeId, ct);
         if (candidate is null)
         {
             return new WineDuplicateCheckResponseDto(false, null, Array.Empty<int>());

@@ -277,7 +277,7 @@ public class WineryPublicCatalogTests
 
         var vintageRows = new List<WineryCatalogVintageRow>
         {
-            new(Id: 501, WineId: 101, Year: 2021, AlcoholContent: 14.5m, ServingTemperature: 16, AgingAdvice: "12 meses en barrica", ImageId: null, ApprovalStatus: ApprovalStatus.Approved, RegisterDate: DateTime.UtcNow, RatingSum: 25, ReviewCount: 5)
+            new(Id: 501, WineId: 101, Year: 2021, AlcoholContent: 14.5m, ServingTemperature: 16, AgingAdvice: "12 meses en barrica", ImageId: null, ApprovalStatus: ApprovalStatus.Approved, RegisterDate: DateTime.UtcNow, RatingSum: 25, ReviewCount: 5, ServingTemperatureMax: 18)
         };
         _repository.GetPublicVintagesByWineIdsAsync(Arg.Any<IEnumerable<int>>(), false, Arg.Any<CancellationToken>())
             .Returns(vintageRows);
@@ -310,6 +310,8 @@ public class WineryPublicCatalogTests
         var vintage = wine.Vintages[0];
         Assert.Equal(501, vintage.Id);
         Assert.Equal(2021, vintage.Year);
+        Assert.Equal(16, vintage.ServingTemperature);
+        Assert.Equal(18, vintage.ServingTemperatureMax);
         Assert.Equal("Approved", vintage.ApprovalStatus);
         Assert.Single(vintage.Grapes);
         Assert.Equal("Malbec", vintage.Grapes[0].GrapeName);

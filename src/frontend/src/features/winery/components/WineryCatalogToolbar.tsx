@@ -1,6 +1,5 @@
-import { Search, X, LayoutGrid, List, RotateCcw } from 'lucide-react';
-import type { CatalogSortOption } from '../utils/catalogUtils';
-import { cn } from '../../../lib/utils';
+import { Search, X, RotateCcw } from 'lucide-react';
+import type { CatalogDataStatus, CatalogSortOption } from '../utils/catalogUtils';
 
 export interface WineryCatalogToolbarProps {
   searchQuery: string;
@@ -13,10 +12,10 @@ export interface WineryCatalogToolbarProps {
   onYearChange: (value: string) => void;
   vintageStatus: string;
   onVintageStatusChange: (value: string) => void;
+  dataStatus?: CatalogDataStatus;
+  onDataStatusChange?: (value: CatalogDataStatus) => void;
   sortBy: CatalogSortOption;
   onSortByChange: (value: CatalogSortOption) => void;
-  viewMode: 'grid' | 'list';
-  onViewModeChange: (value: 'grid' | 'list') => void;
   onResetFilters: () => void;
   hasActiveFilters: boolean;
   availableGrapes: string[];
@@ -51,10 +50,10 @@ export default function WineryCatalogToolbar({
   onYearChange,
   vintageStatus,
   onVintageStatusChange,
+  dataStatus = 'All',
+  onDataStatusChange,
   sortBy,
   onSortByChange,
-  viewMode,
-  onViewModeChange,
   onResetFilters,
   hasActiveFilters,
   availableGrapes,
@@ -63,7 +62,7 @@ export default function WineryCatalogToolbar({
 }: WineryCatalogToolbarProps) {
   return (
     <div className="bg-[#121015] rounded-2xl border border-white/5 p-4 space-y-4 shadow-sm">
-      {/* Fila 1: Búsqueda, Vista (Grilla/Lista) y Orden */}
+      {/* Fila 1: Búsqueda y Orden */}
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         {/* Input de Búsqueda */}
         <div className="relative flex-1">
@@ -87,7 +86,7 @@ export default function WineryCatalogToolbar({
           )}
         </div>
 
-        {/* Controles de Vista y Orden */}
+        {/* Control de Orden */}
         <div className="flex items-center gap-2 self-end md:self-auto shrink-0">
           {/* Selector de Orden */}
           <select
@@ -102,44 +101,6 @@ export default function WineryCatalogToolbar({
               </option>
             ))}
           </select>
-
-          {/* Toggle Grilla / Lista */}
-          <div
-            role="group"
-            aria-label="Alternar vista"
-            className="flex items-center p-1 rounded-xl bg-[#0a0a0c] border border-white/10"
-          >
-            <button
-              type="button"
-              onClick={() => onViewModeChange('grid')}
-              className={cn(
-                'p-1.5 rounded-lg transition-colors cursor-pointer',
-                viewMode === 'grid'
-                  ? 'bg-white/10 text-white'
-                  : 'text-neutral-400 hover:text-white'
-              )}
-              title="Vista en cuadrícula"
-              aria-label="Vista en cuadrícula"
-              aria-pressed={viewMode === 'grid'}
-            >
-              <LayoutGrid className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onViewModeChange('list')}
-              className={cn(
-                'p-1.5 rounded-lg transition-colors cursor-pointer',
-                viewMode === 'list'
-                  ? 'bg-white/10 text-white'
-                  : 'text-neutral-400 hover:text-white'
-              )}
-              title="Vista en lista"
-              aria-label="Vista en lista"
-              aria-pressed={viewMode === 'list'}
-            >
-              <List className="w-4 h-4" />
-            </button>
-          </div>
         </div>
       </div>
 
@@ -209,6 +170,17 @@ export default function WineryCatalogToolbar({
               <option value="Rejected">Rechazadas</option>
             </>
           )}
+        </select>
+
+        {/* Filtro: Completitud de datos */}
+        <select
+          value={dataStatus}
+          onChange={(e) => onDataStatusChange?.(e.target.value as CatalogDataStatus)}
+          className="px-3 py-1.5 rounded-xl bg-[#0a0a0c] border border-white/10 text-neutral-300 focus:outline-none focus:border-rose-500/50 cursor-pointer text-xs"
+          aria-label="Filtrar por completitud de datos"
+        >
+          <option value="All">Todos</option>
+          <option value="Incomplete">Con datos pendientes</option>
         </select>
 
         {/* Botón Restablecer Filtros */}

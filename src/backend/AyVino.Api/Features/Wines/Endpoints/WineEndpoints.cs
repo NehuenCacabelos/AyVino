@@ -59,24 +59,32 @@ public static class WineEndpoints
             .WithName("GetWineClaimCandidates")
             .WithSummary("Lists unclaimed community wine labels whose typed winery name matches this winery.");
 
+        group.MapGet("/claim-candidates/{wineryId:int}/vintages", async (int wineryId, ClaimsPrincipal user, IWineVintageService service, CancellationToken ct) =>
+            Results.Ok(await service.GetClaimVintageCandidatesAsync(wineryId, user.GetActor(), ct)))
+            .RequireAuthorization()
+            .WithName("GetWineVintageClaimCandidates")
+            .WithSummary("Lists pending community vintages on wine labels already owned by this winery.");
+
         group.MapPost("/claim/{wineryId:int}", async (int wineryId, ClaimWinesRequestDto request, ClaimsPrincipal user, IWineService service, CancellationToken ct) =>
             Results.Ok(await service.ClaimWinesAsync(wineryId, request.WineIds, user.GetActor(), ct)))
             .RequireAuthorization()
             .WithName("ClaimWines")
             .WithSummary("Links unclaimed community wine labels to a registered winery.");
 
-        group.MapGet("/search", async (HttpResponse response, string? search, string? name, string? winery, int? year, string? wineType, int? grapeId, int? stateId, int? wineryId, string? origin, int? pageNumber, int? pageSize, ClaimsPrincipal? user, IWineService service, CancellationToken ct) =>
+        group.MapGet("/search", async (HttpResponse response, string? search, string? name, string? winery, int? year, string? wineType, int? grapeId, int? stateId, int? wineryId, string? origin, decimal? minRating, decimal? maxRating, int? pageNumber, int? pageSize, ClaimsPrincipal? user, IWineService service, CancellationToken ct) =>
         {
-            var result = await service.SearchCatalogPagedAsync(search, name, winery, year, wineType, pageNumber.GetValueOrDefault(1), pageSize.GetValueOrDefault(12), user.GetActorOrNull(), grapeId, stateId, wineryId, origin, ct);
+            var result = minRating.HasValue || maxRating.HasValue
+                ? await service.SearchCatalogPagedAsync(search, name, winery, year, wineType, pageNumber.GetValueOrDefault(1), pageSize.GetValueOrDefault(12), user.GetActorOrNull(), grapeId, stateId, wineryId, origin, minRating, maxRating, ct)
+                : await service.SearchCatalogPagedAsync(search, name, winery, year, wineType, pageNumber.GetValueOrDefault(1), pageSize.GetValueOrDefault(12), user.GetActorOrNull(), grapeId, stateId, wineryId, origin, ct);
             return response.OkWithTotalCount(result.Items, result.TotalCount);
         })
             .WithName("SearchWines")
             .WithSummary("Busca vinos por nombre, bodega, año y/o tipo — reemplaza el escaneo de etiqueta en la versión web.");
 
-        group.MapGet("/check-duplicate", async (string? name, string? winery, IWineService service, CancellationToken ct) =>
-            Results.Ok(await service.CheckDuplicateAsync(name, winery, ct)))
+        group.MapGet("/check-duplicate", async (string? name, string? winery, string? wineType, int? mainGrapeId, IWineService service, CancellationToken ct) =>
+            Results.Ok(await service.CheckDuplicateAsync(name, winery, wineType, mainGrapeId, ct)))
             .WithName("CheckWineDuplicate")
-            .WithSummary("Busca etiquetas existentes similares por nombre y bodega para evitar duplicados.");
+            .WithSummary("Busca etiquetas existentes similares por nombre, bodega y opcionalmente tipo/uva para evitar duplicados.");
 
         group.MapPost("/{targetId:int}/merge/{duplicateId:int}", async (int targetId, int duplicateId, ClaimsPrincipal user, IWineService service, CancellationToken ct) =>
             Results.Ok(await service.MergeWinesAsync(targetId, duplicateId, user.GetActor(), ct)))

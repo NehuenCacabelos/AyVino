@@ -4,18 +4,18 @@
  * Especificación de dominio estricta basada en Guía de Maridajes y Armonización de Vinos Argentinos.
  */
 
-import malbecGrapeImg from '../assets/pairings/Malbec_grapes.jpg';
-import cabernetFrancGrapeImg from '../assets/pairings/Cabernet_Franc.jpg';
-import cabernetSauvignonGrapeImg from '../assets/pairings/Cabernet_Sauvignon.jpg';
-import pinotNoirGrapeImg from '../assets/pairings/Pinot_Noir.jpg';
-import torrontesGrapeImg from '../assets/pairings/Torrontes.JPG';
-import chardonnayGrapeImg from '../assets/pairings/Chardonnay.jpg';
-import bonardaGrapeImg from '../assets/pairings/Bonarda_Grape.jpg';
-import syrahGrapeImg from '../assets/pairings/Sirah_Grapes.jpg';
-import merlotGrapeImg from '../assets/pairings/Merlot.jpg';
-import sauvignonBlancGrapeImg from '../assets/pairings/Sauvignon_Blanc.jpg';
-import copaVinoRosadoImg from '../assets/pairings/copa-vino-rosado.jpg';
-import copaVinoNaranjoImg from '../assets/pairings/copa-vino-naranjo.jpg';
+import malbecGrapeImg from '../assets/pairings/grapes/Malbec_grapes.jpg';
+import cabernetFrancGrapeImg from '../assets/pairings/grapes/Cabernet_Franc.jpg';
+import cabernetSauvignonGrapeImg from '../assets/pairings/grapes/Cabernet_Sauvignon.jpg';
+import pinotNoirGrapeImg from '../assets/pairings/grapes/Pinot_Noir.jpg';
+import torrontesGrapeImg from '../assets/pairings/grapes/Torrontes.JPG';
+import chardonnayGrapeImg from '../assets/pairings/grapes/Chardonnay.jpg';
+import bonardaGrapeImg from '../assets/pairings/grapes/Bonarda_Grape.jpg';
+import syrahGrapeImg from '../assets/pairings/grapes/Sirah_Grapes.jpg';
+import merlotGrapeImg from '../assets/pairings/grapes/Merlot.jpg';
+import sauvignonBlancGrapeImg from '../assets/pairings/grapes/Sauvignon_Blanc.jpg';
+import copaVinoRosadoImg from '../assets/pairings/wines/copa-vino-rosado.jpg';
+import copaVinoNaranjoImg from '../assets/pairings/wines/copa-vino-naranjo.jpg';
 
 // Fotografía editorial de platos gastronómicos (assets locales)
 import asadoDeTiraFoodImg from '../assets/pairings/foods/asado-de-tira.jpg';
@@ -92,7 +92,6 @@ export interface EnrichedFoodRecommendation {
   badge?: string;
   stats?: FoodRecommendationStat[];
   imageUrl?: string;
-  matchPercentage?: string;
   styleAnchor?: string;
   isFeatured?: boolean;
 }
@@ -407,9 +406,9 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         serviceTipTitle: 'Oxigenación y Temperatura Óptima',
         serviceMetadata: { label: 'APERTURA EN COPA', value: '30 MIN' },
         practicalTip: '¿Sin decantador? Descorchá la botella 45 minutos antes y serví media copa: al bajar el nivel por debajo del cuello, entra mucho más aire y el vino se abre solo.',
-        rationaleQuestion: '¿Por qué el Malbec es el rey indiscutido de las brasas argentinas?',
+        rationaleQuestion: '¿Por qué el Malbec clásico es el rey indiscutido de las brasas argentinas?',
         chemicalRationale:
-          'El paso por barrica le da al Malbec taninos dóciles y suaves que abrazan la grasa y los jugos de la carne asada. En lugar de raspar la boca, limpia el paladar entre bocado y bocado, haciendo que cada corte a las brasas se sienta más sabroso y tierno.',
+          'Brilla junto a cortes vacunos a la parrilla, empanadas de carne a cuchillo, milanesas y pastas con estofado. Su fruta madura y paso amable abrazan la grasa y los jugos de la cocción por afinidad, limpiando el paladar para que cada bocado se sienta más tierno.',
         pairingMetrics: [
           { label: 'CORTE DE GRASA', percentage: 96, variant: 'amber' },
           { label: 'SUAVE AL PALADAR', percentage: 92, variant: 'wine' },
@@ -435,14 +434,12 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
             title: 'Bife de chorizo con chimichurri suave',
             description:
               'Corte tierno y jugoso a la parrilla que acompaña las notas a ciruela fresca y suaviza la boca sin pesadez.',
-            matchPercentage: 'Afinidad 94%',
           },
           {
             id: 'fideos-tuco-estofado',
             title: 'Fideos caseros con tuco y estofado de ternera',
             description:
               'Salsa casera de tomate maduro y carne braseada cocida a fuego suave que se integra con la estructura amable del Malbec.',
-            matchPercentage: 'Afinidad 90%',
           },
         ],
         contrasts: [
@@ -464,14 +461,12 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
             title: 'Empanadas mendocinas de carne a cuchillo',
             description:
               'Masa al horno de barro con comino, pimentón dulce y cebolla confitada. El jugo interno dialoga con la fruta roja del varietal.',
-            matchPercentage: 'Balance 95%',
           },
           {
             id: 'tabla-quesos-duros',
             title: 'Queso Reggianito madurado & frutos secos',
             description:
               'Los cristales de tirosina y la pasta dura realzan las notas de cuero y cacao del Malbec con crianza prolongada.',
-            matchPercentage: 'Salinidad 91%',
           },
         ],
         clashes: [
@@ -522,9 +517,9 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         serviceTipTitle: 'Tensión Calcárea y Servicio',
         serviceMetadata: { label: 'TEMPERATURA ÓPTIMA', value: '15 °C' },
         practicalTip: 'En días cálidos, dale 15 a 20 minutos en la puerta de la heladera antes de servir (unos 15 °C). Ese toque fresco despierta su textura mineral y suaviza el alcohol.',
-        rationaleQuestion: '¿Cómo interactúa la mineralidad calcárea con la carne vacuna?',
+        rationaleQuestion: '¿Qué platos pide un Malbec de altura frente al perfil tradicional?',
         chemicalRationale:
-          'El frío de las alturas le da a este Malbec una frescura vibrante y una textura mineral única (como una tiza fina). Esa frescura funciona como un cuchillo filoso: corta al instante la grasa de cortes intensos como el ojo de bife, dejando la boca limpia y lista para otro bocado.',
+          'Ideal para ojo de bife a la leña, carnes magras selladas, mollejas doradas y pizzas al molde con muzzarella. Aporta un contraste fresco que corta de inmediato la grasa y el queso fundido, dejando la boca limpia y vibrante entre bocados.',
         pairingMetrics: [
           { label: 'CORTE DE GRASA', percentage: 90, variant: 'amber' },
           { label: 'FRESCURA VIBRANTE', percentage: 95, variant: 'zinc' },
@@ -570,9 +565,9 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         serviceTipTitle: 'Decantación y Apertura de Capas',
         serviceMetadata: { label: 'APERTURA EN DECANTER', value: '40 MIN' },
         practicalTip: 'Si no tenés decanter, trasvasalo despacio a una jarra de vidrio limpia 30 minutos antes. El contacto con el aire doma sus taninos firmes y despierta aromas a frutos negros.',
-        rationaleQuestion: '¿Por qué la estructura del Cabernet doma las carnes más intensas?',
+        rationaleQuestion: '¿Por qué el Cabernet Reserva es el aliado natural de las carnes más intensas?',
         chemicalRationale:
-          'Tiene cuerpo robusto y taninos con carácter que necesitan platos contundentes. La grasa y la proteína de carnes como el asado o el cordero suavizan su fuerza en boca, mientras que sus notas a pimiento asado y especias combinan muy bien con el sabor de la parrilla.',
+          'Pide platos de carácter marcado como asado de tira, cordero braseado, pastel de papas y carnes rojas con buena infiltración grasa. Sus notas de pimiento y especias dialogan por afinidad con las brasas, mientras el contacto con proteínas y grasas suaviza el paso por boca.',
         pairingMetrics: [
           { label: 'PRESENCIA Y CUERPO', percentage: 98, variant: 'wine' },
           { label: 'IDEAL PARA CARNES', percentage: 94, variant: 'amber' },
@@ -598,14 +593,12 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
             title: 'Cordero patagónico al asador',
             description:
               'Carne sabrosa y aromática cocida al asador que encuentra equilibrio en la estructura firme del Cabernet.',
-            matchPercentage: 'Afinidad 93%',
           },
           {
             id: 'pastel-de-papas',
             title: 'Pastel de papas tradicional',
             description:
               'Picadillo de carne especiada y puré cremoso que amortiguan el carácter seco y especiado del vino.',
-            matchPercentage: 'Afinidad 89%',
           },
         ],
         contrasts: [
@@ -644,9 +637,9 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         serviceTipTitle: 'Preservación de Hierbas y Frescura',
         serviceMetadata: { label: 'TEMPERATURA DE SERVICIO', value: '16 °C' },
         practicalTip: 'Evitá beberlo a temperatura ambiente si hace calor. 15 minutos en la puerta de la heladera resaltan sus aromas herbales y pimienta sin perder cuerpo.',
-        rationaleQuestion: '¿Por qué la acidez viva del Franc potencia salsas con tomate y vegetales asados?',
+        rationaleQuestion: '¿Por qué el Cabernet Franc potencia salsas con tomate y vegetales asados?',
         chemicalRationale:
-          'Es más ágil y elegante que el Cabernet Sauvignon, con una frescura natural que despierta el apetito. Es el compañero perfecto para platos con salsa de tomate casera (como unas pastas con tuco) o verduras asadas, realzando los sabores sin taparlos.',
+          'Funciona de maravilla con pastas con tuco casero, vegetales grillados, pimientos asados, bife de chorizo y quesos duros. Su perfil herbal acompaña por afinidad las cocciones a la chapa o al horno, aportando un frescor que equilibra la intensidad del tomate y realza cada ingrediente.',
         pairingMetrics: [
           { label: 'FRESCURA NATURAL', percentage: 94, variant: 'amber' },
           { label: 'TOQUE A PIMIENTO ASADO', percentage: 91, variant: 'zinc' },
@@ -693,9 +686,9 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         serviceTipTitle: 'Golpe de Frío y Fruta Viva',
         serviceMetadata: { label: 'TIEMPO EN HELADERA', value: '20 MIN' },
         practicalTip: 'El gran secreto de la Bonarda es tomarla fresca. 20 a 25 minutos de heladera previa hacen que la fruta roja estalle en la boca y el trago sea súper ágil.',
-        rationaleQuestion: '¿Por qué la fruta pura y baja astringencia de la Bonarda brillan con pastas y pizzas?',
+        rationaleQuestion: '¿Por qué la Bonarda brilla con pastas cotidianas, pizzas y minutas?',
         chemicalRationale:
-          'Pura fruta roja jugosa y trago amable. Al no tener taninos que sequen la boca, acompaña sin vueltas comidas cotidianas como una pizza al molde, unas milanesas o fideos caseros, refrescando cada bocado con sencillez y alegría.',
+          'Es la compañera ideal para pizza al molde, fideos con fileto o tuco, milanesas fritas, carnes blancas y picadas de campo. Su expresión frutal directa armoniza por afinidad con el tomate y refresca la crocancia de las frituras sin competir ni cansar el paladar.',
         pairingMetrics: [
           { label: 'TRAGO FÁCIL Y AMABLE', percentage: 96, variant: 'amber' },
           { label: 'FRUTA FRESCA', percentage: 90, variant: 'zinc' },
@@ -743,7 +736,7 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         practicalTip: 'Temperatura fresca constante (14 °C). Si está a temperatura ambiente, dale 30 minutos de heladera. Si se enfría de más, entibiá el cáliz de la copa con las palmas de las manos.',
         rationaleQuestion: '¿Por qué el Pinot Noir se luce con pescados grasos, hongos y carnes tiernas?',
         chemicalRationale:
-          'Es un tinto suave, fluido y de frescura marcada. Esa ligereza y acidez equilibran pescados grasos como el salmón o la trucha, realzan platos con hongos y acompañan carnes tiernas sin tapar nunca su sabor.',
+          'Acompaña con maestría salmón rosado, trucha patagónica, risottos de hongos, pastas rellenas, aves y cordero tierno. Por afinidad terrosa realza setas y cocciones delicadas, mientras su frescura equilibra por contraste la untuosidad de pescados grasos sin tapar jamás el plato.',
         pairingMetrics: [
           { label: 'EQUILIBRIO DE GRASA', percentage: 93, variant: 'amber' },
           { label: 'TEXTURA SEDOSA', percentage: 95, variant: 'wine' },
@@ -792,9 +785,9 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         serviceTipTitle: 'Atemperado y Notas Especiadas',
         serviceMetadata: { label: 'TEMPERATURA DE SERVICIO', value: '17 °C' },
         practicalTip: 'Descorchalo apenas prendas el fuego o prepares la tabla. Si la noche está calurosa, 10 minutos de heladera bastan para atemperarlo a 17 °C sin matar sus aromas a pimienta.',
-        rationaleQuestion: '¿Por qué las notas especiadas del Syrah son ideales para achuras y embutidos?',
+        rationaleQuestion: '¿Por qué el Syrah es ideal para achuras, embutidos y carnes sazonadas?',
         chemicalRationale:
-          'Se destaca por sus aromas a pimienta negra recién molida y su cuerpo generoso. Ese perfil especiado y envolvente se complementa a la perfección con achuras crujientes, embutidos y carnes sazonadas, creando una combinación intensa y sabrosa.',
+          'Se luce frente a mollejas crocantes, choripán, bondiola de cerdo, carnes de caza y preparaciones con pimienta o hierbas intensas. Su carácter especiado y ahumado conecta por afinidad con la parrilla y los condimentos, envolviendo la grasa del embutido para un final sabroso.',
         pairingMetrics: [
           { label: 'TOQUE A PIMIENTA', percentage: 97, variant: 'zinc' },
           { label: 'CUERPO Y CALIDEZ', percentage: 92, variant: 'wine' },
@@ -840,9 +833,9 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         serviceTipTitle: 'Servicio y Textura Aterciopelada',
         serviceMetadata: { label: 'TEMPERATURA ÓPTIMA', value: '16 °C' },
         practicalTip: 'Con abrirlo 20 minutos antes de comer alcanza para que respire. Si el ambiente supera los 22 °C, un toque de 15 minutos en la heladera mantiene su textura aterciopelada.',
-        rationaleQuestion: '¿Por qué la redondez esférica del Merlot complementa carnes de cerdo y hongos?',
+        rationaleQuestion: '¿Por qué el Merlot complementa tan bien cortes de cerdo, cremas y hongos?',
         chemicalRationale:
-          'Es un vino redondo y suave como el terciopelo. Esa textura amable envuelve la grasa de carnes como la bondiola de cerdo o platos con salsas cremosas y hongos, dejando un final en boca placentero y reconfortante.',
+          'Resulta infalible con bondiola a la parrilla, pastas con salsas cremosas, risottos de hongos y pescados nobles como la merluza negra. Envuelve la untuosidad de cremas y grasas suaves por afinidad, logrando un paso armónico y reconfortante que no invade el plato.',
         pairingMetrics: [
           { label: 'TACTO ATERCIOPELADO', percentage: 95, variant: 'wine' },
           { label: 'SUAVIZA CREMAS Y GRASAS', percentage: 91, variant: 'amber' },
@@ -889,9 +882,9 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         serviceTipTitle: 'Decantación Prolongada y Oxigenación',
         serviceMetadata: { label: 'TIEMPO EN DECANTER', value: '50 MIN' },
         practicalTip: 'Descorchalo 1 hora antes de la comida. Al servir la primera copa, hacelo con caída suave desde cierta altura para que el vino "respire" al chocar con las paredes del cristal.',
-        rationaleQuestion: '¿Por qué la complejidad terciaria de guarda es insustituible para guisos y cocciones lentas?',
+        rationaleQuestion: '¿Por qué un corte de guarda es insustituible para guisos y cocciones lentas?',
         chemicalRationale:
-          'El tiempo de guarda afinó sus taninos y sumó aromas profundos a cuero, tabaco y cacao. Pide platos de olla cocinados a fuego lento, como un guiso de lentejas o un puchero de bodegón, donde los sabores concentrados se funden con la nobleza del vino.',
+          'Exige platos de olla y larga cocción como guiso de lentejas, puchero de bodegón, ragú, carnes maduradas y quesos duros en sobremesa. Sus matices evolucionados se funden por afinidad con caldos espesos y sabores concentrados, sosteniendo la intensidad de principio a fin.',
         pairingMetrics: [
           { label: 'FINAL LARGO Y PROFUNDO', percentage: 98, variant: 'wine' },
           { label: 'SUAVIDAD Y MADUREZ', percentage: 96, variant: 'zinc' },
@@ -948,9 +941,9 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         serviceTipTitle: 'Temperatura Fresca y Frapera',
         serviceMetadata: { label: 'SERVICIO EN FRAPERA', value: '9 °C' },
         practicalTip: '¿Frapera express en 10 minutos? Sumergí la botella en un bowl con agua, cubitos de hielo y un puñado de sal gruesa. Enfría el doble de rápido que el freezer sin alterar los aromas.',
-        rationaleQuestion: '¿Por qué el contraste entre perfume exuberante y boca seca vence al picante y la grasa?',
+        rationaleQuestion: '¿Por qué el Torrontés vence al picante y la grasa de la cocina criolla?',
         chemicalRationale:
-          'En nariz promete dulzura por sus aromas a flores y durazno, pero al beberlo es seco, fresco y chispeante. Esa frescura limpia al instante el aceite de empanadas fritas y apaga la sensación de picor de platos norteños como el locro.',
+          'Brilla con empanadas salteñas jugosas, locro criollo, ceviches, sushi nikkei, quesos de cabra y platos especiados o picantes. Su perfil floral contrasta con la grasa de la fritura y el ají, refrescando el paladar y apagando el picor entre bocado y bocado.',
         pairingMetrics: [
           { label: 'ALIVIA EL PICANTE', percentage: 95, variant: 'amber' },
           { label: 'FRESCURA CHISPEANTE', percentage: 93, variant: 'zinc' },
@@ -995,9 +988,9 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         serviceTipTitle: 'Enfriado y Conservación Marina',
         serviceMetadata: { label: 'TIEMPO EN FRÍO', value: '60 MIN' },
         practicalTip: 'Mantenelo entre 8 °C y 9 °C. Si vas a tomarlo al aire libre, envolvé la botella en un repasador húmedo frío para que no se caliente en la mesa y mantenga su filo cítrico.',
-        rationaleQuestion: '¿Por qué la frescura cítrica del Sauvignon Blanc es ideal para frituras y mariscos?',
+        rationaleQuestion: '¿Por qué el Sauvignon Blanc es el mejor socio de mariscos y frituras?',
         chemicalRationale:
-          'Es eléctrico, cítrico y muy refrescante. Su acidez actúa exactamente como exprimir unas gotas de limón fresco sobre mariscos, rabas o pescados: disuelve cualquier sensación grasa y despierta el paladar al instante.',
+          'Acompaña a la perfección rabas, langostinos, ceviches, ensaladas crujientes, quesos frescos y milanesas doradas. Actúa por contraste como un golpe de limón recién exprimido sobre el plato: corta el aceite, aligera preparaciones intensas y realza la frescura marina.',
         pairingMetrics: [
           { label: 'FRESCURA CÍTRICA', percentage: 96, variant: 'amber' },
           { label: 'CORTA EL ACEITE', percentage: 94, variant: 'wine' },
@@ -1043,9 +1036,9 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         serviceTipTitle: 'Frescura Mineral y Servicio Ligero',
         serviceMetadata: { label: 'TEMPERATURA DE SERVICIO', value: '9 °C' },
         practicalTip: 'Directo de la heladera a la copa (unos 8-9 °C). Es conveniente servir de a medias copas para que no gane temperatura en la mesa y mantenga su textura crujiente.',
-        rationaleQuestion: '¿Por qué un blanco puro sin roble respeta la sutileza de preparaciones marinas?',
+        rationaleQuestion: '¿Por qué un Chardonnay sin madera respeta la sutileza de la cocina de mar?',
         chemicalRationale:
-          'Pura fruta fresca como manzana verde y pera, sin paso por madera. Al ser tan ágil y limpio, acompaña platos frescos como sushi, mariscos y pescados a la plancha dejando que el sabor del mar sea el protagonista.',
+          'Ideal para sushi, paellas de mariscos, pescados blancos a la plancha, tiraditos y ensaladas con hojas verdes. Su perfil limpio acompaña por afinidad los sabores marinos más delicados y refresca el paladar sin aportar notas tostadas que opaquen el plato.',
         pairingMetrics: [
           { label: 'TRAGO LIGERO Y LIMPIO', percentage: 94, variant: 'zinc' },
           { label: 'LIMPIA EL PALADAR', percentage: 91, variant: 'amber' },
@@ -1077,9 +1070,9 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         serviceTipTitle: 'Temperatura Templada para Crianza',
         serviceMetadata: { label: 'TEMPERATURA MÍNIMA', value: '11 °C' },
         practicalTip: 'No lo sirvas helado. Si estuvo en la heladera, retiralo 20 minutos antes de descorchar (11-12 °C): el frío excesivo "duerme" la manteca y los aromas nobles de la barrica.',
-        rationaleQuestion: '¿Por qué la untuosidad y notas de roble del Chardonnay abrazan platos cremosos?',
+        rationaleQuestion: '¿Por qué el Chardonnay con barrica abraza platos cremosos y pescados grasos?',
         chemicalRationale:
-          'Su crianza en barrica le regala una textura cremosa, casi mantecosa, con notas a pan tostado y avellana. Es ideal para pescados grasos, pastas con crema o pollo al horno, acompañando la untuosidad del plato con gran elegancia.',
+          'Se luce junto a salmón grillado, pollo de campo al horno, pastas rellenas con crema, hongos y mollejas doradas. Acompaña por afinidad las salsas emulsionadas, la manteca y los dorados al horno, equilibrando la riqueza del plato con un final elegante.',
         pairingMetrics: [
           { label: 'TEXTURA MANTECOSA', percentage: 96, variant: 'amber' },
           { label: 'CUERPO Y UNTUOSIDAD', percentage: 93, variant: 'zinc' },
@@ -1126,9 +1119,9 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         serviceTipTitle: 'Servicio en Frapera Continua',
         serviceMetadata: { label: 'TEMPERATURA DE CAVA', value: '10 °C' },
         practicalTip: 'Mantenelo en frapera con hielo durante toda la comida. Si no tenés frapera, serví una copa y guardá la botella en la puerta de la heladera entre rondas para cuidar su frescura.',
-        rationaleQuestion: '¿Por qué el vino rosado funciona como el comodín perfecto entre tierra y mar?',
+        rationaleQuestion: '¿Por qué el rosado funciona como el comodín perfecto entre tierra y mar?',
         chemicalRationale:
-          'Combina la chispa fresca de un vino blanco con el sutil cuerpo de un tinto joven. Es el gran comodín de la mesa: corta la grasa de un choripán o achuras y, al mismo tiempo, respeta la delicadeza de una paella o unas piezas de sushi.',
+          'Abarca desde paellas, arroces con mariscos y sushi hasta choripán, milanesas, achuras y picadas variadas. Combina frescura para limpiar grasas de embutidos por contraste con delicadeza suficiente para acompañar platos de mar sin imponerse sobre ellos.',
         pairingMetrics: [
           { label: 'GRAN COMODÍN DE MESA', percentage: 95, variant: 'amber' },
           { label: 'FRESCURA DESENGRASANTE', percentage: 92, variant: 'wine' },
@@ -1177,9 +1170,9 @@ export const WINE_VARIETIES: Record<string, WineVarietyEntry> = {
         serviceTipTitle: 'Atemperado de Hollejos',
         serviceMetadata: { label: 'TEMPERATURA DE CAVA', value: '11 °C' },
         practicalTip: 'Temperatura intermedia (11 °C). No lo enfríes tanto como un blanco común porque los taninos de piel blanca se vuelven ásperos: 20 minutos de heladera previa son ideales.',
-        rationaleQuestion: '¿Por qué la textura y acidez del vino naranjo son el secreto para limpiar achuras grasas?',
+        rationaleQuestion: '¿Por qué el vino naranjo es el secreto para limpiar achuras y quesos intensos?',
         chemicalRationale:
-          'Un blanco fermentado con las pieles de la uva, como si fuera tinto. Eso le da un cuerpo y una textura únicas que desengrasan como nada las achuras crocantes (mollejas, chinchulines), refrescando la boca sin tapar el sabor del asado.',
+          'Brilla frente a mollejas, chinchulines, riñones a la parrilla, tablas de quesos duros y carnes sazonadas. Su agarre y frescura cortan por contraste la grasa abundante y la crocancia de las achuras, limpiando la boca para seguir disfrutando la parrillada.',
         pairingMetrics: [
           { label: 'CUERPO Y CARÁCTER', percentage: 97, variant: 'amber' },
           { label: 'AGARRE JUSTO', percentage: 91, variant: 'wine' },
@@ -1902,7 +1895,6 @@ export function getEnrichedAffinities(style: WineStyleProfile): EnrichedFoodReco
         'Un plato que acompaña el ritmo y los sabores de este vino sin taparlo.',
       badge: isFeatured ? 'MARIDAJE PERFECTO' : undefined,
       imageUrl: dish?.foodImageUrl ?? fallbackImage,
-      matchPercentage: isFeatured ? undefined : `Afinidad ${95 - idx * 3}%`,
       styleAnchor: link.styleAnchor,
       isFeatured,
     };
@@ -1936,7 +1928,6 @@ export function getEnrichedContrasts(style: WineStyleProfile): EnrichedFoodRecom
         'Un plato que refresca la boca y equilibra el sabor del vino.',
       badge: isFeatured ? 'LIMPIEZA DE PALADAR' : undefined,
       imageUrl: dish?.foodImageUrl ?? fallbackImage,
-      matchPercentage: isFeatured ? undefined : `Balance ${93 - idx * 2}%`,
       styleAnchor: link.styleAnchor,
       isFeatured,
     };

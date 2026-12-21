@@ -18,6 +18,7 @@ export interface WineryPublicProfileResponseDto {
   registerDate: string;
   latitude?: number | null;
   longitude?: number | null;
+  address?: string | null;
   logoImageId?: string | null;
   bannerImageId?: string | null;
   logoUrl?: string | null;
@@ -55,6 +56,7 @@ export interface WineryPublicCatalogVintageDto {
   year?: number | null;
   alcoholContent?: number | null;
   servingTemperature?: number | null;
+  servingTemperatureMax?: number | null;
   agingAdvice?: string | null;
   imageId?: string | null;
   imageUrl?: string | null;

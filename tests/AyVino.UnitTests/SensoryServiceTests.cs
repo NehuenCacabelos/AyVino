@@ -323,4 +323,60 @@ public class SensoryServiceTests
         Assert.Equal("None", fruitAxis.Source);
         Assert.Null(fruitAxis.CalculatedValue);
     }
+
+    [Fact]
+    public async Task GetSensory_FruitCalculatedAndWineryOverride_BehavesLikeBody()
+    {
+        const int wineId = 10;
+        const int vintageId = 20;
+        var vintage = CreateVintage(vintageId, wineId, 1);
+        var wine = CreateWine(wineId, 100);
+        var winery = CreateWinery(100, 50);
+
+        _vintageRepo.GetByIdAsync(vintageId, Arg.Any<CancellationToken>()).Returns(vintage);
+        _wineRepo.GetByIdAsync(wineId, Arg.Any<CancellationToken>()).Returns(wine);
+        _wineryRepo.GetByIdAsync(100, Arg.Any<CancellationToken>()).Returns(winery);
+
+        _sensoryRepo.GetVintageGrapesWithTypicalValuesAsync(vintageId, Arg.Any<CancellationToken>())
+            .Returns([new GrapeWithSensoryRow(1, 100m, 40, 40, 30, 50)]);
+
+        // 1. Sin valor manual: fruta calculada
+        _sensoryRepo.GetByVintageIdAsync(vintageId, Arg.Any<CancellationToken>()).Returns((WineVintageSensory?)null);
+        var calcOnly = await _service.GetSensoryByVintageIdAsync(wineId, vintageId);
+        var calcFruit = calcOnly.Axes.First(a => a.Key == "fruit");
+        Assert.Equal(5.0m, calcFruit.Value);
+        Assert.Equal("Calculated", calcFruit.Source);
+        Assert.Equal(5.0m, calcFruit.CalculatedValue);
+
+        // 2. Con valor manual: Winery pisa calculado pero conserva CalculatedValue
+        _sensoryRepo.GetByVintageIdAsync(vintageId, Arg.Any<CancellationToken>()).Returns(new WineVintageSensory
+        {
+            WineVintageId = vintageId,
+            Fruit = 3.5m
+        });
+        var withManual = await _service.GetSensoryByVintageIdAsync(wineId, vintageId);
+        var manualFruit = withManual.Axes.First(a => a.Key == "fruit");
+        Assert.Equal(3.5m, manualFruit.Value);
+        Assert.Equal("Winery", manualFruit.Source);
+        Assert.Equal(5.0m, manualFruit.CalculatedValue);
+    }
+
+    [Fact]
+    public async Task PreviewSensory_WithTypicalFruit_ReturnsCalculatedFruit()
+    {
+        var request = new SensoryPreviewRequestDto([new SensoryPreviewGrapeDto(1, 100m)]);
+
+        _sensoryRepo.GetGrapeTypicalValuesByIdsAsync(Arg.Any<IEnumerable<int>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<int, GrapeSensoryValuesRow>
+            {
+                [1] = new(1, 40, 40, 30, 40)
+            });
+
+        var result = await _service.PreviewSensoryAsync(request);
+
+        var fruitAxis = result.Axes.First(a => a.Key == "fruit");
+        Assert.Equal(4.0m, fruitAxis.Value);
+        Assert.Equal("Calculated", fruitAxis.Source);
+        Assert.Equal(4.0m, fruitAxis.CalculatedValue);
+    }
 }

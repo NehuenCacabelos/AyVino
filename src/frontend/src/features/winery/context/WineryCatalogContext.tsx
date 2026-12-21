@@ -6,6 +6,7 @@ import {
   useEffect,
   useCallback,
   useMemo,
+  useRef,
   type ReactNode,
 } from 'react';
 import { getMyCatalog } from '../api/wineryCatalogApi';
@@ -27,45 +28,59 @@ export interface WineryCatalogProviderProps {
 
 export function WineryCatalogProvider({ children }: WineryCatalogProviderProps) {
   const { winery } = useWinery();
+  const wineryId = winery?.id;
   const [catalog, setCatalog] = useState<WineryCatalogResponseDto | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(() => Boolean(winery?.id));
+  const [isLoading, setIsLoading] = useState<boolean>(() => Boolean(wineryId));
   const [error, setError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState<number>(0);
 
-  useEffect(() => {
-    let isCancelled = false;
+  const requestIdRef = useRef(0);
+  const hasCatalogRef = useRef(false);
 
-    if (!winery?.id) {
-      return;
-    }
+  const fetchCatalog = useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (!wineryId) {
+        hasCatalogRef.current = false;
+        setCatalog(null);
+        setIsLoading(false);
+        return;
+      }
 
-    getMyCatalog()
-      .then((data) => {
-        if (!isCancelled) {
+      const currentRequestId = ++requestIdRef.current;
+      if (!options?.silent) {
+        setIsLoading(true);
+      }
+
+      try {
+        const data = await getMyCatalog();
+        if (requestIdRef.current === currentRequestId) {
+          hasCatalogRef.current = true;
           setCatalog(data);
           setError(null);
         }
-      })
-      .catch((err: unknown) => {
-        if (!isCancelled) {
+      } catch (err: unknown) {
+        if (requestIdRef.current === currentRequestId) {
           setError(err instanceof Error ? err.message : 'Error al cargar el catálogo de la bodega.');
         }
-      })
-      .finally(() => {
-        if (!isCancelled) {
+      } finally {
+        if (requestIdRef.current === currentRequestId && !options?.silent) {
           setIsLoading(false);
         }
-      });
+      }
+    },
+    [wineryId],
+  );
+
+  useEffect(() => {
+    void Promise.resolve().then(() => fetchCatalog({ silent: false }));
 
     return () => {
-      isCancelled = true;
+      requestIdRef.current += 1;
     };
-  }, [winery?.id, reloadKey]);
+  }, [fetchCatalog]);
 
   const reload = useCallback(async () => {
-    setIsLoading(true);
-    setReloadKey((k) => k + 1);
-  }, []);
+    await fetchCatalog({ silent: hasCatalogRef.current });
+  }, [fetchCatalog]);
 
   const value = useMemo(
     () => ({
@@ -74,7 +89,7 @@ export function WineryCatalogProvider({ children }: WineryCatalogProviderProps) 
       error,
       reload,
     }),
-    [catalog, isLoading, error, reload]
+    [catalog, isLoading, error, reload],
   );
 
   return (

@@ -13,6 +13,7 @@ import type { WineryPublicProfileResponseDto } from '../types';
 import WineryBanner from './WineryBanner';
 import WineryLogo from './WineryLogo';
 import { cn } from '../../../lib/utils';
+import { sanitizeExternalUrl } from '../../../lib/sanitizeExternalUrl';
 
 export interface WineryProfileHeaderProps {
   profile: WineryPublicProfileResponseDto;
@@ -36,6 +37,7 @@ export default function WineryProfileHeader({
   contained = false,
 }: WineryProfileHeaderProps) {
   const effectiveFollowersCount = followersCount ?? profile.followersCount;
+  const safeWebsiteUrl = sanitizeExternalUrl(profile.website);
 
   const content = (
     <>
@@ -103,13 +105,9 @@ export default function WineryProfileHeader({
                     </span>
                   )}
 
-                  {profile.website && (
+                  {profile.website && safeWebsiteUrl && (
                     <a
-                      href={
-                        /^https?:\/\//i.test(profile.website)
-                          ? profile.website
-                          : `https://${profile.website}`
-                      }
+                      href={safeWebsiteUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-zinc-300 hover:text-white underline decoration-white/30 hover:decoration-white transition-colors max-w-[220px] sm:max-w-[260px]"

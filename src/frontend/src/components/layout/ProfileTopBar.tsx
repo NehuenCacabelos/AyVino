@@ -1,11 +1,12 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 interface ProfileTopBarProps {
   backTo: string;
   backLabel: string;
+  useHistoryBack?: boolean;
   rightAction?: React.ReactNode;
   className?: string;
 }
@@ -20,9 +21,12 @@ interface ProfileTopBarProps {
 export default function ProfileTopBar({
   backTo,
   backLabel,
+  useHistoryBack = false,
   rightAction,
   className,
 }: ProfileTopBarProps) {
+  const navigate = useNavigate();
+
   return (
     <header
       className={cn(
@@ -42,13 +46,30 @@ export default function ProfileTopBar({
 
           <div className="h-4 w-px bg-white/10" aria-hidden="true" />
 
-          <Link
-            to={backTo}
-            className="inline-flex items-center gap-2 text-sm font-medium text-zinc-300 hover:text-white transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4 text-zinc-400" />
-            <span>{backLabel}</span>
-          </Link>
+          {useHistoryBack ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (window.history.length > 1) {
+                  navigate(-1);
+                } else {
+                  navigate(backTo);
+                }
+              }}
+              className="inline-flex items-center gap-2 text-sm font-medium text-zinc-300 hover:text-white transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4 text-zinc-400" />
+              <span>{backLabel}</span>
+            </button>
+          ) : (
+            <Link
+              to={backTo}
+              className="inline-flex items-center gap-2 text-sm font-medium text-zinc-300 hover:text-white transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4 text-zinc-400" />
+              <span>{backLabel}</span>
+            </Link>
+          )}
         </div>
 
         {/* Lado derecho: Acciones contextuales */}

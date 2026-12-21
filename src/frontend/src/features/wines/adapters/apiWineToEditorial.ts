@@ -13,6 +13,7 @@ import type {
 } from '../../winery/types';
 import type { ReviewResponseDto } from '../types/review';
 import { imageUrl } from '../../../lib/image';
+import { formatAlcohol, formatServingTemperature } from '../utils/vintageFormatUtils';
 
 export function mapPairingCategoryToIcon(category?: string): string {
   switch (category?.toLowerCase()) {
@@ -97,6 +98,7 @@ export function apiWineToEditorial(
           year: new Date().getFullYear(),
           alcoholContent: null,
           servingTemperature: null,
+          servingTemperatureMax: null,
           agingAdvice: null,
           imageId: null,
           approvalStatus: 'Approved',
@@ -123,16 +125,18 @@ export function apiWineToEditorial(
       year: v.year ?? new Date().getFullYear(),
       imageId: v.imageId ? String(v.imageId) : null,
       imageUrl: v.imageId ? imageUrl(v.imageId, 'detail') : null,
-      alcoholContent:
-        v.alcoholContent != null ? `${v.alcoholContent}% Vol.` : '14.0% Vol.',
-      servingTemperature:
-        v.servingTemperature != null
-          ? `${v.servingTemperature}°C`
-          : '16°C – 18°C',
+      alcoholContent: formatAlcohol(v.alcoholContent),
+      servingTemperature: formatServingTemperature(v.servingTemperature, v.servingTemperatureMax),
       agingAdvice:
         v.agingAdvice && v.agingAdvice.trim().length > 0
-          ? v.agingAdvice
-          : '10 a 15 años en cava subterránea.',
+          ? v.agingAdvice.trim()
+          : '—',
+      alcoholValue: v.alcoholContent ?? null,
+      servingTemperatureMin: v.servingTemperature ?? null,
+      servingTemperatureMax: v.servingTemperatureMax ?? null,
+      rawAgingAdvice: v.agingAdvice ?? null,
+      approvalStatus: v.approvalStatus,
+      uploadedByUserId: v.uploadedByUserId,
       grapes: mappedGrapes,
     };
   });

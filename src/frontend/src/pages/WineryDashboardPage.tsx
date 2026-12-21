@@ -1,13 +1,11 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { Box, Button, Stack, Typography } from '@mui/material';
 import {
   MapPin,
   Calendar,
-  Plus,
-  Clock,
   AlertTriangle,
 } from 'lucide-react';
-import { useAuth } from '../features/auth';
 import {
   useWinery,
   useWineryCatalog,
@@ -30,7 +28,6 @@ import {
  * y catálogo visual de etiquetas registradas a ancho completo.
  */
 export default function WineryDashboardPage() {
-  const { user } = useAuth();
   const { winery } = useWinery();
   const { catalog, isLoading: isCatalogLoading } = useWineryCatalog();
   const navigate = useNavigate();
@@ -140,90 +137,183 @@ export default function WineryDashboardPage() {
   }, [fetchPublicData]);
 
   const isApproved = winery?.status === 'Approved';
-  const isPending = winery?.status === 'Pending';
   const isRejected = winery?.status === 'Rejected';
+  const canViewPublicProfile = Boolean(isApproved && winery?.id);
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-200">
-      {/* 1. Encabezado Editorial y Acciones Principales */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-2 border-b border-white/5">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-mono uppercase tracking-[0.2em] text-neutral-400 font-medium">
+    <Stack spacing={3}>
+      {/* 1. Encabezado Editorial */}
+      <Stack
+        direction={{ xs: 'column', md: 'row' }}
+        spacing={2.5}
+        sx={{
+          alignItems: { xs: 'flex-start', md: 'center' },
+          justifyContent: 'space-between',
+        }}
+      >
+        <Stack spacing={1} sx={{ minWidth: 0 }}>
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+            <Typography
+              component="span"
+              variant="overline"
+              sx={{ color: 'text.secondary', fontSize: '0.6875rem', letterSpacing: '0.18em' }}
+            >
               {capitalizedDate}
-            </span>
-            <span className="text-neutral-600">·</span>
-            <span className="text-[11px] font-mono uppercase tracking-[0.2em] text-amber-200/70 font-semibold">
+            </Typography>
+            <Box component="span" sx={{ color: 'rgba(255,255,255,0.28)' }}>
+              ·
+            </Box>
+            <Typography
+              component="span"
+              variant="overline"
+              sx={{ color: 'secondary.light', opacity: 0.78, fontSize: '0.6875rem', letterSpacing: '0.18em', fontWeight: 600 }}
+            >
               Panel Oficial de Cava
-            </span>
-          </div>
+            </Typography>
+          </Stack>
 
-          <div className="flex items-center gap-4">
+          <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
             <WineryLogo
+              framed
               src={winery?.logoUrl}
               logoImageId={winery?.logoImageId}
               name={winery?.name}
               size="lg"
-              className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl shrink-0"
+              className="w-12 h-12 sm:w-14 sm:h-14 shrink-0"
             />
 
-            <div>
-              <div className="flex flex-wrap items-center gap-3">
-                <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-semibold text-neutral-100 tracking-tight">
+            <Box sx={{ minWidth: 0 }}>
+              <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                <Typography
+                  variant="h1"
+                  sx={{
+                    fontSize: { xs: '1.875rem', sm: '2.25rem', lg: '2.625rem' },
+                    lineHeight: 1.08,
+                    color: 'text.primary',
+                  }}
+                >
                   {winery?.name || 'Mi Bodega'}
-                </h1>
+                </Typography>
 
-                {/* Badge de Estado: solo "En Verificación" y "Observaciones Pendientes" */}
-                {isPending && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-medium bg-amber-950/40 text-amber-300 border border-amber-800/40">
-                    <Clock className="w-3.5 h-3.5" />
-                    <span>En Verificación</span>
-                  </span>
-                )}
                 {isRejected && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-medium bg-rose-950/40 text-rose-300 border border-rose-800/40">
+                  <Box
+                    component="span"
+                    sx={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 0.75,
+                      px: 1.25,
+                      py: 0.375,
+                      borderRadius: '6px',
+                      fontSize: '0.75rem',
+                      fontFamily: '"JetBrains Mono", ui-monospace, monospace',
+                      fontWeight: 500,
+                      bgcolor: 'rgba(136, 19, 55, 0.25)',
+                      color: '#fda4af',
+                      border: '1px solid rgba(159, 18, 57, 0.45)',
+                    }}
+                  >
                     <AlertTriangle className="w-3.5 h-3.5" />
                     <span>Observaciones Pendientes</span>
-                  </span>
+                  </Box>
                 )}
-              </div>
-            </div>
-          </div>
+              </Stack>
 
-          {/* Subtítulo: Terruño y Metadatos */}
-          <div className="flex flex-wrap items-center gap-4 text-xs text-neutral-400 font-sans pt-1">
-            {locationName && (
-              <span className="flex items-center gap-1.5 text-neutral-300">
-                <MapPin className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                <span>{locationName}</span>
-              </span>
-            )}
-            {winery?.foundationYear && (
-              <span className="flex items-center gap-1.5 text-neutral-400 font-mono">
-                <Calendar className="w-3.5 h-3.5 text-amber-300/80 shrink-0" />
-                <span>Fundada en {winery.foundationYear}</span>
-              </span>
-            )}
-            <span className="text-neutral-500">
-              Administrado por <strong className="text-neutral-300 font-normal">{user?.username}</strong>
-            </span>
-          </div>
-        </div>
+              {/* Subtítulo: Terruño y Metadatos */}
+              <Stack direction="row" spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap', mt: 0.75 }}>
+                {locationName && (
+                  <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', color: 'text.primary', fontSize: '0.75rem' }}>
+                    <MapPin className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                    <Typography variant="caption" sx={{ color: 'text.primary', fontSize: '0.75rem' }}>
+                      {locationName}
+                    </Typography>
+                  </Stack>
+                )}
+                {winery?.foundationYear && (
+                  <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', color: 'text.secondary', fontSize: '0.75rem' }}>
+                    <Calendar className="w-3.5 h-3.5 text-amber-300/80 shrink-0" />
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        color: 'text.secondary',
+                        fontFamily: '"JetBrains Mono", ui-monospace, monospace',
+                        fontSize: '0.75rem',
+                      }}
+                    >
+                      Fundada en {winery.foundationYear}
+                    </Typography>
+                  </Stack>
+                )}
+              </Stack>
+            </Box>
+          </Stack>
+        </Stack>
 
-        {/* Acciones de Cabecera: botón "+ Nueva etiqueta" que navega a la plantilla */}
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => navigate('/bodega/vinos/nuevo')}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#6e1a24] hover:bg-[#85222e] text-zinc-100 border border-rose-800/40 px-5 py-2.5 text-xs font-semibold uppercase tracking-wider transition-all active:scale-[0.98] cursor-pointer shadow-md"
+        {/* Acciones principales del header */}
+        <Stack direction="row" spacing={1.5} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', flexShrink: 0 }}>
+          {canViewPublicProfile ? (
+            <Button
+              component={Link}
+              to={`/bodegas/${winery?.id}`}
+              variant="text"
+              sx={{
+                borderRadius: '6px',
+                px: 1.5,
+                py: 1,
+                fontSize: '0.875rem',
+                fontWeight: 500,
+                color: 'rgba(255, 255, 255, 0.70)',
+                '&:hover': {
+                  color: '#ffffff',
+                  bgcolor: 'transparent',
+                },
+              }}
+            >
+              Ver perfil público ↗
+            </Button>
+          ) : (
+            <Button
+              disabled
+              variant="text"
+              sx={{
+                borderRadius: '6px',
+                px: 1.5,
+                py: 1,
+                fontSize: '0.875rem',
+                fontWeight: 500,
+                '&.Mui-disabled': {
+                  color: 'rgba(255, 255, 255, 0.38)',
+                },
+              }}
+            >
+              Perfil público (en revisión)
+            </Button>
+          )}
+
+          <Button
+            component={Link}
+            to="/bodega/vinos/nuevo"
+            variant="contained"
+            color="primary"
+            sx={{
+              borderRadius: '6px',
+              px: 2,
+              py: 1,
+              fontSize: '0.875rem',
+              fontWeight: 500,
+              boxShadow: 'none',
+              '&:hover': {
+                boxShadow: 'none',
+                bgcolor: 'primary.dark',
+              },
+            }}
           >
-            <Plus className="w-4 h-4" />
-            <span>Nueva etiqueta</span>
-          </button>
-        </div>
-      </div>
+            + Publicar etiqueta
+          </Button>
+        </Stack>
+      </Stack>
 
-      {/* 2. Cinta de 4 KPIs */}
+      {/* 2. Franja editorial de métricas */}
       <WineryKpiRibbon
         winesCount={winesCount}
         vintagesCount={vintagesStats.total}
@@ -236,21 +326,29 @@ export default function WineryDashboardPage() {
         isLoading={isLoadingPublic || isCatalogLoading}
       />
 
-      {/* 3. Accesos Rápidos Operativos (3 columnas) */}
-      <WineryQuickActions wineryId={winery?.id} isApproved={isApproved} />
-
-      {/* 4. Checklist Institucional */}
+      {/* 3. Checklist Institucional */}
       {winery && (
         <WineryChecklistCard winery={winery} winesCount={winesCount} />
       )}
 
-      {/* 5. Etiquetas Registradas (ancho completo con cards de catálogo público) */}
+      {/* 4. Barra operativa compacta */}
+      <WineryQuickActions
+        wineryId={winery?.id}
+        isApproved={isApproved}
+        incompleteCount={catalog?.totals.labelsIncomplete}
+      />
+
+      {/* 5. Etiquetas Registradas (ancho completo con cards de catálogo de usuario) */}
       <WineryRecentWines
         wines={publicWines}
         isLoading={isCatalogLoading}
         totalCount={winesCount}
         onOpenCreateModal={() => navigate('/bodega/vinos/nuevo')}
+        wineryName={winery?.name}
+        wineryId={winery?.id}
+        regionName={locationName ?? undefined}
+        wineryStatus={winery?.status}
       />
-    </div>
+    </Stack>
   );
 }

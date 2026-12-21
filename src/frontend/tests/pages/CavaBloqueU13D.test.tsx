@@ -2,10 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import CavaPage from '@/pages/CavaPage';
-import VaultWineCard from '@/features/cava/components/VaultWineCard';
 import VaultVitals from '@/features/cava/components/VaultVitals';
 import UncorkDialog from '@/features/dashboard/components/UncorkDialog';
-import type { CellarWine, CellarVitals as CellarVitalsType } from '@/features/cava/types';
+import type { CellarVitals as CellarVitalsType } from '@/features/cava/types';
 import type { DashboardWine } from '@/types/wine';
 
 const { mockClient } = vi.hoisted(() => ({
@@ -31,71 +30,6 @@ vi.mock('@/features/auth', () => ({
 describe('Bloque U13D - Pantalla /cava', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  describe('D.1 Clic en un vino navega a ficha y botón Gestionar', () => {
-    const sampleWine: CellarWine = {
-      id: 'item-101',
-      wineId: 42,
-      wineVintageId: 201,
-      name: 'Catena Zapata Malbec Argentino',
-      winery: 'Catena Zapata',
-      region: 'Mendoza',
-      varietal: 'Malbec',
-      vintage: 2019,
-      rating: 4.8,
-      userRating: 4.8,
-      units: 2,
-      location: 'Estante 3',
-      agingStatus: 'optimal',
-      agingStatusLabel: 'Ventana Óptima',
-      bottle: 'red-bordeaux',
-      imageUrl: '/api/images/sample-img?variant=card&v=1',
-      imageId: 'sample-img',
-    };
-
-    it('el clic en la imagen o en el nombre contiene el enlace a /vinos/{wineId}', () => {
-      render(
-        <MemoryRouter>
-          <VaultWineCard
-            wine={sampleWine}
-            onOpenDetails={vi.fn()}
-            onUncork={vi.fn()}
-          />
-        </MemoryRouter>
-      );
-
-      // Enlace en el contenedor de imagen
-      const imgLink = screen.getByLabelText(/Ver ficha de Catena Zapata Malbec Argentino/i);
-      expect(imgLink).toHaveAttribute('href', '/vinos/42');
-
-      // Enlace en el título
-      const titleLink = screen.getByRole('link', { name: sampleWine.name });
-      expect(titleLink).toHaveAttribute('href', '/vinos/42');
-    });
-
-    it('el botón "Gestionar" abre TechnicalSheetModal y "Registrar Cata" abre el modal de cata', () => {
-      const openDetailsSpy = vi.fn();
-      const uncorkSpy = vi.fn();
-
-      render(
-        <MemoryRouter>
-          <VaultWineCard
-            wine={sampleWine}
-            onOpenDetails={openDetailsSpy}
-            onUncork={uncorkSpy}
-          />
-        </MemoryRouter>
-      );
-
-      const manageBtn = screen.getByRole('button', { name: /Gestionar/i });
-      fireEvent.click(manageBtn);
-      expect(openDetailsSpy).toHaveBeenCalledWith(sampleWine);
-
-      const uncorkBtn = screen.getByRole('button', { name: /Registrar Cata/i });
-      fireEvent.click(uncorkBtn);
-      expect(uncorkSpy).toHaveBeenCalledWith(sampleWine);
-    });
   });
 
   describe('D.2 Modal de Registrar Cata (UncorkDialog) con imagen real o fallback', () => {
@@ -154,61 +88,6 @@ describe('Bloque U13D - Pantalla /cava', () => {
       // Debe haber encabezado del vino y silueta SVG de botella
       expect(screen.getByRole('heading', { name: wineWithoutImage.name })).toBeInTheDocument();
       expect(container.querySelector('svg')).toBeInTheDocument();
-    });
-  });
-
-  describe('D.3 Texto de puntaje en estrellas sin PTS', () => {
-    const ratedWine: CellarWine = {
-      id: 'item-1',
-      wineId: 10,
-      name: 'Vino Puntuado',
-      winery: 'Bodega X',
-      region: 'Mendoza',
-      varietal: 'Malbec',
-      vintage: 2020,
-      rating: 4.3,
-      userRating: 4.3,
-      units: 1,
-      location: 'Cava',
-      agingStatus: 'optimal',
-      bottle: 'red-bordeaux',
-    };
-
-    const unratedWine: CellarWine = {
-      id: 'item-2',
-      wineId: 11,
-      name: 'Vino Sin Puntuación',
-      winery: 'Bodega Y',
-      region: 'Mendoza',
-      varietal: 'Syrah',
-      vintage: 2021,
-      rating: 0,
-      userRating: null,
-      units: 1,
-      location: 'Cava',
-      agingStatus: 'optimal',
-      bottle: 'red-bordeaux',
-    };
-
-    it('VaultWineCard muestra TU RESEÑA 4,3 ★ para vinos puntuados y — para no puntuados', () => {
-      const { rerender } = render(
-        <MemoryRouter>
-          <VaultWineCard wine={ratedWine} onOpenDetails={vi.fn()} onUncork={vi.fn()} />
-        </MemoryRouter>
-      );
-
-      expect(screen.getByText(/TU RESEÑA/i)).toBeInTheDocument();
-      expect(screen.getByText(/4,3/i)).toBeInTheDocument();
-      expect(screen.queryByText(/PTS/i)).toBeNull();
-
-      rerender(
-        <MemoryRouter>
-          <VaultWineCard wine={unratedWine} onOpenDetails={vi.fn()} onUncork={vi.fn()} />
-        </MemoryRouter>
-      );
-
-      expect(screen.getByText('—')).toBeInTheDocument();
-      expect(screen.queryByText(/PTS/i)).toBeNull();
     });
   });
 

@@ -105,7 +105,7 @@ describe('WineryDashboardPage (/bodega/dashboard)', () => {
       </MemoryRouter>
     );
 
-  it('renderiza la cabecera del panel con nombre de bodega y saludo de usuario sin insignia oficial ni ver vidriera', async () => {
+  it('renderiza la cabecera del panel con nombre de bodega sin "Administrado por", insignia oficial ni ver vidriera', async () => {
     renderComponent();
 
     await waitFor(() => {
@@ -113,7 +113,8 @@ describe('WineryDashboardPage (/bodega/dashboard)', () => {
       expect(screen.queryByText('Bodega Oficial')).not.toBeInTheDocument();
       expect(screen.queryByText('Ver vidriera')).not.toBeInTheDocument();
       expect(screen.getByText(/Panel Oficial de Cava/i)).toBeInTheDocument();
-      expect(screen.getByText('donpedro')).toBeInTheDocument();
+      expect(screen.queryByText(/Administrado por/i)).not.toBeInTheDocument();
+      expect(screen.queryByText('donpedro')).not.toBeInTheDocument();
     });
   });
 
@@ -172,7 +173,7 @@ describe('WineryDashboardPage (/bodega/dashboard)', () => {
     renderComponent();
 
     await waitFor(() => {
-      expect(screen.getByText('En Verificación')).toBeInTheDocument();
+      expect(screen.queryByText('En Verificación')).not.toBeInTheDocument();
       expect(screen.getByText('Disponible al aprobarse')).toBeInTheDocument();
     });
   });
@@ -185,7 +186,25 @@ describe('WineryDashboardPage (/bodega/dashboard)', () => {
     await waitFor(() => {
       expect(screen.getByText('Bodega El Terruño')).toBeInTheDocument();
       expect(screen.getByText('Etiquetas')).toBeInTheDocument();
-      expect(screen.getByText('Nueva etiqueta')).toBeInTheDocument();
+      expect(screen.queryByText('Operaciones de Cava')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Nueva etiqueta/i })).not.toBeInTheDocument();
     });
+  });
+
+  it('no muestra "Operaciones de Cava" ni un botón "Nueva etiqueta" en su encabezado y realza "Publicar etiqueta"', async () => {
+    renderComponent();
+
+    await waitFor(() => {
+      expect(screen.getByText('Bodega El Terruño')).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText('Operaciones de Cava')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Nueva etiqueta/i })).not.toBeInTheDocument();
+
+    const publishCard = screen.getByRole('link', { name: /Publicar etiqueta/i });
+    const claimCard = screen.getByRole('link', { name: /Reclamar vinos comunitarios/i });
+    expect(publishCard).toHaveClass('bg-[#1a1114]', 'border-rose-900/40');
+    expect(claimCard).toHaveClass('bg-[#121015]', 'border-white/10');
+    expect(claimCard).not.toHaveClass('bg-[#1a1114]');
   });
 });

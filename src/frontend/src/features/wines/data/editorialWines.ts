@@ -26,6 +26,12 @@ export interface WineVintageDetail {
   alcoholContent: string;
   servingTemperature: string;
   agingAdvice: string;
+  alcoholValue?: number | null;
+  servingTemperatureMin?: number | null;
+  servingTemperatureMax?: number | null;
+  rawAgingAdvice?: string | null;
+  approvalStatus?: 'Pending' | 'Approved' | 'Rejected' | string;
+  uploadedByUserId?: number;
   grapes: WineGrapeRatio[];
 }
 

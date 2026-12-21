@@ -3,7 +3,7 @@ import { isAxiosError } from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
 import { Wine, ArrowLeft, AlertCircle, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../features/auth';
-import authVineyardImg from '../assets/auth-vineyard.webp';
+import { getRandomAuthPlace } from '../data/placesData';
 
 /**
  * RegisterPage Component
@@ -18,6 +18,7 @@ export default function RegisterPage() {
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [placePhoto] = useState(() => getRandomAuthPlace());
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -365,7 +366,7 @@ export default function RegisterPage() {
           </div>
 
           {/* Footer Inferior Fijo */}
-          <div className="text-center text-xs text-zinc-400">
+          <div className="text-center text-xs text-zinc-400 space-y-3 pt-3">
             <p>
               ¿Ya tenés cuenta en AyVino?{' '}
               <Link
@@ -375,15 +376,27 @@ export default function RegisterPage() {
                 Iniciá sesión acá
               </Link>
             </p>
+
+            <div className="pt-3 border-t border-white/5 flex items-center justify-center">
+              <p className="text-xs text-zinc-400 leading-normal">
+                ¿Sos productor vitivinícola?{' '}
+                <Link
+                  to="/bodegas/registro"
+                  className="text-zinc-200 hover:text-white font-medium underline transition-colors cursor-pointer"
+                >
+                  Registrá tu bodega
+                </Link>
+              </p>
+            </div>
           </div>
         </div>
 
         {/* Columna Derecha: Foto Vertical con División Nítida Editorial */}
         <div className="hidden lg:relative lg:flex lg:flex-col lg:justify-end p-8 md:p-10 overflow-hidden h-full border-l border-white/10">
-          {/* Imagen de Fondo vertical de viñedos y cordillera */}
+          {/* Imagen de Fondo vertical de regiones argentinas */}
           <img
-            src={authVineyardImg}
-            alt="Viñedos y cordillera en Valle de Uco, Mendoza"
+            src={placePhoto.src}
+            alt={placePhoto.alt}
             loading="lazy"
             decoding="async"
             width={600}
@@ -400,7 +413,7 @@ export default function RegisterPage() {
           {/* Texto tipográfico plano */}
           <div className="relative z-10">
             <p className="text-xs tracking-[0.3em] text-white/80 font-light uppercase">
-              VALLE DE UCO · MENDOZA
+              {placePhoto.label}
             </p>
           </div>
         </div>

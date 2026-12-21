@@ -3,7 +3,7 @@ import { isAxiosError } from 'axios';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Wine, AlertCircle, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../features/auth';
-import authVineyardImg from '../assets/auth-vineyard.webp';
+import { getRandomAuthPlace } from '../data/placesData';
 
 /**
  * LoginPage Component
@@ -35,6 +35,7 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [placePhoto] = useState(() => getRandomAuthPlace());
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(false);
@@ -42,7 +43,7 @@ export default function LoginPage() {
 
   // Validación segura de la ruta de redirección desde el state de navegación
   const locationState = location.state as Record<string, unknown> | null;
-  const customRedirectPath =
+  const rawRedirectPath =
     locationState &&
     typeof locationState === 'object' &&
     'from' in locationState &&
@@ -54,6 +55,12 @@ export default function LoginPage() {
           typeof (locationState.from as Record<string, unknown>).pathname === 'string'
         ? ((locationState.from as Record<string, unknown>).pathname as string)
         : null
+      : null;
+
+  // Solo se aceptan rutas internas simples ("/x"), nunca "//host" ni URLs absolutas
+  const customRedirectPath =
+    rawRedirectPath && rawRedirectPath.startsWith('/') && !rawRedirectPath.startsWith('//')
+      ? rawRedirectPath
       : null;
 
   // Redirigir al Dashboard correspondiente si ya tiene sesión activa
@@ -100,7 +107,7 @@ export default function LoginPage() {
       let detail: string | undefined;
       if (isAxiosError<{ detail?: string; title?: string }>(err)) {
         if (!err.response) {
-          detail = 'No se pudo conectar con el servidor backend. Verificá que la API esté iniciada en http://localhost:5230.';
+          detail = 'No se pudo conectar con el servidor. Verificá tu conexión e intentá nuevamente en unos minutos.';
         } else {
           detail = err.response?.data?.detail ?? err.response?.data?.title;
         }
@@ -272,13 +279,13 @@ export default function LoginPage() {
             </p>
 
             <div className="pt-3 border-t border-white/5 flex items-center justify-center">
-              <p className="text-[11px] text-zinc-500 font-sans leading-normal">
-                Sos productor vitivinícola,{' '}
+              <p className="text-xs text-zinc-400 leading-normal">
+                ¿Sos productor vitivinícola?{' '}
                 <Link
                   to="/bodegas/registro"
-                  className="text-rose-300 hover:text-rose-200 font-medium hover:underline transition-colors cursor-pointer"
+                  className="text-zinc-200 hover:text-white font-medium underline transition-colors cursor-pointer"
                 >
-                  registrá tu bodega
+                  Registrá tu bodega
                 </Link>
               </p>
             </div>
@@ -287,10 +294,10 @@ export default function LoginPage() {
 
         {/* Columna Derecha: Foto Vertical con División Nítida Editorial */}
         <div className="hidden lg:relative lg:flex lg:flex-col lg:justify-end p-8 md:p-10 overflow-hidden h-full border-l border-white/10">
-          {/* Imagen de Fondo vertical de viñedos y cordillera */}
+          {/* Imagen de Fondo vertical de regiones argentinas */}
           <img
-            src={authVineyardImg}
-            alt="Viñedos y cordillera en Valle de Uco, Mendoza"
+            src={placePhoto.src}
+            alt={placePhoto.alt}
             loading="lazy"
             decoding="async"
             width={600}
@@ -307,7 +314,7 @@ export default function LoginPage() {
           {/* Texto tipográfico plano */}
           <div className="relative z-10">
             <p className="text-xs tracking-[0.3em] text-white/80 font-light uppercase">
-              VALLE DE UCO · MENDOZA
+              {placePhoto.label}
             </p>
           </div>
         </div>

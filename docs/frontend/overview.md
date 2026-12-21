@@ -62,7 +62,6 @@ Siguiendo la **Regla de Aislamiento Estricto** del proyecto, todo el dominio vit
    - Modo vista previa (`isPreview: true` para dueño o admin de bodega en revisión): cartel fijo explicativo y etiquetas marcadas como borrador. Estado 404 amable para bodegas no disponibles.
 
 ### 3.2 Vistas del Área de Bodega
-- **Propuesta de Valor Institucional (`ForWineriesPage.tsx` en `/bodegas/registro`)**: Landing de bienvenida para bodegas con beneficios y pasos de certificación (con redirección desde `/para-bodegas`).
 - **Registro Unificado de Bodega (`WineryRegisterPage.tsx` en `/bodega/registro`)**: Formulario split-card inmersivo en 2 pasos con integración de `RegionPicker` y mapa Leaflet.
 - **Panel Principal (`WineryDashboardPage.tsx` en `/bodega/dashboard`)**: Cinta de 4 KPIs (`WineryKpiRibbon`), accesos rápidos (`WineryQuickActions`), checklist interactivo de puesta a punto institucional (`WineryChecklistCard`, con persistencia en `localStorage` por bodega, botón para descartar en cualquier momento y cartel celebratorio que se oculta permanentemente al alcanzar el 100% de progreso) y últimas etiquetas oficiales (`WineryRecentWines`).
 - **Configuración de la Bodega (`WineryConfigPage.tsx` en `/bodega/configuracion`)**: Clon visual inmersivo de `AccountPage` con sidebar izquierda (logo circular con `ring-4`, botones de subida/eliminación de logo, gestión de banner institucional 3:1 con `WineryBanner` e `ImageUploadField` en carpeta `banners`, navegación en `font-mono`) y 4 secciones independientes:
@@ -108,7 +107,6 @@ El panel de administración es una herramienta interna, sobria y funcional dise�
   - *Widget de Actividad Reciente*: Carga de las últimas 5 operaciones del registro de auditoría (`getAuditLogs({ pageNumber: 1, pageSize: 5 })`) con nombre de administrador, acción formateada en español, tipo/identificador de entidad, timestamp `es-AR` y enlace directo *"Ver todo"* a `/admin/auditoria`.
   - *Resiliencia desacoplada*: Manejo independiente de fallos de red y botones de reintento dedicados para estadísticas y auditoría sin degradación mutua ni bloqueos de interfaz.
 - **Moderación de Bodegas (`AdminWineriesPage.tsx` en `/admin/bodegas`)**: Listado completo por defecto (`Todas`), con `AdminFilterBar` para chips de estado (`Todas`, `Pendientes (n)`, `Aprobadas`, `Rechazadas`) y búsqueda por nombre sincronizados en URL (`status`, `search`, `page`), filas pendientes con resaltado ámbar, acciones dinámicas de aprobación/rechazo/suspensión (con confirmación explicativa al suspender), acceso directo `"Ver detalle"` hacia `/bodegas/:id` (donde `WineryPublicProfileLayout` muestra la franja superior exclusiva de administración `AdminWineryModerationBar` con estado, dueño si está presente y acciones de aprobar/rechazar con recarga) y eliminación física con diálogo destructivo.
-- **Moderación de Ciudades (`AdminCitiesPage.tsx` en `/admin/ciudades`)**: Gestión de ciudades sugeridas por la comunidad al registrar bodegas. Filtro por provincia con resolución en memoria de nombres de provincia, y aprobación o rechazo con confirmación.
 - **Moderación de Cosechas (`AdminVintagesPage.tsx` en `/admin/cosechas`)**: Listado completo por defecto (`Todas`) de añadas cargadas por usuarios y bodegas. `AdminFilterBar` con chips de estado (`Pendientes (n)`) y búsqueda por vino o bodega sincronizados en URL (`status`, `search`, `page`), filas pendientes resaltadas, acceso directo `"Ver detalle"` hacia `/vinos/:wineId?cosecha=:year` (sin parámetro si `year` es nulo) y acciones de moderación o baja.
 - **Gestión de Usuarios (`AdminUsersPage.tsx` en `/admin/usuarios`)**: Catálogo de cuentas registradas con avatar, rol y fecha de alta. `AdminFilterBar` con búsqueda por usuario/email y selects de rol y estado (`Active` / `Blocked`) ejecutados en el servidor y sincronizados en URL (`search`, `role`, `status`, `page`), enlace `"Ver perfil"` hacia `/perfil/:username` (deshabilitado si no hay username), acciones de bloqueo y desbloqueo (badge Activo/Bloqueado) con advertencia de persistencia de sesión abierta, cambio de rol entre Admin y User, eliminación definitiva y protección de todas las cuentas con rol Admin.
 - **Catálogo de Variedades de Uva (`AdminGrapesPage.tsx` en `/admin/uvas`)**: ABM integral de cepas enológicas. Filtros por tipo de color, tabla con descriptores sensoriales (cuerpo, taninos, acidez), modal de alta/edición con validación de longitudes y selects opcionales, y borrado con captura de conflictos (409).
@@ -129,7 +127,7 @@ src/frontend/src/
 ├── constants/                 # Constantes globales compartidas (bannerThemes.ts)
 ├── features/                  # Arquitectura orientada a características
 │   ├── admin/                 # Módulo del Panel de Administración (Rol Admin)
-│   │   ├── api/               # adminWineriesApi, adminCitiesApi, adminVintagesApi, adminUsersApi, adminGrapesApi, adminPairingsApi, adminAuditApi, adminReviewsApi, adminWinesApi, adminStatsApi
+│   │   ├── api/               # adminWineriesApi, adminVintagesApi, adminUsersApi, adminGrapesApi, adminPairingsApi, adminAuditApi, adminReviewsApi, adminWinesApi, adminStatsApi
 │   │   ├── components/        # AdminLayout, AdminWineryModerationBar, AdminFilterBar, DataTable, PaginationControls, StatusBadge,
 │   │   │                      # ConfirmDialog, AdminToast, ErrorBanner, PageHeader
 │   │   ├── context/           # AdminStatsContext (conteos pendientes y refresh en AdminLayout)
@@ -154,7 +152,6 @@ src/frontend/src/
 │       ├── types/             # DTOs tipados estrictos (winery, wine, location, grape, problemDetails)
 │       └── utils/             # Funciones puras auxiliares
 ├── pages/                     # Páginas y vistas principales
-│   ├── AdminCitiesPage.tsx    # Moderación de ciudades (/admin/ciudades)
 │   ├── AdminDashboardPage.tsx # Inicio del panel admin (/admin)
 │   ├── AdminGrapesPage.tsx    # Catálogo de variedades de uva (/admin/uvas)
 │   ├── AdminPairingsPage.tsx  # Catálogo de maridajes (/admin/maridajes)
@@ -165,7 +162,6 @@ src/frontend/src/
 │   ├── AdminUsersPage.tsx     # Gestión de usuarios (/admin/usuarios)
 │   ├── AdminVintagesPage.tsx  # Moderación de cosechas (/admin/cosechas)
 │   ├── AdminWineriesPage.tsx  # Moderación de bodegas (/admin/bodegas)
-│   ├── ForWineriesPage.tsx    # Landing para bodegas (/bodegas/registro)
 │   ├── WineryRegisterPage.tsx # Registro split-card (/bodega/registro)
 │   ├── WineryDashboardPage.tsx# Inicio del panel (/bodega/dashboard)
 │   ├── WineryConfigPage.tsx   # Configuración inmersiva (/bodega/configuracion)
@@ -233,6 +229,7 @@ La vista se descompone en microcomponentes semánticos bajo `src/features/pairin
    - **3°: Platos representativos afines (`PairingAffinities.tsx` con `section="secondary"`)**: Muestra recetas tradicionales con badges técnicos de afinidad (`98% AFINIDAD`) en chips `rounded-lg` con fondo `bg-[#4f131f]`.
    - **4°: Consejo de servicio y Guardado (`PairingCavaAction.tsx`)**: Franja técnica con consejos de cata y botón de catálogo homologado al botón de *Iniciar sesión* (`bg-[#4f131f] hover:bg-[#5e1725]`).
 6. **`PairingInteractiveHub.tsx`**: Orquestador principal desacoplado (< 140 líneas) libre de cajas contenedoras artificiales, con subtítulo ampliado (`text-base sm:text-lg text-zinc-300`) y balanceado con el H1.
+7. **`PairingDossierView.tsx`**: En modo cepa, integra el bloque `Clave de maridaje · Por qué funciona` directamente dentro de la ficha superior de la cepa (debajo de las métricas técnicas y separado por un divisor horizontal sutil, manteniendo la línea bordó izquierda), antes de la sección *"Qué comer con este vino"*. Sus textos priorizan comidas, cocciones e ingredientes y el principio de afinidad o contraste sin redundar con las métricas técnicas superiores.
 
 ### 8.2 Taxonomía Gastronómica Argentina (7 Categorías)
 1. **Asado & Fuegos**: Asado de tira, vacío a la llama, entraña jugosa, matambre a la pizza, achuras / mollejas.
@@ -285,10 +282,14 @@ Unifica las superficies, fondos y elevación visual en toda la aplicación, elim
 - **Nivel 2 (Modales, Selectores y Elementos Activos)**: `bg-[#1c1c22]` (`--color-surface-2`) con borde `border border-white/[0.12]` (o acento vino en selección).
 
 ### 10.2 Adaptación en Vistas Clave
-- **Catálogo / Dashboard (`DashboardPage.tsx`)**:
-  - Retiro definitivo de la imagen escenográfica de corchos fijos (`corchos-vinos.webp`).
-  - Fondo global `#0d0d0f` con el gradiente radial sutil en el hero de filtros.
-  - Tarjetas de botellas (`WineryBlock.tsx`) homologadas con Nivel 1 (`bg-[#141417]/80`, `border-white/[0.08]`) y hover a Nivel 2 (`hover:bg-[#1c1c22]`).
+- **Catálogo / Dashboard (`DashboardPage.tsx`, `QuickActions.tsx`, `FilterChips.tsx`, `DashboardNavbar.tsx`)**:
+  - Retiro definitivo de la imagen escenográfica de corchos fijos (`corchos-vinos.webp`), del `blur` en scroll, del auto-scroll forzado, de la tira `Metrics` (componente eliminado) y de los selectores/popovers redundantes del Hero.
+  - **Hero Equilibrado + `<Collapse>` de MUI**: Alineado al mismo ancho del Navbar (`1280px`) con fondo ambiental continuo. En estado reposo muestra saludo, *"¿Qué vamos a descorchar hoy?"*, subtítulo y el bloque unificado sticky (buscador + `FilterChips`), eliminando por completo el encabezado redundante *"Explorá por Bodegas"* para que la primera bodega (`WineryBlock`) y sus cards entren cómodas en el viewport inicial. Al escribir o activar un filtro rápido (`isFiltering`), `<Collapse in={!isFiltering}>` de `@mui/material` oculta suavemente el saludo y el titular sin ejecutar `scrollIntoView`.
+  - **Bloque Unificado Sticky (`QuickActions.tsx` + `FilterChips.tsx`)**: Anclado en `position: sticky; top: 72px` debajo de `DashboardNavbar` (fijo sin autohide en `/dashboard` con `h-[72px]`). Agrupa en una sola unidad el `TextField` minimalista de `@mui/material` (`InputAdornment` con `SearchIcon`, `IconButton` con `CloseIcon`, `autoComplete="off"`, sin selectores ni popover, conectado a la búsqueda multiparámetro en `GET /api/wines/search?search=...&minRating=...`) y justo debajo (`mt: 2`) la fila única de `FilterChips` (`<Chip>` de `@mui/material` + selector desplegable `Puntaje ★` con `<Menu>` combinable con cepa/región y búsqueda por texto).
+  - **Feed Paginado con Seed Estable, Caché por Página, Memoria SPA y Carrusel Animado (`DashboardPage.tsx`, `WineryBlock.tsx`, `DashboardNavbar.tsx`)**: En reposo (`!isFiltering`), genera un `seed` único por carga completa con inicialización perezosa (`useState(() => ...)`, inmune a doble disparo en `React.StrictMode`) y consume `GET /api/catalog/feed` bajo demanda con paginación inferior (`<Pagination>` de MUI). Sincroniza `q`, `chip`, `rating` y `page` con `useSearchParams` y conserva el `seed` y las páginas visitadas en memoria SPA (`spaFeedSession`) para que los botones *"← Volver"* (`navigate(-1)` en `WineDetailView.tsx`, `WineDetailPage.tsx`, `ProfilePage.tsx`, `ProfileTopBar.tsx` y `WineryPublicTopBar.tsx`) restauren exactamente la vista, página y filtros previos sin recargar ni remezclar. Al hacer clic en **"Explorar"** en `DashboardNavbar`, se reinician los filtros, la página 1, el `seed` y el scroll vuelve al tope. Cada `WineryBlock` anima el desplazamiento horizontal de sus vinos mediante un track flex con `translateX` y transición CSS suave (`inert` y `aria-hidden` en slides fuera de vista).
+  - **Alta de Vino Comunitario desde Búsqueda (`DashboardPage.tsx` + `QuickAddBottleModal.tsx`)**: Al buscar por texto, muestra al final de la grilla de resultados (y en el empty state) una card/CTA *"Crear vino de comunidad"* que abre `QuickAddBottleModal` pre-rellenando el nombre buscado. En el modal se eliminó el campo *"Ubicación en Cava"* y se incorporó el checkbox opcional *"También guardar en mi cava"* (si se desmarca, envía el vino a revisión vía `POST /api/wines` con toast de confirmación de envío a revisión).
+  - Fondo global `#0d0d0f` con el gradiente radial sutil en el hero.
+  - Tarjetas de botellas (`WineryBlock.tsx` y `DashboardWineCard.tsx`) intactas con Nivel 1 (`bg-[#141417]/80`, `border-white/[0.08]`) y hover a Nivel 2 (`hover:bg-[#1c1c22]`).
 - **Maridajes (`PairingPage.tsx` y `PairingInteractiveHub.tsx`)**:
   - Supresión del fondo SVG repetitivo a pantalla completa.
   - Eliminación de la `Navbar` y `footer` duplicados en `PairingPage`, delegando la persistencia a `AppLayout`.

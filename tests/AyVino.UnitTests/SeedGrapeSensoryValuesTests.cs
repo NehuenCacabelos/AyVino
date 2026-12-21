@@ -39,4 +39,29 @@ public class SeedGrapeSensoryValuesTests
             Assert.True(Enum.IsDefined((TypicalAcidity)grape.TypicalAcidity), $"TypicalAcidity {grape.TypicalAcidity} no es válido en el enum.");
         }
     }
+
+    [Fact]
+    public void SeedGrapeTypicalFruit_CoversAll35GrapesFromSensorySeedWithValidValues()
+    {
+        var sensoryNames = SeedGrapeSensoryValues.GrapeValues
+            .Select(g => g.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var fruitItems = M20261213003_SeedGrapeTypicalFruit.GrapeValues;
+
+        Assert.Equal(35, fruitItems.Count);
+        Assert.Equal(35, fruitItems.Select(g => g.Name.ToLowerInvariant()).Distinct().Count());
+
+        foreach (var item in fruitItems)
+        {
+            Assert.Contains(item.TypicalFruit, AllowedValues);
+            Assert.True(Enum.IsDefined((TypicalFruit)item.TypicalFruit), $"TypicalFruit {item.TypicalFruit} no es válido en el enum.");
+            Assert.Contains(item.Name, sensoryNames);
+        }
+
+        foreach (var expectedName in sensoryNames)
+        {
+            Assert.Contains(fruitItems, f => string.Equals(f.Name, expectedName, StringComparison.OrdinalIgnoreCase));
+        }
+    }
 }

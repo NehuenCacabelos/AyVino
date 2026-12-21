@@ -18,6 +18,7 @@ export function toPublicCatalogWine(wine: WineryCatalogWineDto): WineryPublicCat
       year: v.year,
       alcoholContent: v.alcoholContent,
       servingTemperature: v.servingTemperature,
+      servingTemperatureMax: v.servingTemperatureMax,
       agingAdvice: v.agingAdvice,
       imageId: v.imageId,
       imageUrl: v.imageUrl,

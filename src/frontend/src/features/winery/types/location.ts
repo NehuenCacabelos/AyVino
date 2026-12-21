@@ -52,9 +52,20 @@ export interface RegionPickerValue {
   latitude?: number | null;
   longitude?: number | null;
   locationId?: number | null;
+  address?: string | null;
   regionName: string;
   stateName: string;
   municipalityName?: string | null;
+}
+
+/**
+ * Sugerencia de geocodificación directa desde OpenStreetMap Nominatim.
+ */
+export interface AddressSuggestion {
+  id: string;
+  displayName: string;
+  latitude: number;
+  longitude: number;
 }
 
 /**

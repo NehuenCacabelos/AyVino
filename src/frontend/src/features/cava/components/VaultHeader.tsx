@@ -1,36 +1,83 @@
-import { Plus } from 'lucide-react';
+import AddIcon from '@mui/icons-material/Add';
+import { Box, Button, Stack, Typography } from '@mui/material';
 
 interface VaultHeaderProps {
   userName?: string;
   onAddBottle: () => void;
 }
 
-export default function VaultHeader({ userName = 'Nehuen', onAddBottle }: VaultHeaderProps) {
+/**
+ * VaultHeader Component
+ * Encabezado principal de la vista /cava compuesto con primitivos de MUI.
+ */
+export default function VaultHeader({ userName = 'Usuario', onAddBottle }: VaultHeaderProps) {
   return (
-    <section className="pt-2 sm:pt-4">
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-4 border-b border-neutral-800/60">
-        <div className="space-y-2 max-w-2xl">
-          <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl text-neutral-100 font-semibold tracking-tight leading-tight">
-            Bóveda Personal de {userName}
-          </h1>
-
-          <p className="text-sm sm:text-base text-neutral-400 font-sans max-w-xl leading-relaxed">
-            Archivo enológico confidencial, curva de evolución y custodia térmica de partidas selectas.
-          </p>
-        </div>
-
-        {/* Primary Action Button */}
-        <div className="flex items-center gap-3 flex-wrap">
-          <button
-            type="button"
-            onClick={onAddBottle}
-            className="group relative inline-flex items-center gap-2.5 px-5 py-2.5 rounded-lg bg-[#722F37] hover:bg-[#5C1D24] text-neutral-100 text-xs sm:text-sm font-semibold tracking-wide border border-rose-500/30 shadow-[0_0_24px_rgba(114,47,55,0.45)] hover:shadow-[0_0_32px_rgba(114,47,55,0.65)] transition-all active:scale-[0.98]"
+    <Box
+      component="section"
+      sx={{
+        pt: { xs: 1, sm: 2 },
+        pb: 3,
+        borderBottom: '1px solid',
+        borderColor: 'divider',
+      }}
+    >
+      <Stack
+        direction={{ xs: 'column', lg: 'row' }}
+        spacing={3}
+        sx={{
+          justifyContent: 'space-between',
+          alignItems: { xs: 'flex-start', lg: 'flex-end' },
+        }}
+      >
+        <Box sx={{ maxWidth: 680 }}>
+          <Typography
+            variant="h1"
+            sx={{
+              fontSize: { xs: '1.875rem', sm: '2.35rem', lg: '2.85rem' },
+              lineHeight: 1.15,
+              color: 'text.primary',
+              mb: 1,
+            }}
           >
-            <Plus className="w-4 h-4 text-neutral-100 transition-transform group-hover:rotate-90 duration-200" />
-            <span>Ingresar Lote / Botella</span>
-          </button>
-        </div>
-      </div>
-    </section>
+            Cava personal de {userName}
+          </Typography>
+
+          <Typography
+            variant="body1"
+            sx={{
+              fontSize: { xs: '0.9rem', sm: '1rem' },
+              color: 'text.secondary',
+              lineHeight: 1.6,
+              maxWidth: 580,
+            }}
+          >
+            Aquí podrás llevar el registro de las botellas en tu poder, controlar tu stock y puntuarlas al descorchar.
+          </Typography>
+        </Box>
+
+        <Button
+          type="button"
+          variant="contained"
+          color="primary"
+          startIcon={<AddIcon />}
+          onClick={onAddBottle}
+          sx={{
+            px: 2.5,
+            py: 1.15,
+            borderRadius: '6px',
+            fontWeight: 600,
+            fontSize: { xs: '0.8rem', sm: '0.875rem' },
+            border: '1px solid rgba(244, 63, 94, 0.3)',
+            boxShadow: '0 0 24px rgba(114, 47, 55, 0.45)',
+            '&:hover': {
+              bgcolor: 'primary.dark',
+              boxShadow: '0 0 32px rgba(114, 47, 55, 0.65)',
+            },
+          }}
+        >
+          Agregar botella
+        </Button>
+      </Stack>
+    </Box>
   );
 }

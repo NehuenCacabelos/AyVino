@@ -1,4 +1,5 @@
 using System.Data;
+using AyVino.Api.Features.Wines.Enums;
 using AyVino.Api.Features.Wines.Models;
 
 namespace AyVino.Api.Features.Wines.Repositories;
@@ -31,4 +32,8 @@ public interface IWineVintageRepository
         Task.FromResult(0);
     Task<int> CountForAdminAsync(int? status, string? search, CancellationToken ct = default) =>
         CountForAdminAsync(status, ct);
+    Task<IEnumerable<AdminWineVintageListRow>> GetPendingByWineryIdAsync(int wineryId, CancellationToken ct = default) =>
+        Task.FromResult(Enumerable.Empty<AdminWineVintageListRow>());
+    Task<int> DetachToCommunityWineAsync(int sourceWineId, int vintageId, Wine newCommunityWine, ApprovalStatus targetStatus, CancellationToken ct = default) =>
+        Task.FromResult(0);
 }

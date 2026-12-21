@@ -11,6 +11,7 @@ export interface WineryLogoProps {
   className?: string;
   alt?: string;
   objectFit?: 'cover' | 'contain';
+  framed?: boolean;
 }
 
 const SIZE_CLASSES = {
@@ -20,12 +21,19 @@ const SIZE_CLASSES = {
   xl: 'w-20 h-20 sm:w-24 sm:h-24 text-2xl sm:text-3xl',
 };
 
+const FRAMED_PADDING_CLASSES = {
+  sm: 'p-1',
+  md: 'p-1.5',
+  lg: 'p-2',
+  xl: 'p-2.5 sm:p-3',
+};
+
 /**
  * Componente WineryLogo
  * Renderiza el logo oficial de la bodega si está disponible,
  * o un monograma editorial circular con iniciales como respaldo sobrio.
- * Soporta objectFit ('contain' por defecto para proteger la legibilidad de insignias y tipografía)
- * y resuelve colisiones de clases mediante cn() / tailwind-merge.
+ * Con `framed`, replica exactamente el marco circular de /bodega/perfil:
+ * fondo blanco + padding + object-contain cuando hay imagen, y fondo #17151a para monograma.
  */
 export default function WineryLogo({
   src,
@@ -35,6 +43,7 @@ export default function WineryLogo({
   className = '',
   alt,
   objectFit = 'contain',
+  framed = false,
 }: WineryLogoProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
@@ -42,6 +51,39 @@ export default function WineryLogo({
   const hasValidLogo = Boolean(effectiveSrc && effectiveSrc.trim().length > 0 && failedSrc !== effectiveSrc);
   const initials = getWineryInitials(name);
   const sizeClass = SIZE_CLASSES[size];
+
+  if (framed) {
+    return (
+      <div
+        data-testid={hasValidLogo ? undefined : 'winery-monogram'}
+        aria-label={hasValidLogo ? undefined : (alt ?? `Monograma de ${name || 'la bodega'}`)}
+        className={cn(
+          'rounded-full overflow-hidden border border-white/15 shadow-md shrink-0 flex items-center justify-center',
+          hasValidLogo ? cn('bg-white', FRAMED_PADDING_CLASSES[size]) : 'bg-[#17151a]',
+          sizeClass,
+          className,
+        )}
+      >
+        {hasValidLogo ? (
+          <img
+            src={effectiveSrc!.trim()}
+            alt={alt ?? `Logo oficial de ${name || 'la bodega'}`}
+            onError={() => setFailedSrc(effectiveSrc ?? null)}
+            loading="lazy"
+            decoding="async"
+            className={cn(
+              'h-full w-full rounded-full bg-transparent',
+              objectFit === 'cover' ? 'object-cover' : 'object-contain',
+            )}
+          />
+        ) : (
+          <span className="font-serif text-amber-200/90 font-semibold tracking-wider select-none leading-none">
+            {initials}
+          </span>
+        )}
+      </div>
+    );
+  }
 
   if (hasValidLogo) {
     return (

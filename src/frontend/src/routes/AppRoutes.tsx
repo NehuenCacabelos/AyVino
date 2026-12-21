@@ -20,8 +20,6 @@ const AccountPage = lazy(() => import('../pages/AccountPage'));
 const ProfilePage = lazy(() => import('../pages/ProfilePage'));
 
 // Layouts y vistas del área de Bodega
-const WineryPublicLayout = lazy(() => import('../features/winery/components/WineryPublicLayout'));
-const ForWineriesPage = lazy(() => import('../pages/ForWineriesPage'));
 const WineryRegisterPage = lazy(() => import('../pages/WineryRegisterPage'));
 const WineryPublicProfileLayout = lazy(() => import('../pages/WineryPublicProfileLayout'));
 const WineryPublicOverviewPage = lazy(() => import('../pages/WineryPublicOverviewPage'));
@@ -36,12 +34,12 @@ const WineryNewWinePage = lazy(() => import('../pages/WineryNewWinePage'));
 const WineryWineDetailPage = lazy(() => import('../pages/WineryWineDetailPage'));
 const WineryClaimPage = lazy(() => import('../pages/WineryClaimPage'));
 const WineryFollowersPage = lazy(() => import('../pages/WineryFollowersPage'));
+const WineryRatingsPage = lazy(() => import('../pages/WineryRatingsPage'));
 
 // Layout y vistas del Panel de Administración
 const AdminLayout = lazy(() => import('../features/admin/components/AdminLayout'));
 const AdminDashboardPage = lazy(() => import('../pages/AdminDashboardPage'));
 const AdminWineriesPage = lazy(() => import('../pages/AdminWineriesPage'));
-const AdminCitiesPage = lazy(() => import('../pages/AdminCitiesPage'));
 const AdminVintagesPage = lazy(() => import('../pages/AdminVintagesPage'));
 const AdminUsersPage = lazy(() => import('../pages/AdminUsersPage'));
 const AdminGrapesPage = lazy(() => import('../pages/AdminGrapesPage'));
@@ -181,35 +179,20 @@ export const router = createBrowserRouter([
 
       // Registro institucional de Bodega (pantalla inmersiva split-card sin navbar global)
       {
-        path: '/bodega/registro',
+        path: '/bodegas/registro',
         element: (
           <Suspense fallback={<RouteFallbackLoader />}>
             <WineryRegisterPage />
           </Suspense>
         ),
       },
-
-      // Vistas Públicas Institucionales de Bodega bajo Layout compartido (WineryPublicLayout)
       {
-        element: (
-          <Suspense fallback={<RouteFallbackLoader />}>
-            <WineryPublicLayout />
-          </Suspense>
-        ),
-        children: [
-          {
-            path: '/bodegas/registro',
-            element: (
-              <Suspense fallback={<RouteFallbackLoader />}>
-                <ForWineriesPage />
-              </Suspense>
-            ),
-          },
-          {
-            path: '/para-bodegas',
-            element: <Navigate to="/bodegas/registro" replace />,
-          },
-        ],
+        path: '/bodega/registro',
+        element: <Navigate to="/bodegas/registro" replace />,
+      },
+      {
+        path: '/para-bodegas',
+        element: <Navigate to="/bodegas/registro" replace />,
       },
 
       // Rutas protegidas bajo el Layout Compartido con Outlet y estado de stock unificado
@@ -241,9 +224,11 @@ export const router = createBrowserRouter([
           {
             path: '/maridaje',
             element: (
-              <Suspense fallback={<RouteFallbackLoader />}>
-                <PairingPage />
-              </Suspense>
+              <WineryRedirect to="/bodega/dashboard">
+                <Suspense fallback={<RouteFallbackLoader />}>
+                  <PairingPage />
+                </Suspense>
+              </WineryRedirect>
             ),
           },
           {
@@ -332,7 +317,9 @@ export const router = createBrowserRouter([
         path: '/bodega',
         element: (
           <ProtectedRoute allowedRoles={['Winery', 'Admin']}>
-            <WineryLayout />
+            <Suspense fallback={<RouteFallbackLoader />}>
+              <WineryLayout />
+            </Suspense>
           </ProtectedRoute>
         ),
         children: [
@@ -426,6 +413,14 @@ export const router = createBrowserRouter([
               </Suspense>
             ),
           },
+          {
+            path: 'puntajes',
+            element: (
+              <Suspense fallback={<RouteFallbackLoader />}>
+                <WineryRatingsPage />
+              </Suspense>
+            ),
+          },
         ],
       },
 
@@ -453,14 +448,6 @@ export const router = createBrowserRouter([
             element: (
               <Suspense fallback={<RouteFallbackLoader />}>
                 <AdminWineriesPage />
-              </Suspense>
-            ),
-          },
-          {
-            path: 'ciudades',
-            element: (
-              <Suspense fallback={<RouteFallbackLoader />}>
-                <AdminCitiesPage />
               </Suspense>
             ),
           },
@@ -539,7 +526,3 @@ export const router = createBrowserRouter([
     ],
   },
 ]);
-
-export default function AppRoutes() {
-  return null;
-}

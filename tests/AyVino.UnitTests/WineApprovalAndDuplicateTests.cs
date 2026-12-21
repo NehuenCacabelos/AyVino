@@ -36,7 +36,9 @@ public class WineApprovalAndDuplicateTests
         Description: "Descripción",
         WineType: wineType,
         LocationId: 1,
-        FirstVintage: new CreateWineVintageRequestDto(Year: year)
+        FirstVintage: new CreateWineVintageRequestDto(
+            Year: year,
+            Grapes: wineryId.HasValue ? [new WineGrapeRequestDto(GrapeId: 1, Percentage: 100)] : null)
     );
 
     #region 1.1 WineLabelNormalizer Tests
@@ -84,7 +86,10 @@ public class WineApprovalAndDuplicateTests
         var locationRepo = Substitute.For<ILocationRepository>();
         locationRepo.ExistsByIdAsync(1, Arg.Any<CancellationToken>()).Returns(true);
 
-        var service = new WineService(wineRepo, wineryRepo, locationRepo, Substitute.For<IGrapeRepository>());
+        var grapeRepo = Substitute.For<IGrapeRepository>();
+        grapeRepo.ExistsByIdAsync(1, Arg.Any<CancellationToken>()).Returns(true);
+
+        var service = new WineService(wineRepo, wineryRepo, locationRepo, grapeRepo);
         var actor = new Actor(userId, AppRoles.Winery);
 
         // Act
@@ -112,7 +117,10 @@ public class WineApprovalAndDuplicateTests
         var locationRepo = Substitute.For<ILocationRepository>();
         locationRepo.ExistsByIdAsync(1, Arg.Any<CancellationToken>()).Returns(true);
 
-        var service = new WineService(wineRepo, wineryRepo, locationRepo, Substitute.For<IGrapeRepository>());
+        var grapeRepo = Substitute.For<IGrapeRepository>();
+        grapeRepo.ExistsByIdAsync(1, Arg.Any<CancellationToken>()).Returns(true);
+
+        var service = new WineService(wineRepo, wineryRepo, locationRepo, grapeRepo);
         var actor = new Actor(99, AppRoles.Admin);
 
         // Act

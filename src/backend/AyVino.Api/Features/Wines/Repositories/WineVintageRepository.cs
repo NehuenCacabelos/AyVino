@@ -1,5 +1,6 @@
 using System.Data;
 using AyVino.Api.Common.Data;
+using AyVino.Api.Features.Wines;
 using AyVino.Api.Features.Wines.Enums;
 using AyVino.Api.Features.Wines.Models;
 using Dapper;
@@ -9,7 +10,7 @@ namespace AyVino.Api.Features.Wines.Repositories;
 public class WineVintageRepository(IDbConnectionFactory connectionFactory) : IWineVintageRepository
 {
     private const string SelectColumns = """
-        id, wine_id, year, alcohol_content, serving_temperature, aging_advice, image_id AS ImageId,
+        id, wine_id, year, alcohol_content, serving_temperature, serving_temperature_max AS ServingTemperatureMax, aging_advice, image_id AS ImageId,
         approval_status, uploaded_by_user_id, register_date, rating_sum, review_count
         """;
 
@@ -29,6 +30,7 @@ public class WineVintageRepository(IDbConnectionFactory connectionFactory) : IWi
     {
         const string sql = """
             SELECT wv.id, wv.wine_id, wv.year, wv.alcohol_content, wv.serving_temperature,
+                   wv.serving_temperature_max AS ServingTemperatureMax,
                    wv.aging_advice, wv.image_id AS ImageId, wv.approval_status, wv.uploaded_by_user_id,
                    wv.register_date, wv.rating_sum, wv.review_count
             FROM wine_vintages wv
@@ -63,6 +65,7 @@ public class WineVintageRepository(IDbConnectionFactory connectionFactory) : IWi
     {
         const string sql = """
             SELECT wv.id, wv.wine_id, wv.year, wv.alcohol_content, wv.serving_temperature,
+                   wv.serving_temperature_max AS ServingTemperatureMax,
                    wv.aging_advice, wv.image_id AS ImageId, wv.approval_status, wv.uploaded_by_user_id,
                    wv.register_date, wv.rating_sum, wv.review_count
             FROM wine_vintages wv
@@ -111,8 +114,8 @@ public class WineVintageRepository(IDbConnectionFactory connectionFactory) : IWi
         await using var transaction = await connection.BeginTransactionAsync(ct);
 
         const string insertVintageSql = """
-            INSERT INTO wine_vintages (wine_id, year, alcohol_content, serving_temperature, aging_advice, image_id, approval_status, uploaded_by_user_id, register_date, rating_sum, review_count)
-            VALUES (@WineId, @Year, @AlcoholContent, @ServingTemperature, @AgingAdvice, @ImageId, @ApprovalStatus, @UploadedByUserId, @RegisterDate, 0, 0)
+            INSERT INTO wine_vintages (wine_id, year, alcohol_content, serving_temperature, serving_temperature_max, aging_advice, image_id, approval_status, uploaded_by_user_id, register_date, rating_sum, review_count)
+            VALUES (@WineId, @Year, @AlcoholContent, @ServingTemperature, @ServingTemperatureMax, @AgingAdvice, @ImageId, @ApprovalStatus, @UploadedByUserId, @RegisterDate, 0, 0)
             RETURNING id;
             """;
 
@@ -123,6 +126,7 @@ public class WineVintageRepository(IDbConnectionFactory connectionFactory) : IWi
                 vintage.Year,
                 vintage.AlcoholContent,
                 vintage.ServingTemperature,
+                vintage.ServingTemperatureMax,
                 vintage.AgingAdvice,
                 vintage.ImageId,
                 ApprovalStatus = (int)vintage.ApprovalStatus,
@@ -154,6 +158,7 @@ public class WineVintageRepository(IDbConnectionFactory connectionFactory) : IWi
             SET year = @Year,
                 alcohol_content = @AlcoholContent,
                 serving_temperature = @ServingTemperature,
+                serving_temperature_max = @ServingTemperatureMax,
                 aging_advice = @AgingAdvice
             WHERE id = @Id;
             """;
@@ -173,6 +178,7 @@ public class WineVintageRepository(IDbConnectionFactory connectionFactory) : IWi
                 vintage.Year,
                 vintage.AlcoholContent,
                 vintage.ServingTemperature,
+                vintage.ServingTemperatureMax,
                 vintage.AgingAdvice
             }, transaction: transaction, cancellationToken: ct));
 
@@ -324,5 +330,91 @@ public class WineVintageRepository(IDbConnectionFactory connectionFactory) : IWi
 
         var whereClause = conditions.Count > 0 ? "WHERE " + string.Join(" AND ", conditions) : string.Empty;
         return (whereClause, parameters);
+    }
+
+    public async Task<IEnumerable<AdminWineVintageListRow>> GetPendingByWineryIdAsync(int wineryId, CancellationToken ct = default)
+    {
+        var sql = $"""
+            SELECT wv.id AS VintageId, wv.wine_id AS WineId, w.name AS WineName, w.wine_type AS WineType, w.winery_id AS WineryId,
+                   COALESCE(wy.name, w.winery_name_text) AS WineryName, wv.year AS Year, wv.alcohol_content AS AlcoholContent,
+                   wv.image_id AS ImageId, wv.approval_status AS ApprovalStatus, wv.uploaded_by_user_id AS UploadedByUserId,
+                   u.username AS UploadedByUsername, wv.register_date AS RegisterDate
+            {AdminFromClause}
+            WHERE w.winery_id = @WineryId
+              AND w.duplicate_of_wine_id IS NULL
+              AND wv.approval_status = @PendingStatus
+            ORDER BY wv.register_date ASC, wv.id ASC;
+            """;
+
+        await using var connection = await connectionFactory.CreateConnectionAsync(ct);
+        return await connection.QueryAsync<AdminWineVintageListRow>(
+            new CommandDefinition(sql, new { WineryId = wineryId, PendingStatus = (int)ApprovalStatus.Pending }, cancellationToken: ct));
+    }
+
+    public async Task<int> DetachToCommunityWineAsync(int sourceWineId, int vintageId, Wine newCommunityWine, ApprovalStatus targetStatus, CancellationToken ct = default)
+    {
+        var (nameKey, wineryTextKey) = WineLabelNormalizer.ComputeWineKeys(newCommunityWine.Name, newCommunityWine.WineryNameText);
+
+        const string insertWineSql = """
+            INSERT INTO wines (winery_id, winery_name_text, name, description, wine_type, location_id, source_type, rating_sum, review_count, name_key, winery_text_key)
+            VALUES (NULL, @WineryNameText, @Name, @Description, @WineType, @LocationId, @SourceType, 0, 0, @NameKey, @WineryTextKey)
+            RETURNING id;
+            """;
+
+        const string moveVintageSql = """
+            UPDATE wine_vintages
+            SET wine_id = @NewWineId,
+                approval_status = @TargetStatus
+            WHERE id = @VintageId
+              AND wine_id = @SourceWineId;
+            """;
+
+        const string recalcWineRatingsSql = """
+            UPDATE wines
+            SET rating_sum = COALESCE((SELECT SUM(rating_sum) FROM wine_vintages WHERE wine_id = wines.id), 0),
+                review_count = COALESCE((SELECT SUM(review_count) FROM wine_vintages WHERE wine_id = wines.id), 0)
+            WHERE id IN (@SourceWineId, @NewWineId);
+            """;
+
+        await using var connection = await connectionFactory.CreateConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+
+        var newWineId = await connection.ExecuteScalarAsync<int>(
+            new CommandDefinition(insertWineSql, new
+            {
+                newCommunityWine.WineryNameText,
+                newCommunityWine.Name,
+                newCommunityWine.Description,
+                WineType = (int)newCommunityWine.WineType,
+                newCommunityWine.LocationId,
+                SourceType = (int)SourceType.Community,
+                NameKey = nameKey,
+                WineryTextKey = wineryTextKey
+            }, transaction: transaction, cancellationToken: ct));
+
+        var movedRows = await connection.ExecuteAsync(
+            new CommandDefinition(moveVintageSql, new
+            {
+                NewWineId = newWineId,
+                TargetStatus = (int)targetStatus,
+                VintageId = vintageId,
+                SourceWineId = sourceWineId
+            }, transaction: transaction, cancellationToken: ct));
+
+        if (movedRows == 0)
+        {
+            await transaction.RollbackAsync(ct);
+            return 0;
+        }
+
+        await connection.ExecuteAsync(
+            new CommandDefinition(recalcWineRatingsSql, new
+            {
+                SourceWineId = sourceWineId,
+                NewWineId = newWineId
+            }, transaction: transaction, cancellationToken: ct));
+
+        await transaction.CommitAsync(ct);
+        return newWineId;
     }
 }

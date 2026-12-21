@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { Wine } from 'lucide-react';
 import { getEditorialWine, WineDetailView, useRealWine } from '../features/wines';
 
 export default function WineDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
 
   const isNumeric = Boolean(id && /^\d+$/.test(id.trim()));
 
@@ -52,12 +53,19 @@ export default function WineDetailPage() {
               La etiqueta solicitada no existe o no se encuentra disponible en este momento.
             </p>
             <div className="pt-2">
-              <Link
-                to="/dashboard#catalogo"
-                className="inline-flex items-center gap-2 h-10 px-5 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm bg-rose-900/40 border border-rose-700/60 text-rose-100 hover:bg-rose-800/50"
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.history.length > 1) {
+                    navigate(-1);
+                  } else {
+                    navigate('/dashboard');
+                  }
+                }}
+                className="inline-flex items-center gap-2 h-10 px-5 text-xs font-medium uppercase tracking-wider transition-colors rounded-sm bg-rose-900/40 border border-rose-700/60 text-rose-100 hover:bg-rose-800/50 cursor-pointer"
               >
-                ← Volver a explorar
-              </Link>
+                ← Volver
+              </button>
             </div>
           </div>
         </main>

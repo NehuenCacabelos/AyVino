@@ -3,7 +3,6 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import ProfilePage from '@/pages/ProfilePage';
 import CavaPage from '@/pages/CavaPage';
-import Metrics from '@/features/dashboard/components/Metrics';
 import * as userApi from '@/features/users/api/userApi';
 import * as authHook from '@/features/auth';
 import { apiClient } from '@/services/apiClient';
@@ -33,45 +32,6 @@ describe('Ajustes Dashboard, Cava y Perfil', () => {
       login: vi.fn(),
       register: vi.fn(),
       logout: vi.fn(),
-    });
-  });
-
-  describe('1. Metrics (Hero Strip) en Dashboard', () => {
-    it('no renderiza el botón "Descorchar" en la tarjeta de Listas para Descorchar', () => {
-      render(
-        <Metrics
-          customStats={{
-            bottles: 4,
-            readyToDrink: 2,
-            dominantVarietal: 'Malbec (50%)',
-            dominantVarietalSubtitle: '2 cepas registradas',
-            topRated: '4.8 ★',
-            topRatedSubtitle: '3 vinos calificados',
-          }}
-        />
-      );
-
-      expect(screen.queryByRole('button', { name: /Descorchar/i })).not.toBeInTheDocument();
-      expect(screen.getByText('4 Botellas')).toBeInTheDocument();
-      expect(screen.getByText('2 Etiquetas')).toBeInTheDocument();
-      expect(screen.getByText('4.8 ★')).toBeInTheDocument();
-      expect(screen.getByText('3 vinos calificados')).toBeInTheDocument();
-    });
-
-    it('muestra "—" y "Sin calificaciones aún" cuando el usuario no tiene catas registradas', () => {
-      render(
-        <Metrics
-          customStats={{
-            bottles: 0,
-            readyToDrink: 0,
-            dominantVarietal: '—',
-            topRated: null,
-          }}
-        />
-      );
-
-      expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByText('Sin calificaciones aún')).toBeInTheDocument();
     });
   });
 

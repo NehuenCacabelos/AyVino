@@ -7,6 +7,9 @@ import type {
   CreateWineVintageRequestDto,
   UpdateWineVintageRequestDto,
   ClaimWinesRequestDto,
+  ClaimVintageCandidateDto,
+  DetachWineVintageResultDto,
+  ApprovalStatus,
 } from '../types';
 
 export interface WineQueryParams {
@@ -82,6 +85,33 @@ export async function deleteWine(id: number): Promise<void> {
  */
 export async function getClaimCandidates(wineryId: number): Promise<WineResponseDto[]> {
   const response = await apiClient.get<WineResponseDto[]>(`/wines/claim-candidates/${wineryId}`);
+  return response.data;
+}
+
+/**
+ * Lista añadas comunitarias en estado Pending cargadas sobre etiquetas ya vinculadas a la bodega.
+ */
+export async function getClaimVintageCandidates(
+  wineryId: number,
+): Promise<ClaimVintageCandidateDto[]> {
+  const response = await apiClient.get<ClaimVintageCandidateDto[]>(
+    `/wines/claim-candidates/${wineryId}/vintages`,
+  );
+  return response.data;
+}
+
+/**
+ * Cambia el estado de moderación de una cosecha (Approved / Rejected / Pending) por Admin o bodega dueña aprobada.
+ */
+export async function changeWineVintageStatus(
+  wineId: number,
+  vintageId: number,
+  status: ApprovalStatus,
+): Promise<WineVintageResponseDto> {
+  const response = await apiClient.patch<WineVintageResponseDto>(
+    `/wines/${wineId}/vintages/${vintageId}/status`,
+    { status },
+  );
   return response.data;
 }
 
@@ -165,6 +195,19 @@ export async function updateWineVintage(
  */
 export async function deleteWineVintage(wineId: number, vintageId: number): Promise<void> {
   await apiClient.delete<void>(`/wines/${wineId}/vintages/${vintageId}`);
+}
+
+/**
+ * Desvincula una cosecha comunitaria o rechazada de una etiqueta oficial hacia un vino comunitario independiente.
+ */
+export async function detachWineVintage(
+  wineId: number,
+  vintageId: number,
+): Promise<DetachWineVintageResultDto> {
+  const response = await apiClient.post<DetachWineVintageResultDto>(
+    `/wines/${wineId}/vintages/${vintageId}/detach`,
+  );
+  return response.data;
 }
 
 

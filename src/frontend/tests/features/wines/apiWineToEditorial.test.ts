@@ -110,8 +110,12 @@ describe('apiWineToEditorial Adapter', () => {
     // Cosecha
     expect(result.vintages).toHaveLength(1);
     expect(result.vintages[0].year).toBe(2021);
-    expect(result.vintages[0].alcoholContent).toBe('14.5% Vol.');
-    expect(result.vintages[0].servingTemperature).toBe('17°C');
+    expect(result.vintages[0].alcoholContent).toBe('14,5 % vol.');
+    expect(result.vintages[0].servingTemperature).toBe('17 °C');
+    expect(result.vintages[0].alcoholValue).toBe(14.5);
+    expect(result.vintages[0].servingTemperatureMin).toBe(17);
+    expect(result.vintages[0].servingTemperatureMax).toBeNull();
+    expect(result.vintages[0].rawAgingAdvice).toBe('15 años en cava fresca.');
     expect(result.vintages[0].grapes).toEqual([
       { variety: 'Malbec', percentage: 70 },
       { variety: 'Cabernet Franc', percentage: 30 },
@@ -219,5 +223,41 @@ describe('apiWineToEditorial Adapter', () => {
     expect(mapPairingCategoryToIcon('Fish')).toBe('utensils');
     expect(mapPairingCategoryToIcon('Dessert')).toBe('sparkles');
     expect(mapPairingCategoryToIcon('Vegetarian')).toBe('soup');
+  });
+
+  it('formatea rango de servicio y devuelve "—" cuando alcohol, temperatura o guarda son nulos', () => {
+    const withRange = apiWineToEditorial(
+      mockWine,
+      [{ ...mockVintages[0], servingTemperature: 16, servingTemperatureMax: 18 }],
+      mockWinery,
+      [],
+      mockGrapes,
+      []
+    );
+    expect(withRange.vintages[0].servingTemperature).toBe('16–18 °C');
+    expect(withRange.vintages[0].servingTemperatureMax).toBe(18);
+
+    const withNulls = apiWineToEditorial(
+      mockWine,
+      [
+        {
+          ...mockVintages[0],
+          alcoholContent: null,
+          servingTemperature: null,
+          servingTemperatureMax: null,
+          agingAdvice: null,
+        },
+      ],
+      mockWinery,
+      [],
+      mockGrapes,
+      []
+    );
+    expect(withNulls.vintages[0].alcoholContent).toBe('—');
+    expect(withNulls.vintages[0].servingTemperature).toBe('—');
+    expect(withNulls.vintages[0].agingAdvice).toBe('—');
+    expect(withNulls.vintages[0].alcoholValue).toBeNull();
+    expect(withNulls.vintages[0].servingTemperatureMin).toBeNull();
+    expect(withNulls.vintages[0].rawAgingAdvice).toBeNull();
   });
 });

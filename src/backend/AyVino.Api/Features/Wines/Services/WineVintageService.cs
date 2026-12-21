@@ -149,6 +149,7 @@ public class WineVintageService(
                     });
             }
         }
+        ValidateServingTemperatureRange(dto.ServingTemperature, dto.ServingTemperatureMax);
         await ValidateGrapesAsync(dto.Grapes, ct);
         var grapes = ToWineGrapes(dto.Grapes);
 
@@ -202,6 +203,7 @@ public class WineVintageService(
             }
         }
 
+        ValidateServingTemperatureRange(dto.ServingTemperature, dto.ServingTemperatureMax);
         await ValidateGrapesAsync(dto.Grapes, ct);
         var grapes = ToWineGrapes(dto.Grapes);
 
@@ -212,12 +214,60 @@ public class WineVintageService(
         return await GetByIdAsync(wineId, vintageId, actor, ct);
     }
 
-    public async Task<WineVintageResponseDto> ChangeStatusAsync(int wineId, int vintageId, ChangeWineVintageStatusRequestDto dto, CancellationToken ct = default)
+    public Task<WineVintageResponseDto> ChangeStatusAsync(int wineId, int vintageId, ChangeWineVintageStatusRequestDto dto, CancellationToken ct = default) =>
+        ChangeStatusAsync(wineId, vintageId, dto, new Actor(0, AppRoles.Admin), ct);
+
+    public async Task<WineVintageResponseDto> ChangeStatusAsync(int wineId, int vintageId, ChangeWineVintageStatusRequestDto dto, Actor actor, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(dto.Status) || !Enum.TryParse<ApprovalStatus>(dto.Status, ignoreCase: true, out var parsedStatus))
             throw new ValidationException($"Invalid status: '{dto.Status}'.");
 
         await GetOwnedVintageOrThrowAsync(wineId, vintageId, ct);
+
+        if (!actor.IsAdmin)
+        {
+            var wine = await wineRepository.GetByIdAsync(wineId, ct)
+                ?? throw new NotFoundException($"Wine with ID {wineId} not found.");
+
+            if (wine.WineryId is null)
+                throw new ForbiddenException("Solo un administrador puede moderar cosechas de vinos comunitarios sin bodega.");
+
+            var winery = await wineryRepository.GetByIdAsync(wine.WineryId.Value, ct)
+                ?? throw new NotFoundException($"Winery with ID {wine.WineryId.Value} not found.");
+
+            if (!WineryAccessRules.IsOwner(winery, actor))
+                throw new ForbiddenException("Solo el dueño de la bodega puede moderar cosechas de sus vinos.");
+
+            if (winery.Status != WineryStatus.Approved)
+                throw new ForbiddenException("La bodega debe estar aprobada para moderar cosechas.");
+
+            var currentVintage = await vintageRepository.GetByIdAsync(vintageId, ct)
+                ?? throw new NotFoundException($"Vintage with ID {vintageId} not found.");
+
+            // Si la bodega rechaza una cosecha cargada por terceros y la etiqueta tiene más añadas,
+            // se desvincula automáticamente hacia un vino comunitario independiente sin romper cavas ni reseñas.
+            if (parsedStatus == ApprovalStatus.Rejected && currentVintage.UploadedByUserId != winery.UserId)
+            {
+                var allVintages = await vintageRepository.GetAllByWineIdAsync(wineId, ct);
+                if (allVintages.Count() > 1)
+                {
+                    var communityWine = BuildDetachedCommunityWine(wine, winery);
+                    var detachedWineId = await vintageRepository.DetachToCommunityWineAsync(
+                        wineId,
+                        vintageId,
+                        communityWine,
+                        ApprovalStatus.Pending,
+                        ct);
+                    if (detachedWineId > 0)
+                    {
+                        var detachedVintage = await vintageRepository.GetByIdAsync(vintageId, ct)
+                            ?? throw new NotFoundException($"Vintage with ID {vintageId} not found.");
+                        var detachedGrapes = await vintageRepository.GetGrapesByVintageIdAsync(vintageId, ct);
+                        return detachedVintage.ToResponseDto(detachedGrapes);
+                    }
+                }
+            }
+        }
 
         var updated = await vintageRepository.UpdateStatusAsync(vintageId, (int)parsedStatus, ct);
         if (!updated) throw new NotFoundException($"Vintage with ID {vintageId} not found.");
@@ -226,6 +276,68 @@ public class WineVintageService(
             ?? throw new NotFoundException($"Vintage with ID {vintageId} not found.");
         var grapes = await vintageRepository.GetGrapesByVintageIdAsync(vintageId, ct);
         return vintage.ToResponseDto(grapes);
+    }
+
+    public async Task<DetachWineVintageResultDto> DetachToCommunityAsync(int wineId, int vintageId, Actor actor, CancellationToken ct = default)
+    {
+        var vintage = await GetOwnedVintageOrThrowAsync(wineId, vintageId, ct);
+        var wine = await wineRepository.GetByIdAsync(wineId, ct)
+            ?? throw new NotFoundException($"Wine with ID {wineId} not found.");
+
+        if (!wine.WineryId.HasValue)
+            throw new ValidationException("Solo se pueden desvincular cosechas de vinos asignados a una bodega.");
+
+        var winery = await wineryRepository.GetByIdAsync(wine.WineryId.Value, ct);
+        if (!actor.IsAdmin && !WineryAccessRules.IsOwner(winery, actor))
+            throw new ForbiddenException("No tenés permiso para desvincular esta cosecha.");
+
+        if (!actor.IsAdmin && winery != null && vintage.UploadedByUserId == winery.UserId && vintage.ApprovalStatus != ApprovalStatus.Rejected)
+            throw new ValidationException("Solo podés desvincular cosechas cargadas por la comunidad o rechazadas. Para añadas propias usá Eliminar.");
+
+        var allVintages = await vintageRepository.GetAllByWineIdAsync(wineId, ct);
+        if (allVintages.Count() <= 1)
+            throw new ConflictException("No se puede desvincular la única añada del vino.");
+
+        var communityWine = BuildDetachedCommunityWine(wine, winery);
+        var detachedWineId = await vintageRepository.DetachToCommunityWineAsync(
+            wineId,
+            vintageId,
+            communityWine,
+            ApprovalStatus.Pending,
+            ct);
+
+        if (detachedWineId <= 0)
+            throw new NotFoundException($"Vintage with ID {vintageId} not found for wine {wineId}.");
+
+        return new DetachWineVintageResultDto(detachedWineId, vintageId, ApprovalStatus.Pending.ToString());
+    }
+
+    private static Wine BuildDetachedCommunityWine(Wine sourceWine, Winery? winery) => new()
+    {
+        WineryId = null,
+        WineryNameText = winery?.Name ?? sourceWine.WineryNameText,
+        Name = sourceWine.Name,
+        Description = sourceWine.Description,
+        WineType = sourceWine.WineType,
+        LocationId = sourceWine.LocationId,
+        SourceType = SourceType.Community
+    };
+
+    public async Task<IEnumerable<AdminWineVintageListItemDto>> GetClaimVintageCandidatesAsync(int wineryId, Actor actor, CancellationToken ct = default)
+    {
+        var winery = await wineryRepository.GetByIdAsync(wineryId, ct)
+            ?? throw new NotFoundException($"Winery with ID {wineryId} not found.");
+
+        if (!actor.IsAdmin)
+        {
+            if (!WineryAccessRules.IsOwner(winery, actor))
+                throw new ForbiddenException("Solo el dueño de la bodega puede ver las añadas pendientes de reclamo.");
+            if (!WineryAccessRules.CanClaim(winery, actor))
+                throw new ForbiddenException("La bodega debe estar aprobada para reclamar añadas.");
+        }
+
+        var rows = await vintageRepository.GetPendingByWineryIdAsync(wineryId, ct);
+        return rows.ToListItemDtoList();
     }
 
     public async Task DeleteAsync(int wineId, int vintageId, Actor actor, CancellationToken ct = default)
@@ -310,6 +422,15 @@ public class WineVintageService(
         if (vintage is null || vintage.WineId != wineId)
             throw new NotFoundException($"Vintage with ID {vintageId} not found for wine {wineId}.");
         return vintage;
+    }
+
+    internal static void ValidateServingTemperatureRange(int? min, int? max)
+    {
+        if (max.HasValue && !min.HasValue)
+            throw new ValidationException("Debe indicarse la temperatura mínima de servicio cuando se especifica una máxima.");
+
+        if (max.HasValue && min.HasValue && max.Value < min.Value)
+            throw new ValidationException("La temperatura máxima de servicio no puede ser menor que la mínima.");
     }
 
     private async Task ValidateGrapesAsync(List<WineGrapeRequestDto>? grapes, CancellationToken ct)

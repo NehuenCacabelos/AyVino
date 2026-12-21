@@ -1,3 +1,4 @@
+using AyVino.Api.Common.Text;
 using AyVino.Api.Features.Wines.Enums;
 using AyVino.Api.Features.Wines.Models;
 
@@ -8,8 +9,8 @@ public static class WineMappingExtensions
     public static Wine ToEntity(this CreateWineRequestDto dto, WineType wineType, SourceType sourceType) => new()
     {
         WineryId = dto.WineryId,
-        WineryNameText = dto.WineryNameText,
-        Name = dto.Name,
+        WineryNameText = TextNormalizer.ToTitleCaseOrNull(dto.WineryNameText),
+        Name = TextNormalizer.ToTitleCase(dto.Name),
         Description = dto.Description,
         WineType = wineType,
         LocationId = dto.LocationId,
@@ -20,8 +21,8 @@ public static class WineMappingExtensions
     {
         Id = id,
         WineryId = dto.WineryId,
-        WineryNameText = dto.WineryNameText,
-        Name = dto.Name,
+        WineryNameText = TextNormalizer.ToTitleCaseOrNull(dto.WineryNameText),
+        Name = TextNormalizer.ToTitleCase(dto.Name),
         Description = dto.Description,
         WineType = wineType,
         LocationId = dto.LocationId,

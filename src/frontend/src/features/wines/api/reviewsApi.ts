@@ -51,3 +51,11 @@ export async function updateReview(id: number, data: UpdateReviewRequestDto): Pr
   const response = await apiClient.put<ReviewResponseDto>(`/reviews/${id}`, data);
   return response.data;
 }
+
+/**
+ * Elimina una reseña propia.
+ * Endpoint autenticado: DELETE /api/reviews/{id}
+ */
+export async function deleteReview(id: number): Promise<void> {
+  await apiClient.delete(`/reviews/${id}`);
+}

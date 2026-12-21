@@ -1,3 +1,4 @@
+using AyVino.Api.Common.Text;
 using AyVino.Api.Features.Wineries.Enums;
 using AyVino.Api.Features.Wineries.Models;
 
@@ -7,11 +8,12 @@ public static class WineryMappingExtensions
 {
     public static Winery ToEntity(this CreateWineryRequestDto dto, int locationId, decimal? latitude, decimal? longitude, int? userId) => new()
     {
-        Name = dto.Name,
+        Name = TextNormalizer.ToTitleCase(dto.Name),
         Description = dto.Description,
         LocationId = locationId,
         Latitude = latitude,
         Longitude = longitude,
+        Address = string.IsNullOrWhiteSpace(dto.Address) ? null : dto.Address.Trim(),
         FoundationYear = dto.FoundationYear,
         Website = dto.Website,
         UserId = userId,
@@ -35,7 +37,8 @@ public static class WineryMappingExtensions
         winery.BannerImageId,
         winery.StateName != null && winery.RegionName != null
             ? new WineryLocationSummaryDto(winery.StateName, winery.RegionName)
-            : null);
+            : null,
+        winery.Address);
 
     public static IEnumerable<WineryResponseDto> ToResponseDtoList(this IEnumerable<Winery> wineries) =>
         wineries.Select(w => w.ToResponseDto());

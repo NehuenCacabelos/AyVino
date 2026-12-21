@@ -15,6 +15,7 @@ public record Winery
     public DateTime RegisterDate { get; init; }
     public decimal? Latitude { get; init; }
     public decimal? Longitude { get; init; }
+    public string? Address { get; init; }
     public Guid? LogoImageId { get; init; }
     public Guid? BannerImageId { get; init; }
     public string? StateName { get; init; }

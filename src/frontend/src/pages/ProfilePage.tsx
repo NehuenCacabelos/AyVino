@@ -280,7 +280,8 @@ export default function ProfilePage() {
       {/* 1. Top Bar Contextual Slim (reemplaza al Navbar global) */}
       <ProfileTopBar
         backTo={currentUser?.role === 'Winery' ? '/bodega/dashboard' : '/dashboard'}
-        backLabel={currentUser?.role === 'Winery' ? 'Volver al panel' : 'Volver a Explorar'}
+        backLabel={currentUser?.role === 'Winery' ? 'Volver al panel' : 'Volver'}
+        useHistoryBack
       />
 
       {/* 2. Contenido del Perfil con offset para ProfileTopBar fixed (h-14) */}
@@ -297,13 +298,20 @@ export default function ProfilePage() {
             </div>
             <h2 className="font-serif text-2xl font-bold text-white mb-2">Perfil no encontrado</h2>
             <p className="text-sm text-zinc-300 mb-6 font-sans">{error || 'El usuario especificado no existe.'}</p>
-            <Link
-              to="/dashboard"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-[#17151a] border border-white/15 hover:border-white/25 text-sm font-medium text-zinc-200 transition-colors"
+            <button
+              type="button"
+              onClick={() => {
+                if (window.history.length > 1) {
+                  navigate(-1);
+                } else {
+                  navigate('/dashboard');
+                }
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-[#17151a] border border-white/15 hover:border-white/25 text-sm font-medium text-zinc-200 transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4 text-zinc-300" />
-              <span>Volver a Explorar</span>
-            </Link>
+              <span>Volver</span>
+            </button>
           </div>
         ) : (
           <>

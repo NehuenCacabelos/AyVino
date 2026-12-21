@@ -45,6 +45,8 @@ public class WineryCatalogService(IWineryCatalogRepository repository) : IWinery
 
         var vintageIds = vintageRows.Select(v => v.Id).ToList();
         var grapeRows = await repository.GetGrapesByVintageIdsAsync(vintageIds, ct);
+        var pairingCountRows = await repository.GetPairingCountsByWineIdsAsync(wineIds, ct);
+        var sensoryFlagRows = await repository.GetManualSensoryFlagsByVintageIdsAsync(vintageIds, ct);
 
         var grapesByVintage = grapeRows
             .GroupBy(g => g.WineVintageId)
@@ -57,38 +59,75 @@ public class WineryCatalogService(IWineryCatalogRepository repository) : IWinery
                     .Select(g => new WineryCatalogGrapeDto(g.GrapeId, g.GrapeName, g.Percentage))
                     .ToList());
 
-        var vintagesByWine = vintageRows
+        var pairingCountByWine = pairingCountRows
+            .GroupBy(p => p.WineId)
+            .ToDictionary(grp => grp.Key, grp => grp.Sum(x => x.Count));
+
+        var sensoryFlagsByVintage = sensoryFlagRows
+            .GroupBy(s => s.WineVintageId)
+            .ToDictionary(grp => grp.Key, grp => grp.First());
+
+        var vintagesWithRowByWine = vintageRows
             .GroupBy(v => v.WineId)
             .ToDictionary(
                 grp => grp.Key,
-                grp => (IReadOnlyList<WineryCatalogVintageDto>)grp
+                grp => grp
                     .OrderByDescending(v => v.Year.HasValue)
                     .ThenByDescending(v => v.Year)
                     .ThenByDescending(v => v.Id)
-                    .Select(v => new WineryCatalogVintageDto(
-                        Id: v.Id,
-                        Year: v.Year,
-                        AlcoholContent: v.AlcoholContent,
-                        ServingTemperature: v.ServingTemperature,
-                        AgingAdvice: v.AgingAdvice,
-                        ImageId: v.ImageId,
-                        ApprovalStatus: v.ApprovalStatus.ToString(),
-                        AverageRating: v.ReviewCount >= WineryCatalogConstants.MinReviewsForAverage ? Math.Round(v.RatingSum / v.ReviewCount, 1) : null,
-                        ReviewCount: v.ReviewCount,
-                        RegisterDate: v.RegisterDate,
-                        Grapes: grapesByVintage.TryGetValue(v.Id, out var grapesList) ? grapesList : Array.Empty<WineryCatalogGrapeDto>()))
+                    .Select(v =>
+                    {
+                        var grapesList = grapesByVintage.TryGetValue(v.Id, out var list)
+                            ? list
+                            : Array.Empty<WineryCatalogGrapeDto>();
+                        sensoryFlagsByVintage.TryGetValue(v.Id, out var sensoryFlags);
+                        var vintageMissingData = WineCompletenessCalculator.ComputeVintageMissingData(
+                            v,
+                            grapesList.Count,
+                            sensoryFlags);
+                        var dto = new WineryCatalogVintageDto(
+                            Id: v.Id,
+                            Year: v.Year,
+                            AlcoholContent: v.AlcoholContent,
+                            ServingTemperature: v.ServingTemperature,
+                            AgingAdvice: v.AgingAdvice,
+                            ImageId: v.ImageId,
+                            ApprovalStatus: v.ApprovalStatus.ToString(),
+                            AverageRating: v.ReviewCount >= WineryCatalogConstants.MinReviewsForAverage ? Math.Round(v.RatingSum / v.ReviewCount, 1) : null,
+                            ReviewCount: v.ReviewCount,
+                            RegisterDate: v.RegisterDate,
+                            Grapes: grapesList,
+                            ServingTemperatureMax: v.ServingTemperatureMax,
+                            MissingData: vintageMissingData);
+                        return (Row: v, Dto: dto);
+                    })
                     .ToList());
 
-        var winesDto = selectedWineRows.Select(w => new WineryCatalogWineDto(
-            Id: w.Id,
-            Name: w.Name,
-            Description: w.Description,
-            WineType: w.WineType.ToString(),
-            SourceType: w.SourceType.ToString(),
-            AverageRating: w.ReviewCount >= WineryCatalogConstants.MinReviewsForAverage ? Math.Round(w.RatingSum / w.ReviewCount, 1) : null,
-            ReviewCount: w.ReviewCount,
-            Vintages: vintagesByWine.TryGetValue(w.Id, out var vintagesList) ? vintagesList : Array.Empty<WineryCatalogVintageDto>()))
-            .ToList();
+        var winesDto = selectedWineRows.Select(w =>
+        {
+            var vintageEntries = vintagesWithRowByWine.TryGetValue(w.Id, out var list)
+                ? list
+                : new List<(WineryCatalogVintageRow Row, WineryCatalogVintageDto Dto)>();
+            var wineMissingData = WineCompletenessCalculator.ComputeWineMissingData(
+                w,
+                pairingCountByWine.GetValueOrDefault(w.Id, 0),
+                vintageEntries.Select(e => (e.Row, e.Dto.MissingData)));
+            return new WineryCatalogWineDto(
+                Id: w.Id,
+                Name: w.Name,
+                Description: w.Description,
+                WineType: w.WineType.ToString(),
+                SourceType: w.SourceType.ToString(),
+                AverageRating: w.ReviewCount >= WineryCatalogConstants.MinReviewsForAverage ? Math.Round(w.RatingSum / w.ReviewCount, 1) : null,
+                ReviewCount: w.ReviewCount,
+                Vintages: vintageEntries.Select(e => e.Dto).ToList(),
+                MissingData: wineMissingData,
+                IsComplete: wineMissingData.Count == 0);
+        }).ToList();
+
+        // Conteo calculado sobre las etiquetas devueltas (hasta MaxCatalogWines = 200; si HasMore es true, es parcial).
+        var labelsIncomplete = winesDto.Count(w => !w.IsComplete);
+        totalsDto = totalsDto with { LabelsIncomplete = labelsIncomplete };
 
         return new WineryCatalogResponseDto(
             WineryId: winery.Id,
@@ -145,7 +184,8 @@ public class WineryCatalogService(IWineryCatalogRepository repository) : IWinery
             AverageRating: averageRating,
             ReviewCount: ratingsAndTotals.ReviewCount,
             IsPreview: isPreview,
-            IsOwner: isOwner);
+            IsOwner: isOwner,
+            Address: winery.Address);
     }
 
     public async Task<WineryPublicCatalogResponseDto> GetPublicCatalogAsync(
@@ -227,7 +267,8 @@ public class WineryCatalogService(IWineryCatalogRepository repository) : IWinery
                         ApprovalStatus: v.ApprovalStatus.ToString(),
                         AverageRating: v.ReviewCount >= WineryCatalogConstants.MinReviewsForAverage ? Math.Round(v.RatingSum / v.ReviewCount, 1) : null,
                         ReviewCount: v.ReviewCount,
-                        Grapes: grapesByVintage.TryGetValue(v.Id, out var gList) ? gList : Array.Empty<WineryPublicCatalogGrapeDto>()))
+                        Grapes: grapesByVintage.TryGetValue(v.Id, out var gList) ? gList : Array.Empty<WineryPublicCatalogGrapeDto>(),
+                        ServingTemperatureMax: v.ServingTemperatureMax))
                     .ToList());
 
         var winesDto = wineRows.Select(w => new WineryPublicCatalogWineDto(

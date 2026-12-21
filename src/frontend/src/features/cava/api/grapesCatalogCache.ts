@@ -77,6 +77,31 @@ export async function fetchGrapesCatalogOnce(): Promise<GrapeResponseDto[]> {
  * Espumoso: White / Rose / Red primero.
  * Ambas sublistas ordenadas alfabéticamente en español.
  */
+export function isGrapeCompatibleWithWineType(grape: GrapeResponseDto, wineType: string): boolean {
+  const col = (grape.colorType || '').toLowerCase();
+  switch (wineType) {
+    case 'Red':
+      return col === 'red';
+    case 'White':
+      return col === 'white';
+    case 'Orange':
+      return col === 'white' || col === 'rose';
+    case 'Rose':
+    case 'Sparkling':
+    default:
+      return true;
+  }
+}
+
+/**
+ * Filtra las uvas compatibles con el tipo de vino seleccionado y las ordena alfabéticamente en español.
+ */
+export function filterGrapesForWineType(grapes: GrapeResponseDto[], wineType: string): GrapeResponseDto[] {
+  return grapes
+    .filter((g) => isGrapeCompatibleWithWineType(g, wineType))
+    .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+}
+
 export function sortGrapesForWineType(grapes: GrapeResponseDto[], wineType: string): GrapeResponseDto[] {
   const matchesColor = (g: GrapeResponseDto) => {
     const col = (g.colorType || '').toLowerCase();

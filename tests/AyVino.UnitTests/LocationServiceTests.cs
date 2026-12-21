@@ -120,6 +120,41 @@ public class LocationServiceTests
         await Assert.ThrowsAsync<ValidationException>(() => service.GetAllAsync(pageNumber, pageSize));
     }
 
+    [Fact]
+    public async Task GetAllAsync_WithStateIdAndPageSize250_FiltersByStateAndReturnsRealLocationIds()
+    {
+        // Arrange
+        var fakeLocationRepo = new FakeLocationRepository
+        {
+            Locations =
+            [
+                new Location { Id = 42, CityId = 13, CityName = "San Rafael", StateId = 12, StateName = "Mendoza" },
+                new Location { Id = 15, CityId = 15, CityName = "Salliqueló", StateId = 1, StateName = "Buenos Aires" }
+            ]
+        };
+        var service = new LocationService(fakeLocationRepo, new FakeCityRepository(), Substitute.For<IGeorefClient>());
+
+        // Act
+        var result = (await service.GetAllAsync(1, 250, stateId: 12)).ToList();
+
+        // Assert
+        Assert.Single(result);
+        Assert.Equal(42, result[0].Id);
+        Assert.Equal(13, result[0].CityId);
+        Assert.Equal("San Rafael", result[0].CityName);
+        Assert.Equal("Mendoza", result[0].StateName);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_InvalidStateId_ThrowsValidationException()
+    {
+        // Arrange
+        var service = new LocationService(new FakeLocationRepository(), new FakeCityRepository(), Substitute.For<IGeorefClient>());
+
+        // Act & Assert
+        await Assert.ThrowsAsync<ValidationException>(() => service.GetAllAsync(1, 50, stateId: 0));
+    }
+
     #region Fakes
 
     private sealed class FakeLocationRepository : ILocationRepository
@@ -153,6 +188,9 @@ public class LocationServiceTests
 
         public Task<IEnumerable<Location>> GetAllAsync(int pageNumber, int pageSize, CancellationToken ct = default) =>
             Task.FromResult<IEnumerable<Location>>(Locations);
+
+        public Task<IEnumerable<Location>> GetByStateAsync(int stateId, int pageNumber, int pageSize, CancellationToken ct = default) =>
+            Task.FromResult<IEnumerable<Location>>(Locations.Where(l => l.StateId == stateId).OrderBy(l => l.CityName));
     }
 
     private sealed class FakeCityRepository : ICityRepository

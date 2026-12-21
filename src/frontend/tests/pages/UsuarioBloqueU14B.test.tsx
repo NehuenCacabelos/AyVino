@@ -125,29 +125,30 @@ describe('Bloque U14B - Reseña única en el front, eventos de descorche y varie
       expect(screen.queryByText(/Reseña pública/i)).toBeNull();
       expect(screen.queryByText(/\+ Registrar mi cata/i)).toBeNull();
 
-      // Debe haber acción para dejar reseña
-      const leaveReviewBtn = screen.getByRole('button', { name: /\+ Dejar mi reseña/i });
-      expect(leaveReviewBtn).toBeInTheDocument();
+      // Debe haber estrellas interactivas inline para calificar (sin botón "+ Dejar mi reseña")
+      expect(screen.queryByRole('button', { name: /\+ Dejar mi reseña/i })).toBeNull();
+      const fourStarsInput = screen.getByLabelText(/Calificar con 4 estrellas/i);
+      expect(fourStarsInput).toBeInTheDocument();
 
-      // Abrir formulario
-      fireEvent.click(leaveReviewBtn);
+      // Al tocar una estrella se despliega el campo de texto opcional
+      fireEvent.click(fourStarsInput);
 
       // El formulario no contiene tabs ni textos de cata privada
       expect(screen.queryByText(/Mi cata privada/i)).toBeNull();
       await waitFor(() => {
-        expect(screen.getByPlaceholderText(/Describí aromas primarios/i)).toBeInTheDocument();
+        expect(screen.getByPlaceholderText(/Compartí tus notas o experiencia \(opcional\)/i)).toBeInTheDocument();
       });
     });
 
-    it('crea reseña con POST /api/reviews y muestra el mensaje "¡Tu reseña (4,5 ★) fue guardada!"', async () => {
+    it('crea reseña con POST /api/reviews y muestra el mensaje "¡Tu reseña (4,0 ★) fue guardada!"', async () => {
       vi.mocked(reviewsApi.getMyVintageReview).mockResolvedValue(null);
       vi.mocked(reviewsApi.createReview).mockResolvedValue({
         id: 701,
         userId: 10,
-        username: 'Kevin Sommelier',
+        userName: 'Kevin Sommelier',
         wineVintageId: 301,
         vintageYear: 2020,
-        rating: 4.5,
+        rating: 4,
         comment: 'Excelente estructura y notas de violetas.',
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
@@ -165,27 +166,24 @@ describe('Bloque U14B - Reseña única en el front, eventos de descorche y varie
         expect(screen.getByText('Catena Zapata Nicasia 2020')).toBeInTheDocument();
       });
 
-      const openBtn = await screen.findByRole('button', { name: /\+ Dejar mi reseña/i });
-      fireEvent.click(openBtn);
+      const fourStarsInput = await screen.findByLabelText(/Calificar con 4 estrellas/i);
+      fireEvent.click(fourStarsInput);
 
-      const textarea = await screen.findByPlaceholderText(/Describí aromas primarios/i);
+      const textarea = await screen.findByPlaceholderText(/Compartí tus notas o experiencia \(opcional\)/i);
       fireEvent.change(textarea, { target: { value: 'Excelente estructura y notas de violetas.' } });
 
-      const slider = screen.getByLabelText(/Seleccionar puntuación decimal/i);
-      fireEvent.change(slider, { target: { value: '4.5' } });
-
-      const submitBtn = screen.getByRole('button', { name: /Publicar Reseña/i });
+      const submitBtn = screen.getByRole('button', { name: /^Publicar$/i });
       fireEvent.click(submitBtn);
 
       await waitFor(() => {
         expect(reviewsApi.createReview).toHaveBeenCalledWith({
           wineVintageId: 301,
-          rating: 4.5,
+          rating: 4,
           comment: 'Excelente estructura y notas de violetas.',
         });
       });
 
-      expect(await screen.findByText(/¡Tu reseña \(4,5 ★\) fue guardada!/i)).toBeInTheDocument();
+      expect(await screen.findByText(/¡Tu reseña \(4,0 ★\) fue guardada!/i)).toBeInTheDocument();
     });
 
     it('si ya existe reseña, precarga datos en el formulario y al guardar llama a updateReview', async () => {
@@ -224,30 +222,30 @@ describe('Bloque U14B - Reseña única en el front, eventos de descorche y varie
         expect(screen.getByText('Catena Zapata Nicasia 2020')).toBeInTheDocument();
       });
 
-      // El botón debe indicar "Editar mi reseña"
-      const editBtn = await screen.findByRole('button', { name: /Editar mi reseña/i });
+      // El bloque "Tu opinión" debe mostrar el botón "Editar opinión"
+      const editBtn = await screen.findByRole('button', { name: /Editar opinión/i });
       fireEvent.click(editBtn);
 
       // Formulario precargado
-      const textarea = screen.getByPlaceholderText(/Describí aromas primarios/i);
+      const textarea = screen.getByPlaceholderText(/Compartí tus notas o experiencia \(opcional\)/i);
       expect(textarea).toHaveValue('Notas minerales impecables.');
 
-      // Modificamos nota y rating
+      // Modificamos nota y rating (4 estrellas)
       fireEvent.change(textarea, { target: { value: 'Actualizado: evolución perfecta en botella.' } });
-      const slider = screen.getByLabelText(/Seleccionar puntuación decimal/i);
-      fireEvent.change(slider, { target: { value: '4.9' } });
+      const fourStarsInput = screen.getByLabelText(/Calificar con 4 estrellas/i);
+      fireEvent.click(fourStarsInput);
 
       const submitBtn = screen.getByRole('button', { name: /Guardar cambios/i });
       fireEvent.click(submitBtn);
 
       await waitFor(() => {
         expect(reviewsApi.updateReview).toHaveBeenCalledWith(701, {
-          rating: 4.9,
+          rating: 4,
           comment: 'Actualizado: evolución perfecta en botella.',
         });
       });
 
-      expect(await screen.findByText(/¡Tu reseña \(4,9 ★\) fue guardada!/i)).toBeInTheDocument();
+      expect(await screen.findByText(/¡Tu reseña \(4,0 ★\) fue guardada!/i)).toBeInTheDocument();
     });
   });
 
@@ -454,9 +452,10 @@ describe('Bloque U14B - Reseña única en el front, eventos de descorche y varie
       // Total de botellas: 5
       expect(await screen.findByText('5')).toBeInTheDocument();
 
-      // Total en cava: 2 Tintos, 3 Blancos, 0 Esp.
+      // Total en cava: 2 Tintos, 3 Blancos (sin valores en cero)
       expect(screen.getByText(/2 Tintos/i)).toBeInTheDocument();
       expect(screen.getByText(/3 Blancos/i)).toBeInTheDocument();
+      expect(screen.queryByText(/0 Esp/i)).not.toBeInTheDocument();
 
       // Empate en 1er lugar: título con "Chardonnay · Malbec" y porcentaje 40%
       expect(screen.getByTitle('Chardonnay · Malbec')).toBeInTheDocument();
@@ -516,8 +515,8 @@ describe('Bloque U14B - Reseña única en el front, eventos de descorche y varie
       expect(screen.getByText('100%')).toBeInTheDocument();
       expect(screen.getByTitle('Cabernet Franc')).toBeInTheDocument();
 
-      // Nota chica de botellas sin uva declarada
-      expect(screen.getByText('3 botellas sin uva declarada')).toBeInTheDocument();
+      // No debe mostrar la nota de botellas sin uva declarada
+      expect(screen.queryByText(/sin uva declarada/i)).not.toBeInTheDocument();
     });
 
     it('más de 3 uvas declaradas: muestra las 3 primeras y un tramo "Otros" con el remanente', () => {

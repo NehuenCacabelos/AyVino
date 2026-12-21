@@ -30,7 +30,8 @@ public record WineryPublicProfileResponseDto(
     [property: JsonConverter(typeof(NullableDecimalOnePlaceJsonConverter))] decimal? AverageRating,
     int ReviewCount,
     bool IsPreview,
-    bool IsOwner = false);
+    bool IsOwner = false,
+    string? Address = null);
 
 public record WineryPublicGrapeFilterDto(
     int Id,
@@ -56,7 +57,8 @@ public record WineryPublicCatalogVintageDto(
     string ApprovalStatus,
     [property: JsonConverter(typeof(NullableDecimalOnePlaceJsonConverter))] decimal? AverageRating,
     int ReviewCount,
-    IReadOnlyList<WineryPublicCatalogGrapeDto> Grapes);
+    IReadOnlyList<WineryPublicCatalogGrapeDto> Grapes,
+    int? ServingTemperatureMax = null);
 
 public record WineryPublicCatalogWineDto(
     int Id,

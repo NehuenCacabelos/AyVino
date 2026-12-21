@@ -81,7 +81,8 @@ public class SensoryRepository(IDbConnectionFactory connectionFactory) : ISensor
                    wg.percentage AS Percentage,
                    g.typical_body AS TypicalBody,
                    g.typical_tannins AS TypicalTannins,
-                   g.typical_acidity AS TypicalAcidity
+                   g.typical_acidity AS TypicalAcidity,
+                   g.typical_fruit AS TypicalFruit
             FROM wine_grapes wg
             JOIN grapes g ON g.id = wg.grape_id
             WHERE wg.wine_vintage_id = @VintageId;
@@ -105,7 +106,8 @@ public class SensoryRepository(IDbConnectionFactory connectionFactory) : ISensor
             SELECT id AS GrapeId,
                    typical_body AS TypicalBody,
                    typical_tannins AS TypicalTannins,
-                   typical_acidity AS TypicalAcidity
+                   typical_acidity AS TypicalAcidity,
+                   typical_fruit AS TypicalFruit
             FROM grapes
             WHERE id = ANY(@Ids);
             """;

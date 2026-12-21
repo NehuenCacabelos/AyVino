@@ -12,7 +12,6 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import CloseIcon from '@mui/icons-material/Close';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import ScienceIcon from '@mui/icons-material/Science';
 import TipsAndUpdatesIcon from '@mui/icons-material/TipsAndUpdates';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import { DashboardWineCard } from '../../dashboard';
@@ -762,6 +761,40 @@ export default function PairingDossierView({
                 <MetricCell centered label="Taninos" value={activeStyle.tannins} />
               )}
             </Box>
+
+            {/* Clave de maridaje · Por qué funciona */}
+            <Stack
+              spacing={1.1}
+              sx={{
+                pt: 3,
+                borderTop: '1px solid',
+                borderColor: 'divider',
+                maxWidth: 740,
+              }}
+            >
+              <Typography
+                variant="overline"
+                sx={{ color: 'rgba(251, 191, 36, 0.85)', letterSpacing: '0.14em' }}
+              >
+                Clave de maridaje · Por qué funciona
+              </Typography>
+              <Typography
+                variant="h4"
+                sx={{
+                  fontSize: { xs: '1.125rem', sm: '1.25rem' },
+                  color: '#f4f1f3',
+                  lineHeight: 1.35,
+                }}
+              >
+                {rationaleQuestion}
+              </Typography>
+              <Typography
+                variant="body1"
+                sx={{ fontSize: '0.975rem', color: '#dfd9dd', lineHeight: 1.7 }}
+              >
+                {activeStyle.chemicalRationale}
+              </Typography>
+            </Stack>
           </Stack>
           <Divider />
         </Box>
@@ -784,54 +817,17 @@ export default function PairingDossierView({
           selectionSeed={`wine:${wine.id}:${activeStyle.styleId}`}
         />
 
-        {/* 5. Cierre integrado: Fundamento & Voz del Sommelier */}
+        {/* 5. Tips de sommelier (ancho completo al final de la vista) */}
         <Box
           sx={{
+            width: '100%',
             bgcolor: 'rgba(20, 20, 23, 0.55)',
             border: '1px solid',
             borderColor: 'divider',
             borderRadius: 2,
             p: { xs: 2.75, sm: 4 },
-            display: 'grid',
-            gridTemplateColumns: { xs: '1fr', md: '1.25fr auto 1fr' },
-            gap: { xs: 3.5, md: 5 },
-            alignItems: 'stretch',
           }}
         >
-          {/* Columna Izquierda: Fundamento */}
-          <Stack spacing={1.75}>
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-              <ScienceIcon sx={{ fontSize: 17, color: 'rgba(251, 191, 36, 0.85)' }} />
-              <Typography variant="overline" sx={{ color: 'rgba(251, 191, 36, 0.85)', letterSpacing: '0.14em' }}>
-                Por qué funciona · Fundamento
-              </Typography>
-            </Stack>
-            <Typography
-              variant="h4"
-              sx={{
-                fontSize: { xs: '1.45rem', sm: '1.7rem' },
-                color: '#f4f1f3',
-                lineHeight: 1.28,
-              }}
-            >
-              {rationaleQuestion}
-            </Typography>
-            <Typography
-              variant="body1"
-              sx={{ fontSize: '1rem', color: '#d8d2d6', lineHeight: 1.75 }}
-            >
-              {activeStyle.chemicalRationale}
-            </Typography>
-          </Stack>
-
-          <Divider
-            orientation="vertical"
-            flexItem
-            sx={{ display: { xs: 'none', md: 'block' } }}
-          />
-          <Divider sx={{ display: { xs: 'block', md: 'none' } }} />
-
-          {/* Columna Derecha: Tips de sommelier con estructura simple título + texto */}
           <Stack spacing={1.75}>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
               <TipsAndUpdatesIcon sx={{ fontSize: 17, color: 'rgba(251, 191, 36, 0.85)' }} />

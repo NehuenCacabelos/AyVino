@@ -200,4 +200,26 @@ public class WineryDtoValidationTests
         var results = ValidationTestHelper.Validate(invalid);
         Assert.True(ValidationTestHelper.HasErrorFor(results, nameof(ChangeWineryStatusRequestDto.Status)));
     }
+
+    [Fact]
+    public void WineryDtos_Address_LengthBoundaries()
+    {
+        var validCreate = ValidCreateWinery() with { Address = new string('a', 250) };
+        Assert.Empty(ValidationTestHelper.Validate(validCreate));
+
+        var invalidCreate = ValidCreateWinery() with { Address = new string('a', 251) };
+        Assert.True(ValidationTestHelper.HasErrorFor(
+            ValidationTestHelper.Validate(invalidCreate),
+            nameof(CreateWineryRequestDto.Address)));
+
+        var invalidUpdate = ValidUpdateWinery() with { Address = new string('a', 251) };
+        Assert.True(ValidationTestHelper.HasErrorFor(
+            ValidationTestHelper.Validate(invalidUpdate),
+            nameof(UpdateWineryRequestDto.Address)));
+
+        var invalidRegister = ValidRegisterWinery() with { Address = new string('a', 251) };
+        Assert.True(ValidationTestHelper.HasErrorFor(
+            ValidationTestHelper.Validate(invalidRegister),
+            nameof(RegisterWineryRequestDto.Address)));
+    }
 }

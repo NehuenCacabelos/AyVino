@@ -46,6 +46,7 @@ Cada clase está decorada con el atributo `[Migration(version)]` donde la versi�
 | `20261114001` | `M20261114001_AlterReviewRatingsAndRatingSumsToNumeric.cs` | `reviews`, `wines`, `wine_vintages` | Soporte de puntuación decimal: `reviews.rating` migra de `smallint` a `numeric(2,1)` con CHECK 1.0 a 5.0; `rating_sum` en `wines` y `wine_vintages` migra a `numeric(12,1)`. |
 | `20261114002` | `M20261114002_CreateTastingsTable.cs` | `tastings` | Creación inicial de tabla de catas (reemplazada posteriormente por migración 003). |
 | `20261114003` | `M20261114003_RenameTastingsToUncorks.cs` | `uncorks` | Renombra `tastings` a `uncorks`, elimina columnas `rating` y `comment`, renombra `tasted_at` a `uncorked_at` y el índice asociado. La tabla registra eventos de descorche (`id`, `user_id`, `wine_vintage_id`, `cellar_id`, `uncorked_at`, `created_at`). |
+| `20261220002` | `M20261220002_SeedDemoReviewUsersAndRatings.cs` | `users`, `user_credentials`, `reviews`, `wine_vintages`, `wines` | Crea 10 usuarios (`usuario1@usuario.com` a `usuario10@usuario.com`, clave `12345678` hasheada con `PasswordHasher`) con nombres aleatorios y genera 4–5 calificaciones aleatorias (1.0–5.0, con comentarios casuales y técnicos) por cada vino aprobado existente, recalculando `rating_sum` y `review_count`. |
 
 ---
 
@@ -278,6 +279,9 @@ Tras migrar el almacenamiento al modelo unificado de identificadores de imagen r
 - `wine_vintages.image_url`
 
 El método `Down()` las reconstituye con sus tipos originales (`string/varchar`, nullable) garantizando reversibilidad total.
+
+### Dirección física de Bodegas (Migración `M20261220001`)
+La migración `M20261220001_AddAddressToWineries` agrega la columna opcional `address` (`varchar(250)`, nullable) a la tabla `wineries` para almacenar la dirección escrita de la bodega (geocodificada desde OpenStreetMap Nominatim en el registro/configuración y expuesta en `WineryResponseDto` y `WineryPublicProfileResponseDto`). Su `Down()` elimina la columna `address`.
 
 ---
 

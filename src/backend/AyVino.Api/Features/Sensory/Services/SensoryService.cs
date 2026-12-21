@@ -67,7 +67,7 @@ public class SensoryService(
         var grapes = await sensoryRepository.GetVintageGrapesWithTypicalValuesAsync(vintageId, ct);
 
         var calc = SensoryProfileCalculator.Calculate(
-            grapes.Select(g => (g.Percentage, g.TypicalBody, g.TypicalTannins, g.TypicalAcidity)).ToList());
+            grapes.Select(g => (g.Percentage, g.TypicalBody, g.TypicalTannins, g.TypicalAcidity, g.TypicalFruit)).ToList());
 
         var axes = BuildAxes(manual, calc);
         return new VintageSensoryDto(axes);
@@ -169,7 +169,7 @@ public class SensoryService(
             var blendInput = request.Grapes.Select(g => new GrapeBlendInput(g.GrapeId, g.Percentage));
             var dict = typicalValues.ToDictionary(
                 k => k.Key,
-                v => new GrapeSensoryValues(v.Value.TypicalBody, v.Value.TypicalTannins, v.Value.TypicalAcidity));
+                v => new GrapeSensoryValues(v.Value.TypicalBody, v.Value.TypicalTannins, v.Value.TypicalAcidity, v.Value.TypicalFruit));
 
             var calc = SensoryProfileCalculator.Calculate(blendInput, dict);
             var axes = BuildAxes(manual: null, calc);

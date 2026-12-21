@@ -29,7 +29,6 @@ flowchart TD
         CommunityModal["CommunityModal (Próximamente Editorial)"]
 
         subgraph WineryPublic["Vistas Públicas de Bodega (WineryPublicLayout)"]
-            ForWineries["/bodegas/registro -> ForWineriesPage.tsx (Propuesta de Valor)"]
             WineryPublicProfile["/bodegas/:id -> WineryPublicProfileLayout.tsx (Perfil Público Vidriera)"]
         end
     end
@@ -81,7 +80,6 @@ flowchart TD
         AdminLayoutComponent["AdminLayout.tsx (Sidebar + Header + ToastProvider)"]
         AdminDash["/admin -> AdminDashboardPage.tsx (KPIs y Pendientes)"]
         AdminWineries["/admin/bodegas -> AdminWineriesPage.tsx (Moderación)"]
-        AdminCities["/admin/ciudades -> AdminCitiesPage.tsx (Moderación)"]
         AdminVintages["/admin/cosechas -> AdminVintagesPage.tsx (Moderación Cosechas)"]
         AdminUsers["/admin/usuarios -> AdminUsersPage.tsx (Gestión Cuentas)"]
         AdminGrapes["/admin/uvas -> AdminGrapesPage.tsx (Catálogo Variedades)"]
@@ -89,7 +87,6 @@ flowchart TD
 
         AdminLayoutComponent --> AdminDash
         AdminLayoutComponent --> AdminWineries
-        AdminLayoutComponent --> AdminCities
         AdminLayoutComponent --> AdminVintages
         AdminLayoutComponent --> AdminUsers
         AdminLayoutComponent --> AdminGrapes
@@ -97,8 +94,7 @@ flowchart TD
     end
 
     Landing -->|"Click en 'Comunidad' (Navbar / Footer)"| CommunityModal
-    Landing -->|"Click en 'Para bodegas' (Navbar / Banner)"| ForWineries
-    ForWineries -->|"Click en 'Registrar mi bodega'"| WineryRegister
+    Landing -->|"Click en 'Para bodegas' (Navbar / Banner)"| WineryRegister
     Landing -->|"Navegación /login"| Login
     Landing -->|"Navegación /register"| Register
     Landing -->|"Enlace /bodegas/:id"| WineryPublicProfile
@@ -130,7 +126,6 @@ flowchart TD
 - **Acceso y Registro Sommelier (`LoginPage.tsx` / `RegisterPage.tsx`)**:
   - Formularios split-card con validaciones reactivas.
   - Redirección por rol en login: los usuarios con rol `Winery` ingresan directo a `/bodega/dashboard`.
-- **Portal de Bodegas (`ForWineriesPage.tsx` en `/bodegas/registro`, redirección desde `/para-bodegas`)**: Presentación editorial de ventajas competitivas (certificación técnica, reclamo de vinos, seguidores).
 - **Registro de Bodega (`WineryRegisterPage.tsx` en `/bodega/registro`)**: Formulario split-card en 2 pasos con geolocalización interactiva vía `RegionPicker`.
 
 ### 2.2 Perfil Público Inmersivo de Bodega (`WineryPublicProfileLayout.tsx` en `/bodegas/:id`)
@@ -221,7 +216,6 @@ flowchart TD
 - **Secciones Operativas**:
   - **Inicio (`AdminDashboardPage.tsx` en `/admin`)**: Saludo con nombre de usuario, tres tarjetas KPI independientes con detección de volumen ("100+"), tabla de últimos pendientes y accesos directos.
   - **Bodegas (`AdminWineriesPage.tsx` en `/admin/bodegas`)**: Bandeja de moderación con chips por estado (`Pending` por defecto sincronizado con query param `?status=`), aprobación directa, rechazo con confirmación, modal de detalles institucionales y eliminación destructiva protegida.
-  - **Ciudades (`AdminCitiesPage.tsx` en `/admin/ciudades`)**: Moderación de localidades pendientes cargadas por usuarios, filtro por provincia en memoria y transiciones de estado.
   - **Cosechas (`AdminVintagesPage.tsx` en `/admin/cosechas`)**: Moderación de cosechas y añadas de vinos con filtros de estado (`Pending` por defecto), ficha técnica detallada (blend de uvas, graduación, temperatura, guarda) y acciones de aprobación, rechazo y eliminación.
   - **Usuarios (`AdminUsersPage.tsx` en `/admin/usuarios`)**: Lista de cuentas con filtrado instantáneo por texto y rol en el cliente, toggle de activación/desactivación y eliminación definitiva. Se bloquean las acciones sobre la cuenta del propio administrador en sesión.
   - **Uvas (`AdminGrapesPage.tsx` en `/admin/uvas`)**: ABM de cepas enológicas con filtros de color, tabla con descriptores sensoriales y modal de creación/edición con validación.
@@ -251,7 +245,6 @@ flowchart TD
 | Ruta | Componente | Layout | Acceso Permitido | Comportamiento si no cumple |
 | :--- | :--- | :--- | :--- | :--- |
 | `/` | `Landing.tsx` | `RootLayout` | Público | Redirige al dashboard según rol si ya está logueado |
-| `/bodegas/registro` | `ForWineriesPage.tsx` | `WineryPublicLayout` | Público | N/A |
 | `/para-bodegas` | `Navigate (replace)` | N/A | Público | Redirige a `/bodegas/registro` |
 | `/bodega/registro` | `WineryRegisterPage.tsx` | `RootLayout` | Público | Si ya está autenticado, redirige a `/bodega/dashboard` |
 | `/bodegas/:id` | `WineryPublicProfileLayout.tsx` | Propio (`WineryPublicTopBar`) | Público (Auth opcional) | 404 amable si no está disponible |
@@ -276,7 +269,6 @@ flowchart TD
 | `/bodega/reclamar` | `WineryClaimPage.tsx` | `WineryLayout` | `Winery`, `Admin` | Redirige a `/login` o `/dashboard` |
 | `/admin` | `AdminDashboardPage.tsx` | `AdminLayout` | `Admin` | Redirige a `/login` o `/dashboard` |
 | `/admin/bodegas` | `AdminWineriesPage.tsx` | `AdminLayout` | `Admin` | Redirige a `/login` o `/dashboard` |
-| `/admin/ciudades` | `AdminCitiesPage.tsx` | `AdminLayout` | `Admin` | Redirige a `/login` o `/dashboard` |
 | `/admin/cosechas` | `AdminVintagesPage.tsx` | `AdminLayout` | `Admin` | Redirige a `/login` o `/dashboard` |
 | `/admin/usuarios` | `AdminUsersPage.tsx` | `AdminLayout` | `Admin` | Redirige a `/login` o `/dashboard` |
 | `/admin/uvas` | `AdminGrapesPage.tsx` | `AdminLayout` | `Admin` | Redirige a `/login` o `/dashboard` |

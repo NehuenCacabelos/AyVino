@@ -1,3 +1,4 @@
+using AyVino.Api.Common.Exceptions;
 using AyVino.Api.Features.Catalog.DTOs;
 using AyVino.Api.Features.Catalog.Repositories;
 using AyVino.Api.Features.Wines;
@@ -100,6 +101,35 @@ public class CatalogService(
         var matchedRegions = stateId.HasValue ? [] : FilterAndRankInMemory(availableRegions, searchKey);
 
         return new SearchSuggestionsResponseDto(wines, wineries, matchedGrapes, matchedRegions);
+    }
+
+    public async Task<CatalogFeedResponseDto> GetFeedAsync(
+        string? seed,
+        int pageNumber = 1,
+        int pageSize = 4,
+        int winesPerBlock = 12,
+        CancellationToken ct = default)
+    {
+        if (pageNumber < 1)
+        {
+            throw new ValidationException("pageNumber debe ser mayor o igual a 1.");
+        }
+
+        if (pageSize is < 1 or > 12)
+        {
+            throw new ValidationException("pageSize debe estar entre 1 y 12.");
+        }
+
+        if (winesPerBlock is < 1 or > 24)
+        {
+            throw new ValidationException("winesPerBlock debe estar entre 1 y 24.");
+        }
+
+        var normalizedSeed = string.IsNullOrWhiteSpace(seed)
+            ? Guid.NewGuid().ToString("N")[..12]
+            : seed.Trim();
+
+        return await catalogRepository.GetFeedAsync(normalizedSeed, pageNumber, pageSize, winesPerBlock, ct);
     }
 
     private static IReadOnlyList<CatalogFilterItemDto> FilterAndRankInMemory(

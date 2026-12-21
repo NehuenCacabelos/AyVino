@@ -169,6 +169,9 @@ Aquellos aspectos técnicos requeridos transversalmente por múltiples slices se
 - **`AppRoles`**: Define los roles canónicos (`Admin`, `User`, `Winery`).
 - **`AppPolicies`**: Define las políticas de autorización para Minimal APIs (`RequireAdmin`, `RequireUser`, `RequireWinery`).
 
+### Normalización de Texto ([`Common/Text/`](../../src/backend/AyVino.Api/Common/Text))
+- **`TextNormalizer`**: Centraliza la normalización a *Title Case* estricto (`ToTitleCase` y `ToTitleCaseOrNull`) —primera letra de cada palabra en mayúscula, resto en minúscula, espacios colapsados— aplicada al crear o actualizar nombres de usuario (`UserService`), bodegas (`WineryService`) y vinos (`WineService`, `CellarItemService`).
+
 ---
 
 ## 3. Acceso a Datos con Dapper

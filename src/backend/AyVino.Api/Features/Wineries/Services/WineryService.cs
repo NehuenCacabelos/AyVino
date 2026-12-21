@@ -2,6 +2,7 @@ using AyVino.Api.Common.Exceptions;
 using AyVino.Api.Common.Models;
 using AyVino.Api.Common.Security;
 using AyVino.Api.Common.Security.Jwt;
+using AyVino.Api.Common.Text;
 using AyVino.Api.Features.Locations.Repositories;
 using AyVino.Api.Features.Locations.Services;
 using AyVino.Api.Features.Users.DTOs;
@@ -97,7 +98,9 @@ public class WineryService(
 
     public async Task<WineryResponseDto> CreateAsync(CreateWineryRequestDto dto, CancellationToken ct = default)
     {
-        ValidateName(dto.Name);
+        var normalizedName = TextNormalizer.ToTitleCase(dto.Name);
+        ValidateName(normalizedName);
+        dto = dto with { Name = normalizedName };
         var (locationId, latitude, longitude) = await ResolveLocationChoiceAsync(dto.LocationId, dto.Latitude, dto.Longitude, isRequired: true, ct);
 
         var winery = dto.ToEntity(locationId, latitude, longitude, userId: null);
@@ -108,7 +111,8 @@ public class WineryService(
 
     public async Task<WineryResponseDto> UpdateAsync(int id, UpdateWineryRequestDto dto, Actor actor, CancellationToken ct = default)
     {
-        ValidateName(dto.Name);
+        var normalizedName = TextNormalizer.ToTitleCase(dto.Name);
+        ValidateName(normalizedName);
 
         var existing = await wineryRepository.GetByIdAsync(id, ct)
             ?? throw new NotFoundException($"Winery with ID {id} not found.");
@@ -136,15 +140,68 @@ public class WineryService(
             targetLongitude = existing.Longitude;
         }
 
+        var targetAddress = dto.Address is null
+            ? existing.Address
+            : string.IsNullOrWhiteSpace(dto.Address) ? null : dto.Address.Trim();
+
         var winery = existing with
         {
-            Name = dto.Name,
+            Name = normalizedName,
             Description = dto.Description,
             LocationId = targetLocationId,
             Latitude = targetLatitude,
             Longitude = targetLongitude,
+            Address = targetAddress,
             FoundationYear = dto.FoundationYear,
             Website = dto.Website
+        };
+
+        var updated = await wineryRepository.UpdateAsync(winery, ct);
+        if (!updated) throw new NotFoundException($"Winery with ID {id} not found.");
+
+        var savedWinery = await wineryRepository.GetByIdAsync(id, ct)
+            ?? throw new NotFoundException($"Winery with ID {id} not found.");
+        return savedWinery.ToResponseDto();
+    }
+
+    public async Task<WineryResponseDto> UpdateLocationAsync(int id, UpdateWineryLocationRequestDto dto, Actor actor, CancellationToken ct = default)
+    {
+        var existing = await wineryRepository.GetByIdAsync(id, ct)
+            ?? throw new NotFoundException($"Winery with ID {id} not found.");
+
+        if (!WineryAccessRules.CanManage(existing, actor))
+            throw new ForbiddenException(existing.UserId is null
+                ? "Solo un administrador puede editar una bodega sin dueño."
+                : "No tenés permiso para editar esta bodega.");
+
+        int targetLocationId;
+        decimal? targetLatitude;
+        decimal? targetLongitude;
+
+        if (dto.LocationId.HasValue || dto.Latitude.HasValue || dto.Longitude.HasValue)
+        {
+            var resolved = await ResolveLocationChoiceAsync(dto.LocationId, dto.Latitude, dto.Longitude, isRequired: false, ct);
+            targetLocationId = resolved.LocationId;
+            targetLatitude = resolved.Latitude;
+            targetLongitude = resolved.Longitude;
+        }
+        else
+        {
+            targetLocationId = existing.LocationId;
+            targetLatitude = existing.Latitude;
+            targetLongitude = existing.Longitude;
+        }
+
+        var targetAddress = dto.Address is null
+            ? existing.Address
+            : string.IsNullOrWhiteSpace(dto.Address) ? null : dto.Address.Trim();
+
+        var winery = existing with
+        {
+            LocationId = targetLocationId,
+            Latitude = targetLatitude,
+            Longitude = targetLongitude,
+            Address = targetAddress
         };
 
         var updated = await wineryRepository.UpdateAsync(winery, ct);
@@ -179,7 +236,8 @@ public class WineryService(
 
     public async Task<RegisterWineryResponseDto> RegisterWineryAsync(RegisterWineryRequestDto dto, CancellationToken ct = default)
     {
-        ValidateName(dto.WineryName);
+        var normalizedWineryName = TextNormalizer.ToTitleCase(dto.WineryName);
+        ValidateName(normalizedWineryName);
         var (locationId, latitude, longitude) = await ResolveLocationChoiceAsync(dto.LocationId, dto.Latitude, dto.Longitude, isRequired: true, ct);
 
         var createdUser = await userService.RegisterAsync(
@@ -190,11 +248,12 @@ public class WineryService(
         {
             var wineryEntity = new Winery
             {
-                Name = dto.WineryName,
+                Name = normalizedWineryName,
                 Description = dto.Description,
                 LocationId = locationId,
                 Latitude = latitude,
                 Longitude = longitude,
+                Address = string.IsNullOrWhiteSpace(dto.Address) ? null : dto.Address.Trim(),
                 FoundationYear = dto.FoundationYear,
                 Website = dto.Website,
                 UserId = createdUser.Id,

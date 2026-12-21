@@ -34,4 +34,11 @@ public interface ICatalogRepository
         int? wineryId = null,
         int? grapeId = null,
         CancellationToken ct = default);
+
+    Task<CatalogFeedResponseDto> GetFeedAsync(
+        string seed,
+        int pageNumber,
+        int pageSize,
+        int winesPerBlock,
+        CancellationToken ct = default);
 }

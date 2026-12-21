@@ -189,8 +189,10 @@ describe('Modo Editar Vino (Paso 2)', () => {
 
     fireEvent.change(typeSelect, { target: { value: 'Orange' } });
 
-    // Perfil sensorial se recalcula en vivo con los atributos de White/Orange (Cuerpo 3.2, etc.)
-    expect(screen.getByText('3.2')).toBeInTheDocument();
+    // No inventa valores de fallback por tipo al cambiar a Orange; los ejes sin datos quedan en "Sin cargar"
+    expect(typeSelect).toHaveValue('Orange');
+    expect(screen.queryByText('3.2')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Sin cargar').length).toBeGreaterThanOrEqual(1);
   });
 
   it('gestiona uvas en el corte: agrega con 0 visible y valida que sumen 100%', async () => {
@@ -226,6 +228,38 @@ describe('Modo Editar Vino (Paso 2)', () => {
       ).toBeGreaterThanOrEqual(1);
     });
     expect(wineApi.updateWine).not.toHaveBeenCalled();
+  });
+
+  it('en edición de vino existente NO exige uvas al guardar cambios parciales', async () => {
+    renderComponent();
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Enzo Bianchi Gran Corte' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: /Editar vino/i }));
+
+    // En edición no se muestra "* Obligatorio" ni asterisco en Composición Varietal
+    expect(screen.queryByText('* Obligatorio')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2, name: /Composición Varietal \*/i })).not.toBeInTheDocument();
+
+    // Quitar todas las uvas y guardar cambio de nombre
+    const removeButtons = screen.getAllByLabelText('Quitar uva');
+    removeButtons.forEach((btn) => fireEvent.click(btn));
+
+    const nameInput = await screen.findByDisplayValue('Enzo Bianchi Gran Corte');
+    fireEvent.change(nameInput, { target: { value: 'Enzo Bianchi Sin Uvas Editado' } });
+    fireEvent.change(screen.getByLabelText(/Descripción del vino/i), { target: { value: '' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Guardar edición/i }));
+
+    expect(screen.queryByText('Datos incompletos')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(wineApi.updateWine).toHaveBeenCalledWith(
+        101,
+        expect.objectContaining({ name: 'Enzo Bianchi Sin Uvas Editado' })
+      );
+    });
   });
 
   it('permite agregar y quitar maridajes abriendo el panel flotante de catálogo', async () => {
@@ -382,5 +416,48 @@ describe('Modo Editar Vino (Paso 2)', () => {
     const percentageInputs = screen.getAllByLabelText('Porcentaje de uva');
     expect(percentageInputs).toHaveLength(3);
     expect(percentageInputs[2]).toHaveValue(0);
+  });
+
+  it('handleAddVintageChip en edición ignora años vacíos (no genera año 1), calcula máximo + 1 e inicializa sin valores inventados', async () => {
+    renderComponent();
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Enzo Bianchi Gran Corte' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Editar vino/i }));
+
+    // En edición sí existe "Añadas disponibles" y el chip "Añada"
+    expect(screen.getByText('Añadas disponibles')).toBeInTheDocument();
+    const addVintageBtn = screen.getByRole('button', { name: 'Añada' });
+    expect(addVintageBtn).toBeInTheDocument();
+
+    // 1. Con año existente 2020, agrega 2021 sin valores inventados
+    fireEvent.click(addVintageBtn);
+    expect(screen.getByRole('button', { name: '2021' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Graduación alcohólica/i)).toHaveValue('');
+    expect(screen.getByText('Sugerido según el tipo de vino. Podés modificarlo.')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('14.0% Vol.')).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue('16°C – 18°C')).not.toBeInTheDocument();
+  });
+
+  it('handleAddVintageChip con año vacío no genera año 1 y usa 2024 por defecto', async () => {
+    renderComponent();
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Enzo Bianchi Gran Corte' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Editar vino/i }));
+
+    // Vaciar el año de la añada actual antes de agregar una nueva
+    const yearInput = screen.getByLabelText('Año de cosecha');
+    fireEvent.change(yearInput, { target: { value: '' } });
+
+    const addVintageBtn = screen.getByRole('button', { name: 'Añada' });
+    fireEvent.click(addVintageBtn);
+
+    expect(screen.queryByRole('button', { name: '1' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '2024' })).toBeInTheDocument();
   });
 });

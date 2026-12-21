@@ -146,7 +146,7 @@ export default function WineryLayout() {
         {/* Área de Contenido Principal */}
         {isProfileRoute ? (
           <div className="flex-1 flex flex-col min-w-0 w-full pt-16">
-            {winery && winery.status !== 'Approved' && (
+            {winery && winery.status === 'Rejected' && (
               <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">
                 <WineryStatusBanner status={winery.status} wineryName={winery.name} />
               </div>
@@ -156,8 +156,10 @@ export default function WineryLayout() {
         ) : (
           <main className="flex-1 flex flex-col min-w-0 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 pt-24 sm:pt-28">
             <div className="w-full space-y-6">
-              {/* Banner de Estado (Pending / Rejected) */}
-              {winery && <WineryStatusBanner status={winery.status} wineryName={winery.name} />}
+              {/* Banner de Estado (solo Rechazada) */}
+              {winery && winery.status === 'Rejected' && (
+                <WineryStatusBanner status={winery.status} wineryName={winery.name} />
+              )}
 
               {/* Vistas Hijas */}
               <Outlet context={wineryData} />

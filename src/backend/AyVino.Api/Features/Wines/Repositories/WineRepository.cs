@@ -35,7 +35,13 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
               AND (
                 @IsAdmin = TRUE
                 OR (@CurrentUserId IS NOT NULL AND wy.user_id = @CurrentUserId)
-                OR (w.winery_id IS NULL OR wy.status = 2)
+                OR (
+                  (w.winery_id IS NULL OR wy.status = 2)
+                  AND (
+                    EXISTS (SELECT 1 FROM wine_vintages wv_pub WHERE wv_pub.wine_id = w.id AND wv_pub.approval_status = 2)
+                    OR (@CurrentUserId IS NOT NULL AND EXISTS (SELECT 1 FROM wine_vintages wv_up WHERE wv_up.wine_id = w.id AND wv_up.uploaded_by_user_id = @CurrentUserId))
+                  )
+                )
               );
             """;
         await using var connection = await connectionFactory.CreateConnectionAsync(ct);
@@ -195,8 +201,8 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
             RETURNING id;
             """;
         const string insertVintageSql = """
-            INSERT INTO wine_vintages (wine_id, year, alcohol_content, serving_temperature, aging_advice, image_id, approval_status, uploaded_by_user_id, register_date, rating_sum, review_count)
-            VALUES (@WineId, @Year, @AlcoholContent, @ServingTemperature, @AgingAdvice, @ImageId, @ApprovalStatus, @UploadedByUserId, @RegisterDate, 0, 0)
+            INSERT INTO wine_vintages (wine_id, year, alcohol_content, serving_temperature, serving_temperature_max, aging_advice, image_id, approval_status, uploaded_by_user_id, register_date, rating_sum, review_count)
+            VALUES (@WineId, @Year, @AlcoholContent, @ServingTemperature, @ServingTemperatureMax, @AgingAdvice, @ImageId, @ApprovalStatus, @UploadedByUserId, @RegisterDate, 0, 0)
             RETURNING id;
             """;
         const string insertGrapeSql = """
@@ -294,7 +300,6 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
 
                 if (!confirmNewLabel)
                 {
-                    Wine existingWine;
                     if (newVintageMainGrapeId.HasValue)
                     {
                         var sharingCandidate = matchingCandidates
@@ -302,14 +307,28 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
                             .OrderBy(w => w.Id)
                             .FirstOrDefault();
 
-                        existingWine = sharingCandidate ?? matchingCandidates.OrderBy(w => w.Id).First();
+                        var candidateWithoutGrapes = sharingCandidate == null
+                            ? matchingCandidates
+                                .Where(w =>
+                                {
+                                    var vintagesForWine = candidateVintages.Where(v => v.WineId == w.Id).ToList();
+                                    return vintagesForWine.Count == 0 || vintagesForWine.All(v => !v.MainGrapeId.HasValue);
+                                })
+                                .OrderBy(w => w.Id)
+                                .FirstOrDefault()
+                            : null;
+
+                        var existingWine = sharingCandidate ?? candidateWithoutGrapes;
+                        if (existingWine != null)
+                        {
+                            ThrowConflict(existingWine, candidateVintages.Where(v => v.WineId == existingWine.Id).ToList());
+                        }
                     }
                     else
                     {
-                        existingWine = matchingCandidates.OrderBy(w => w.Id).First();
+                        var existingWine = matchingCandidates.OrderBy(w => w.Id).First();
+                        ThrowConflict(existingWine, candidateVintages.Where(v => v.WineId == existingWine.Id).ToList());
                     }
-
-                    ThrowConflict(existingWine, candidateVintages.Where(v => v.WineId == existingWine.Id).ToList());
                 }
                 else
                 {
@@ -350,6 +369,7 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
                 firstVintage.Year,
                 firstVintage.AlcoholContent,
                 firstVintage.ServingTemperature,
+                firstVintage.ServingTemperatureMax,
                 firstVintage.AgingAdvice,
                 firstVintage.ImageId,
                 ApprovalStatus = (int)firstVintage.ApprovalStatus,
@@ -500,7 +520,10 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         return claimedWineIds.Count;
     }
 
-    public async Task<Wine?> FindDuplicateCandidateAsync(string name, string winery, CancellationToken ct = default)
+    public Task<Wine?> FindDuplicateCandidateAsync(string name, string winery, CancellationToken ct = default) =>
+        FindDuplicateCandidateAsync(name, winery, null, null, ct);
+
+    public async Task<Wine?> FindDuplicateCandidateAsync(string name, string winery, WineType? wineType, int? mainGrapeId = null, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(winery))
             return null;
@@ -511,6 +534,22 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
             FROM wines w
             LEFT JOIN wineries wy ON wy.id = w.winery_id
             WHERE w.duplicate_of_wine_id IS NULL
+              AND (@WineType IS NULL OR w.wine_type = @WineType)
+              AND (
+                  @MainGrapeId IS NULL
+                  OR EXISTS (
+                      SELECT 1
+                      FROM wine_vintages wv
+                      INNER JOIN wine_grapes wg ON wg.wine_vintage_id = wv.id
+                      WHERE wv.wine_id = w.id AND wg.grape_id = @MainGrapeId
+                  )
+                  OR NOT EXISTS (
+                      SELECT 1
+                      FROM wine_vintages wv
+                      INNER JOIN wine_grapes wg ON wg.wine_vintage_id = wv.id
+                      WHERE wv.wine_id = w.id
+                  )
+              )
               AND (
                   LOWER(TRIM(w.name)) = LOWER(TRIM(@Name))
                   OR similarity(w.name, @Name) > 0.35
@@ -536,7 +575,13 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
 
         await using var connection = await connectionFactory.CreateConnectionAsync(ct);
         return await connection.QuerySingleOrDefaultAsync<Wine>(
-            new CommandDefinition(sql, new { Name = name.Trim(), Winery = winery.Trim() }, cancellationToken: ct));
+            new CommandDefinition(sql, new
+            {
+                Name = name.Trim(),
+                Winery = winery.Trim(),
+                WineType = wineType.HasValue ? (int)wineType.Value : (int?)null,
+                MainGrapeId = mainGrapeId
+            }, cancellationToken: ct));
     }
 
     // Umbral de similitud por trigramas: 0 a 1, cuanto más alto más estricto.
@@ -564,7 +609,7 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
                 @IsAdmin = TRUE
                 OR (@CurrentUserId IS NOT NULL AND wy.user_id = @CurrentUserId)
                 OR EXISTS (SELECT 1 FROM wine_vintages wv_pub WHERE wv_pub.wine_id = w.id AND wv_pub.approval_status = 2)
-                OR (@HasSearchTerm = TRUE AND w.source_type = 1 AND EXISTS (SELECT 1 FROM wine_vintages wv_comm WHERE wv_comm.wine_id = w.id))
+                OR (@CurrentUserId IS NOT NULL AND EXISTS (SELECT 1 FROM wine_vintages wv_up WHERE wv_up.wine_id = w.id AND wv_up.uploaded_by_user_id = @CurrentUserId))
             )
             AND (@Name IS NULL
                 OR w.name ILIKE @NamePattern
@@ -579,8 +624,7 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
                     SELECT 1 FROM wine_vintages wv WHERE wv.wine_id = w.id AND wv.year = @Year
                     AND (@IsAdmin = TRUE
                          OR (@CurrentUserId IS NOT NULL AND (wy.user_id = @CurrentUserId OR wv.uploaded_by_user_id = @CurrentUserId))
-                         OR wv.approval_status = 2
-                         OR (@HasSearchTerm = TRUE AND w.source_type = 1))
+                         OR wv.approval_status = 2)
                 ))
             ORDER BY
             GREATEST(
@@ -636,9 +680,8 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
           AND (
             @IsAdmin = TRUE
             OR (@CurrentUserId IS NOT NULL AND wy.user_id = @CurrentUserId)
-            OR EXISTS (SELECT 1 FROM wine_vintages wv_pub WHERE wv_pub.wine_id = w.id AND wv_pub.approval_status != 3)
-            OR w.source_type = 1
-            OR w.winery_id IS NOT NULL
+            OR EXISTS (SELECT 1 FROM wine_vintages wv_pub WHERE wv_pub.wine_id = w.id AND wv_pub.approval_status = 2)
+            OR (@CurrentUserId IS NOT NULL AND EXISTS (SELECT 1 FROM wine_vintages wv_up WHERE wv_up.wine_id = w.id AND wv_up.uploaded_by_user_id = @CurrentUserId))
           )
         AND (@SearchKey IS NULL OR (
             w.name_key LIKE @SearchKeyPattern
@@ -646,6 +689,33 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
             OR w.winery_text_key LIKE @SearchKeyPattern
             OR similarity(w.name_key, @SearchKey) > @Threshold
             OR similarity(COALESCE(wy.name_key, w.winery_text_key, ''), @SearchKey) > @Threshold
+            OR EXISTS (
+                SELECT 1
+                FROM wine_vintages wv_sg
+                INNER JOIN wine_grapes wg_sg ON wg_sg.wine_vintage_id = wv_sg.id
+                INNER JOIN grapes g_sg ON g_sg.id = wg_sg.grape_id
+                WHERE wv_sg.wine_id = w.id
+                  AND (@IsAdmin = TRUE
+                       OR (@CurrentUserId IS NOT NULL AND (wy.user_id = @CurrentUserId OR wv_sg.uploaded_by_user_id = @CurrentUserId))
+                       OR wv_sg.approval_status = 2)
+                  AND replace(translate(lower(g_sg.name), 'áéíóúüñ', 'aeiouun'), ' ', '') LIKE @SearchKeyPattern
+            )
+            OR replace(translate(lower(COALESCE(c.name, '')), 'áéíóúüñ', 'aeiouun'), ' ', '') LIKE @SearchKeyPattern
+            OR replace(translate(lower(COALESCE(s.name, '')), 'áéíóúüñ', 'aeiouun'), ' ', '') LIKE @SearchKeyPattern
+            OR replace(translate(lower(COALESCE(wy_c.name, '')), 'áéíóúüñ', 'aeiouun'), ' ', '') LIKE @SearchKeyPattern
+            OR replace(translate(lower(COALESCE(wy_s.name, '')), 'áéíóúüñ', 'aeiouun'), ' ', '') LIKE @SearchKeyPattern
+            OR (@SearchKey = 'patagonia'
+                AND replace(translate(lower(COALESCE(s.name, wy_s.name, '')), 'áéíóúüñ', 'aeiouun'), ' ', '')
+                    IN ('rionegro', 'neuquen', 'chubut', 'lapampa', 'santacruz', 'tierradelfuego'))
+            OR (@SearchWineType IS NOT NULL AND w.wine_type = @SearchWineType)
+        ))
+        AND (@SearchYear IS NULL OR EXISTS (
+            SELECT 1 FROM wine_vintages wv_sy
+            WHERE wv_sy.wine_id = w.id
+              AND wv_sy.year = @SearchYear
+              AND (@IsAdmin = TRUE
+                   OR (@CurrentUserId IS NOT NULL AND (wy.user_id = @CurrentUserId OR wv_sy.uploaded_by_user_id = @CurrentUserId))
+                   OR wv_sy.approval_status = 2)
         ))
         AND (@Name IS NULL
             OR w.name ILIKE @NamePattern
@@ -663,19 +733,75 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
                   AND wg.grape_id = @GrapeId
                   AND (@IsAdmin = TRUE
                        OR (@CurrentUserId IS NOT NULL AND (wy.user_id = @CurrentUserId OR wv_g.uploaded_by_user_id = @CurrentUserId))
-                       OR wv_g.approval_status != 3)
+                       OR wv_g.approval_status = 2)
             ))
         AND (@StateId IS NULL OR COALESCE(s.id, wy_s.id) = @StateId)
         AND (@WineryId IS NULL OR w.winery_id = @WineryId)
         AND (@SourceType IS NULL OR w.source_type = @SourceType)
+        AND (@MinRating IS NULL OR (w.review_count > 0 AND ROUND((w.rating_sum / w.review_count), 1) >= @MinRating))
+        AND (@MaxRating IS NULL OR (w.review_count > 0 AND ROUND((w.rating_sum / w.review_count), 1) <= @MaxRating))
         AND (@Year IS NULL OR EXISTS (
                 SELECT 1 FROM wine_vintages wv WHERE wv.wine_id = w.id AND wv.year = @Year
                 AND (@IsAdmin = TRUE
                      OR (@CurrentUserId IS NOT NULL AND (wy.user_id = @CurrentUserId OR wv.uploaded_by_user_id = @CurrentUserId))
-                     OR wv.approval_status = 2
-                     OR (@HasSearchTerm = TRUE AND w.source_type = 1))
+                     OR wv.approval_status = 2)
             ))
         """;
+
+    internal static (string? SearchKey, int? SearchYear, int? SearchWineType, bool IsTooShort) ParseFreeTextSearch(string? search)
+    {
+        if (string.IsNullOrWhiteSpace(search))
+        {
+            return (null, null, null, false);
+        }
+
+        var normalized = WineLabelNormalizer.Normalize(search);
+        if (string.IsNullOrEmpty(normalized))
+        {
+            return (null, null, null, true);
+        }
+
+        var tokens = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        int? searchYear = null;
+        var textTokens = new List<string>(tokens.Length);
+
+        foreach (var token in tokens)
+        {
+            if (searchYear is null
+                && token.Length == 4
+                && int.TryParse(token, out var parsedYear)
+                && parsedYear is >= 1900 and <= 2100)
+            {
+                searchYear = parsedYear;
+            }
+            else
+            {
+                textTokens.Add(token);
+            }
+        }
+
+        var remainingKey = textTokens.Count > 0 ? string.Concat(textTokens) : null;
+
+        if (searchYear is null && (remainingKey is null || remainingKey.Length < 2))
+        {
+            return (null, null, null, true);
+        }
+
+        var effectiveKey = remainingKey is not null && remainingKey.Length >= 2 ? remainingKey : null;
+        var searchWineType = ParseSearchWineType(effectiveKey);
+
+        return (effectiveKey, searchYear, searchWineType, false);
+    }
+
+    private static int? ParseSearchWineType(string? searchKey) => searchKey switch
+    {
+        "tinto" or "tintos" or "red" => (int)WineType.Red,
+        "blanco" or "blancos" or "white" => (int)WineType.White,
+        "rosado" or "rosados" or "rose" => (int)WineType.Rose,
+        "espumante" or "espumantes" or "espumoso" or "espumosos" or "sparkling" or "champagne" => (int)WineType.Sparkling,
+        "naranjo" or "naranjos" or "orange" => (int)WineType.Orange,
+        _ => null,
+    };
 
     internal static DynamicParameters? BuildCatalogSearchParameters(
         string? search,
@@ -689,28 +815,43 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         int? stateId,
         int? wineryId,
         SourceType? origin,
-        out bool hasOtherSearchTerms)
+        out bool hasOtherSearchTerms) =>
+        BuildCatalogSearchParameters(search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, null, out hasOtherSearchTerms);
+
+    internal static DynamicParameters? BuildCatalogSearchParameters(
+        string? search,
+        string? name,
+        string? winery,
+        int? year,
+        WineType? wineType,
+        int? currentUserId,
+        bool isAdmin,
+        int? grapeId,
+        int? stateId,
+        int? wineryId,
+        SourceType? origin,
+        decimal? minRating,
+        out bool hasOtherSearchTerms,
+        decimal? maxRating = null)
     {
-        string? searchKey = null;
-        if (!string.IsNullOrWhiteSpace(search))
+        var (searchKey, searchYear, searchWineType, isTooShort) = ParseFreeTextSearch(search);
+        if (isTooShort)
         {
-            searchKey = WineLabelNormalizer.ToSearchKey(search);
-            if (searchKey.Length < 2)
-            {
-                hasOtherSearchTerms = false;
-                return null;
-            }
+            hasOtherSearchTerms = false;
+            return null;
         }
 
         var cleanName = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
         var cleanWinery = string.IsNullOrWhiteSpace(winery) ? null : winery.Trim();
         hasOtherSearchTerms = cleanName is not null || cleanWinery is not null;
-        var hasSearchTerm = searchKey is not null || hasOtherSearchTerms;
+        var hasSearchTerm = searchKey is not null || searchYear.HasValue || hasOtherSearchTerms;
 
         var parameters = new DynamicParameters();
         parameters.Add("SearchKey", searchKey, DbType.String);
         parameters.Add("SearchKeyPrefix", searchKey is null ? null : $"{searchKey}%", DbType.String);
         parameters.Add("SearchKeyPattern", searchKey is null ? null : $"%{searchKey}%", DbType.String);
+        parameters.Add("SearchYear", searchYear, DbType.Int32);
+        parameters.Add("SearchWineType", searchWineType, DbType.Int32);
         parameters.Add("Threshold", SearchSimilarityThreshold, DbType.Double);
         parameters.Add("Name", cleanName, DbType.String);
         parameters.Add("NamePattern", cleanName is null ? null : $"%{cleanName}%", DbType.String);
@@ -722,6 +863,8 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         parameters.Add("StateId", stateId, DbType.Int32);
         parameters.Add("WineryId", wineryId, DbType.Int32);
         parameters.Add("SourceType", origin.HasValue ? (int)origin.Value : null, DbType.Int32);
+        parameters.Add("MinRating", minRating, DbType.Decimal);
+        parameters.Add("MaxRating", maxRating, DbType.Decimal);
         parameters.Add("CurrentUserId", currentUserId, DbType.Int32);
         parameters.Add("IsAdmin", isAdmin, DbType.Boolean);
         parameters.Add("HasSearchTerm", hasSearchTerm, DbType.Boolean);
@@ -745,6 +888,23 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         CancellationToken ct = default) =>
         SearchCatalogAsync(search, name, winery, year, wineType, pageNumber, pageSize, currentUserId, isAdmin, grapeId, stateId, wineryId, null, ct);
 
+    public Task<IEnumerable<CatalogWineItemDto>> SearchCatalogAsync(
+        string? search,
+        string? name,
+        string? winery,
+        int? year,
+        WineType? wineType,
+        int pageNumber,
+        int pageSize,
+        int? currentUserId,
+        bool isAdmin,
+        int? grapeId,
+        int? stateId,
+        int? wineryId,
+        SourceType? origin,
+        CancellationToken ct = default) =>
+        SearchCatalogAsync(search, name, winery, year, wineType, pageNumber, pageSize, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, null, ct: ct);
+
     public async Task<IEnumerable<CatalogWineItemDto>> SearchCatalogAsync(
         string? search,
         string? name,
@@ -759,10 +919,12 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         int? stateId,
         int? wineryId,
         SourceType? origin,
+        decimal? minRating,
+        decimal? maxRating = null,
         CancellationToken ct = default)
     {
         var parameters = BuildCatalogSearchParameters(
-            search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, out _);
+            search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, minRating, out _, maxRating);
         if (parameters is null)
         {
             return [];
@@ -820,7 +982,7 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
                 WHERE wv.wine_id = w.id
                   AND (@IsAdmin = TRUE
                        OR (@CurrentUserId IS NOT NULL AND (wy.user_id = @CurrentUserId OR wv.uploaded_by_user_id = @CurrentUserId))
-                       OR wv.approval_status != 3)
+                       OR wv.approval_status = 2)
                 ORDER BY
                     CASE WHEN wv.approval_status = 2 THEN 1 ELSE 0 END DESC,
                     wv.year DESC NULLS LAST,
@@ -837,7 +999,7 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
                     WHERE wv2.wine_id = w.id
                       AND (@IsAdmin = TRUE
                            OR (@CurrentUserId IS NOT NULL AND (wy.user_id = @CurrentUserId OR wv2.uploaded_by_user_id = @CurrentUserId))
-                           OR wv2.approval_status != 3)
+                           OR wv2.approval_status = 2)
                     ORDER BY
                         CASE WHEN wv2.approval_status = 2 THEN 1 ELSE 0 END DESC,
                         wv2.year DESC NULLS LAST,
@@ -907,6 +1069,21 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         CancellationToken ct = default) =>
         CountSearchCatalogAsync(search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, null, ct);
 
+    public Task<int> CountSearchCatalogAsync(
+        string? search,
+        string? name,
+        string? winery,
+        int? year,
+        WineType? wineType,
+        int? currentUserId,
+        bool isAdmin,
+        int? grapeId,
+        int? stateId,
+        int? wineryId,
+        SourceType? origin,
+        CancellationToken ct = default) =>
+        CountSearchCatalogAsync(search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, null, ct: ct);
+
     public async Task<int> CountSearchCatalogAsync(
         string? search,
         string? name,
@@ -919,10 +1096,12 @@ public class WineRepository(IDbConnectionFactory connectionFactory) : IWineRepos
         int? stateId,
         int? wineryId,
         SourceType? origin,
+        decimal? minRating,
+        decimal? maxRating = null,
         CancellationToken ct = default)
     {
         var parameters = BuildCatalogSearchParameters(
-            search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, out _);
+            search, name, winery, year, wineType, currentUserId, isAdmin, grapeId, stateId, wineryId, origin, minRating, out _, maxRating);
         if (parameters is null)
         {
             return 0;

@@ -15,7 +15,6 @@ vi.mock('@/features/auth', () => ({
     user: null,
     login: mockLogin,
     register: vi.fn(),
-    loginDemo: vi.fn(),
     logout: vi.fn(),
     isLoading: false,
   }),
@@ -217,6 +216,7 @@ describe('WineryRegisterPage Stepper Flow', () => {
         latitude: -32.8895,
         longitude: -68.8458,
         locationId: null,
+        address: null,
       });
 
       expect(mockLogin).toHaveBeenCalledWith({

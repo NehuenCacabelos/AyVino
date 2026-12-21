@@ -121,7 +121,8 @@ describe('AdminWineEditPage (Bloque 10)', () => {
     });
 
     expect(screen.queryByRole('heading', { name: /acceso denegado/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /volver a explorar/i })).toHaveAttribute('href', '/admin/vinos');
+    const backBtn = screen.getByRole('button', { name: /← volver/i });
+    expect(backBtn).toBeInTheDocument();
 
     const editBtn = screen.getByRole('button', { name: /editar vino/i });
     fireEvent.click(editBtn);
@@ -194,5 +195,78 @@ describe('AdminWineEditPage (Bloque 10)', () => {
     });
 
     expect(screen.getByRole('link', { name: /volver al catálogo/i })).toHaveAttribute('href', '/admin/vinos');
+  });
+
+  it('el botón "← Volver" en /admin/vinos/:wineId regresa a /admin/vinos al entrar por URL directa', async () => {
+    vi.mocked(wineApi.getWineById).mockResolvedValue(mockOfficialWine);
+
+    render(
+      <MemoryRouter initialEntries={['/admin/vinos/101']}>
+        <Routes>
+          <Route path="/admin/vinos/:wineId" element={<AdminWineEditPage />} />
+          <Route path="/admin/vinos" element={<div>Listado Admin Vinos</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Enzo Bianchi Gran Corte' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /← volver/i }));
+    expect(await screen.findByText('Listado Admin Vinos')).toBeInTheDocument();
+  });
+
+  it('permite al admin editar el nombre de bodega comunitaria o vincular el vino a una bodega oficial', async () => {
+    vi.mocked(wineApi.getWineById).mockResolvedValue(mockCommunityWine);
+    vi.mocked(wineApi.getWineVintages).mockResolvedValue([
+      { ...mockVintages[0], id: 401, wineId: 202 },
+    ]);
+    vi.mocked(wineryApi.getWineries).mockResolvedValue([
+      mockWinery,
+      { ...mockWinery, id: 25, name: 'Luigi Bosca' },
+    ]);
+
+    render(
+      <MemoryRouter initialEntries={['/admin/vinos/202']}>
+        <Routes>
+          <Route path="/admin/vinos/:wineId" element={<AdminWineEditPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Malbec de Garaje' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /editar vino/i }));
+
+    // 1. Cambiar nombre de bodega comunitaria en texto libre
+    const wineryTextInput = await screen.findByLabelText('Nombre de bodega comunitaria');
+    fireEvent.change(wineryTextInput, { target: { value: 'Finca Artesanal Nueva' } });
+    fireEvent.click(screen.getByRole('button', { name: /guardar edición/i }));
+
+    await waitFor(() => {
+      expect(wineApi.updateWine).toHaveBeenCalledWith(202, expect.objectContaining({
+        wineryId: undefined,
+        wineryNameText: 'Finca Artesanal Nueva',
+      }));
+    });
+
+    // 2. Vincular a una bodega oficial registrada
+    fireEvent.click(screen.getByRole('button', { name: /editar vino/i }));
+    const winerySelect = await screen.findByRole('combobox', { name: /seleccionar bodega oficial/i });
+    fireEvent.mouseDown(winerySelect);
+    const luigiOption = await screen.findByRole('option', { name: 'Luigi Bosca' });
+    fireEvent.click(luigiOption);
+
+    fireEvent.click(screen.getByRole('button', { name: /guardar edición/i }));
+
+    await waitFor(() => {
+      expect(wineApi.updateWine).toHaveBeenCalledWith(202, expect.objectContaining({
+        wineryId: 25,
+        wineryNameText: null,
+      }));
+    });
   });
 });

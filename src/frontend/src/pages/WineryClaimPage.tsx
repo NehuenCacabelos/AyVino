@@ -10,14 +10,30 @@ import {
   SearchX,
 } from 'lucide-react';
 import {
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  Stack,
+  Tab,
+  Tabs,
+  Typography,
+} from '@mui/material';
+import {
   useWinery,
+  useWineryCatalog,
   getClaimCandidates,
+  getClaimVintageCandidates,
   claimWines,
+  changeWineVintageStatus,
   getWineVintages,
   WineryClaimCandidateCard,
   WineryClaimFiltersBar,
   WineryClaimActionBar,
+  getWineTypeSpanish,
   type ClaimReviewsFilter,
+  type ClaimVintageCandidateDto,
   type WineResponseDto,
   type WineVintageResponseDto,
   type GrapeResponseDto,
@@ -39,9 +55,13 @@ function normalizeSearchText(value: string): string {
  */
 export default function WineryClaimPage() {
   const { winery } = useWinery();
+  const { reload: reloadWineryCatalog } = useWineryCatalog();
   const isApproved = winery?.status === 'Approved';
 
   const [candidates, setCandidates] = useState<WineResponseDto[]>([]);
+  const [vintageCandidates, setVintageCandidates] = useState<ClaimVintageCandidateDto[]>([]);
+  const [activeTab, setActiveTab] = useState<'labels' | 'vintages'>('labels');
+  const [moderatingVintageId, setModeratingVintageId] = useState<number | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(
     () => Boolean(winery?.id && winery?.status === 'Approved'),
@@ -89,9 +109,29 @@ export default function WineryClaimPage() {
       if (!isMounted) return;
       setIsLoading(true);
       try {
-        const data = await getClaimCandidates(winery.id);
+        const [labelsRes, vintagesRes] = await Promise.allSettled([
+          getClaimCandidates(winery.id),
+          typeof getClaimVintageCandidates === 'function'
+            ? getClaimVintageCandidates(winery.id)
+            : Promise.resolve([] as ClaimVintageCandidateDto[]),
+        ]);
         if (!isMounted) return;
-        setCandidates(data);
+
+        if (labelsRes.status === 'rejected') {
+          throw labelsRes.reason;
+        }
+
+        const loadedLabels = Array.isArray(labelsRes.value) ? labelsRes.value : [];
+        const loadedVintages =
+          vintagesRes.status === 'fulfilled' && Array.isArray(vintagesRes.value)
+            ? vintagesRes.value
+            : [];
+
+        setCandidates(loadedLabels);
+        setVintageCandidates(loadedVintages);
+        if (loadedLabels.length === 0 && loadedVintages.length > 0) {
+          setActiveTab('vintages');
+        }
       } catch {
         if (isMounted) {
           setErrorMessage('No pudimos cargar las botellas comunitarias disponibles para reclamo.');
@@ -242,6 +282,7 @@ export default function WineryClaimPage() {
 
     try {
       await claimWines(winery.id, { wineIds: toClaim });
+      await reloadWineryCatalog();
       const claimedCount = toClaim.length;
       setSuccessMessage(
         `¡Excelente! Se ${
@@ -263,6 +304,37 @@ export default function WineryClaimPage() {
       );
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleModerateVintage = async (
+    item: ClaimVintageCandidateDto,
+    nextStatus: 'Approved' | 'Rejected',
+  ) => {
+    setModeratingVintageId(item.vintageId);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    try {
+      await changeWineVintageStatus(item.wineId, item.vintageId, nextStatus);
+      await reloadWineryCatalog();
+      setVintageCandidates((prev) => prev.filter((v) => v.vintageId !== item.vintageId));
+      const yearLabel = item.year ? `${item.year}` : 'Sin año';
+      setSuccessMessage(
+        nextStatus === 'Approved'
+          ? `Aprobaste la cosecha ${yearLabel} de "${item.wineName}". Ya es visible en el catálogo público.`
+          : `Rechazaste la cosecha ${yearLabel} de "${item.wineName}". No se mostrará al público.`,
+      );
+    } catch (err: unknown) {
+      let detail: string | undefined;
+      if (isAxiosError<{ detail?: string; title?: string }>(err)) {
+        detail = err.response?.data?.detail ?? err.response?.data?.title;
+      }
+      setErrorMessage(
+        detail ?? 'No pudimos actualizar el estado de la cosecha seleccionada.',
+      );
+    } finally {
+      setModeratingVintageId(null);
     }
   };
 
@@ -339,7 +411,7 @@ export default function WineryClaimPage() {
             />
           ))}
         </div>
-      ) : candidates.length === 0 ? (
+      ) : candidates.length === 0 && vintageCandidates.length === 0 ? (
         /* Empty State */
         <div className="rounded-2xl bg-[#121015] border border-white/10 p-12 text-center shadow-xl space-y-4 max-w-xl mx-auto">
           <div className="w-14 h-14 rounded-2xl bg-stone-900 border border-white/10 text-neutral-400 mx-auto flex items-center justify-center shadow-sm">
@@ -351,7 +423,7 @@ export default function WineryClaimPage() {
               No hay botellas pendientes de reclamo
             </h2>
             <p className="text-xs text-neutral-400 font-sans leading-relaxed">
-              No encontramos etiquetas comunitarias huérfanas que coincidan con el nombre de{' '}
+              No encontramos etiquetas comunitarias huérfanas ni añadas pendientes para{' '}
               <strong className="text-neutral-200">{winery?.name}</strong>. Podés dar de alta nuevas
               etiquetas oficiales desde tu catálogo.
             </p>
@@ -369,62 +441,181 @@ export default function WineryClaimPage() {
         </div>
       ) : (
         <div className="space-y-5">
-          {/* Barra sticky de selección múltiple y reclamo */}
-          <WineryClaimActionBar
-            selectedCount={selectedIds.length}
-            hiddenSelectedCount={hiddenSelectedCount}
-            visibleCount={filteredCandidates.length}
-            allVisibleSelected={allVisibleSelected}
-            isSubmitting={isSubmitting}
-            onToggleSelectAllVisible={handleToggleSelectAllVisible}
-            onClaim={handleClaim}
-          />
+          <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
+            <Tabs
+              value={activeTab}
+              onChange={(_, val: 'labels' | 'vintages') => setActiveTab(val)}
+              aria-label="Pestañas de reclamo de bodega"
+            >
+              <Tab
+                value="labels"
+                label={`Etiquetas por reclamar (${candidates.length})`}
+              />
+              <Tab
+                value="vintages"
+                label={`Añadas pendientes (${vintageCandidates.length})`}
+              />
+            </Tabs>
+          </Box>
 
-          {/* Filtros en cliente */}
-          <WineryClaimFiltersBar
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            wineTypeFilter={wineTypeFilter}
-            onWineTypeChange={setWineTypeFilter}
-            reviewsFilter={reviewsFilter}
-            onReviewsFilterChange={setReviewsFilter}
-            visibleCount={filteredCandidates.length}
-            totalCount={candidates.length}
-            hasActiveFilters={hasActiveFilters}
-            onClearFilters={handleClearFilters}
-          />
+          {activeTab === 'vintages' ? (
+            vintageCandidates.length === 0 ? (
+              <Card variant="outlined" sx={{ borderRadius: 3 }}>
+                <CardContent sx={{ textAlign: 'center', py: 5 }}>
+                  <Typography variant="h6" gutterBottom>
+                    No hay añadas comunitarias pendientes
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Todas las cosechas cargadas por la comunidad sobre tus vinos ya fueron revisadas.
+                  </Typography>
+                </CardContent>
+              </Card>
+            ) : (
+              <Stack spacing={2}>
+                {vintageCandidates.map((item) => {
+                  const isBusy = moderatingVintageId === item.vintageId;
+                  return (
+                    <Card key={item.vintageId} variant="outlined" sx={{ borderRadius: 3 }}>
+                      <CardContent>
+                        <Stack
+                          direction={{ xs: 'column', sm: 'row' }}
+                          spacing={2}
+                          sx={{
+                            alignItems: { xs: 'flex-start', sm: 'center' },
+                            justifyContent: 'space-between',
+                          }}
+                        >
+                          <Stack spacing={0.75}>
+                            <Stack
+                              direction="row"
+                              spacing={1}
+                              sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+                            >
+                              <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                                {item.wineName}
+                              </Typography>
+                              <Chip
+                                size="small"
+                                label={item.year ? `Cosecha ${item.year}` : 'Sin año'}
+                                color="warning"
+                                variant="outlined"
+                              />
+                              <Chip
+                                size="small"
+                                label={getWineTypeSpanish(item.wineType)}
+                                variant="outlined"
+                              />
+                            </Stack>
+                            <Typography variant="caption" color="text.secondary">
+                              Cargada por {item.uploadedByUsername || `Usuario #${item.uploadedByUserId}`}
+                              {' · '}
+                              <Link
+                                to={`/bodega/vinos/${item.wineId}`}
+                                style={{ color: 'inherit', textDecoration: 'underline' }}
+                              >
+                                Ver etiqueta en catálogo
+                              </Link>
+                            </Typography>
+                          </Stack>
 
-          {/* Listado de Candidatos o estado vacío de filtros */}
-          {filteredCandidates.length === 0 ? (
-            <div className="rounded-2xl bg-[#121015] border border-white/10 p-10 text-center space-y-3 shadow-lg">
-              <div className="w-12 h-12 rounded-2xl bg-stone-900 border border-white/10 text-neutral-400 mx-auto flex items-center justify-center">
-                <SearchX className="w-6 h-6 text-neutral-400" />
-              </div>
-              <h2 className="font-serif text-lg font-semibold text-neutral-100">
-                Ningún vino coincide con los filtros
-              </h2>
-              <p className="text-xs text-neutral-400 font-sans">
-                Probá ajustando la búsqueda o limpiando los filtros activos.
-              </p>
-            </div>
+                          <Stack direction="row" spacing={1.25}>
+                            <Button
+                              variant="contained"
+                              color="success"
+                              size="small"
+                              disabled={isBusy}
+                              onClick={() => handleModerateVintage(item, 'Approved')}
+                            >
+                              Aprobar
+                            </Button>
+                            <Button
+                              variant="outlined"
+                              color="error"
+                              size="small"
+                              disabled={isBusy}
+                              onClick={() => handleModerateVintage(item, 'Rejected')}
+                            >
+                              Rechazar
+                            </Button>
+                          </Stack>
+                        </Stack>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </Stack>
+            )
+          ) : candidates.length === 0 ? (
+            <Card variant="outlined" sx={{ borderRadius: 3 }}>
+              <CardContent sx={{ textAlign: 'center', py: 5 }}>
+                <Typography variant="h6" gutterBottom>
+                  No hay etiquetas comunitarias huérfanas
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Revisá la pestaña de añadas pendientes para validar cosechas cargadas sobre tus vinos.
+                </Typography>
+              </CardContent>
+            </Card>
           ) : (
-            <div className="space-y-3.5">
-              {filteredCandidates.map((candidate) => (
-                <WineryClaimCandidateCard
-                  key={candidate.id}
-                  candidate={candidate}
-                  isSelected={selectedIds.includes(candidate.id)}
-                  isExpanded={expandedWineId === candidate.id}
-                  vintages={vintagesByWineId[candidate.id]}
-                  isLoadingDetail={Boolean(detailLoadingById[candidate.id])}
-                  detailError={detailErrorById[candidate.id] ?? null}
-                  grapeNameById={grapeNameById}
-                  onToggleSelect={handleToggleSelect}
-                  onToggleExpand={handleToggleExpand}
-                  onRetryDetail={handleRetryDetail}
-                />
-              ))}
-            </div>
+            <>
+              {/* Barra sticky de selección múltiple y reclamo */}
+              <WineryClaimActionBar
+                selectedCount={selectedIds.length}
+                hiddenSelectedCount={hiddenSelectedCount}
+                visibleCount={filteredCandidates.length}
+                allVisibleSelected={allVisibleSelected}
+                isSubmitting={isSubmitting}
+                onToggleSelectAllVisible={handleToggleSelectAllVisible}
+                onClaim={handleClaim}
+              />
+
+              {/* Filtros en cliente */}
+              <WineryClaimFiltersBar
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+                wineTypeFilter={wineTypeFilter}
+                onWineTypeChange={setWineTypeFilter}
+                reviewsFilter={reviewsFilter}
+                onReviewsFilterChange={setReviewsFilter}
+                visibleCount={filteredCandidates.length}
+                totalCount={candidates.length}
+                hasActiveFilters={hasActiveFilters}
+                onClearFilters={handleClearFilters}
+              />
+
+              {/* Listado de Candidatos o estado vacío de filtros */}
+              {filteredCandidates.length === 0 ? (
+                <div className="rounded-2xl bg-[#121015] border border-white/10 p-10 text-center space-y-3 shadow-lg">
+                  <div className="w-12 h-12 rounded-2xl bg-stone-900 border border-white/10 text-neutral-400 mx-auto flex items-center justify-center">
+                    <SearchX className="w-6 h-6 text-neutral-400" />
+                  </div>
+                  <h2 className="font-serif text-lg font-semibold text-neutral-100">
+                    Ningún vino coincide con los filtros
+                  </h2>
+                  <p className="text-xs text-neutral-400 font-sans">
+                    Probá ajustando la búsqueda o limpiando los filtros activos.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3.5">
+                  {filteredCandidates.map((candidate) => (
+                    <WineryClaimCandidateCard
+                      key={candidate.id}
+                      candidate={candidate}
+                      isSelected={selectedIds.includes(candidate.id)}
+                      isExpanded={expandedWineId === candidate.id}
+                      vintages={vintagesByWineId[candidate.id]}
+                      isLoadingDetail={Boolean(detailLoadingById[candidate.id])}
+                      detailError={detailErrorById[candidate.id] ?? null}
+                      grapeNameById={grapeNameById}
+                      onToggleSelect={handleToggleSelect}
+                      onToggleExpand={handleToggleExpand}
+                      onRetryDetail={handleRetryDetail}
+                    />
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </div>
       )}

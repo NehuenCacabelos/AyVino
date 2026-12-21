@@ -222,4 +222,68 @@ public class WineryLocationTests
             Arg.Is<Winery>(w => w.LocationId == 15 && w.Latitude == -33.1234m && w.Longitude == -68.5678m),
             Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task UpdateLocationAsync_UpdatesLocationWithoutClearingWineryMetadata()
+    {
+        // Arrange
+        var existing = new Winery
+        {
+            Id = 1,
+            Name = "Luigi Bosca",
+            Description = "Bodega centenaria de Mendoza.",
+            FoundationYear = 1901,
+            Website = "https://luigibosca.com",
+            LocationId = 15,
+            Latitude = -33.1234m,
+            Longitude = -68.5678m,
+            Address = "San Martín 2044",
+            UserId = 10,
+            Status = WineryStatus.Approved,
+            RegisterDate = DateTime.UtcNow
+        };
+
+        _wineryRepo.GetByIdAsync(1, Arg.Any<CancellationToken>()).Returns(existing);
+        _locationRepo.ExistsByIdAsync(42, Arg.Any<CancellationToken>()).Returns(true);
+        _wineryRepo.UpdateAsync(Arg.Any<Winery>(), Arg.Any<CancellationToken>()).Returns(true);
+
+        var dto = new UpdateWineryLocationRequestDto(
+            LocationId: 42,
+            Latitude: null,
+            Longitude: null,
+            Address: "Ruta 15 km 32");
+
+        var actor = new Actor(10, AppRoles.Winery);
+
+        // Act
+        await _service.UpdateLocationAsync(1, dto, actor);
+
+        // Assert
+        await _wineryRepo.Received(1).UpdateAsync(
+            Arg.Is<Winery>(w =>
+                w.Id == 1 &&
+                w.Name == "Luigi Bosca" &&
+                w.Description == "Bodega centenaria de Mendoza." &&
+                w.FoundationYear == 1901 &&
+                w.Website == "https://luigibosca.com" &&
+                w.LocationId == 42 &&
+                w.Latitude == null &&
+                w.Longitude == null &&
+                w.Address == "Ruta 15 km 32"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateLocationAsync_UnauthorizedUser_ThrowsForbiddenException()
+    {
+        // Arrange
+        var existing = new Winery { Id = 1, Name = "Luigi Bosca", LocationId = 15, UserId = 10 };
+        _wineryRepo.GetByIdAsync(1, Arg.Any<CancellationToken>()).Returns(existing);
+
+        var dto = new UpdateWineryLocationRequestDto(LocationId: 42);
+        var otherUser = new Actor(99, AppRoles.Winery);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<ForbiddenException>(() => _service.UpdateLocationAsync(1, dto, otherUser));
+    }
 }

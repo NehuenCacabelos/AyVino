@@ -71,7 +71,7 @@ export default function WineryChecklistCard({
         (winery.logoUrl && winery.logoUrl.trim().length > 0),
       ),
       actionText: 'Subir logo',
-      actionTo: '/bodega/configuracion',
+      actionTo: '/bodega/configuracion?foco=logo',
     },
     {
       id: 'history',
@@ -81,7 +81,7 @@ export default function WineryChecklistCard({
         winery.foundationYear && winery.description && winery.description.trim().length >= 10,
       ),
       actionText: 'Completar',
-      actionTo: '/bodega/configuracion',
+      actionTo: '/bodega/configuracion?seccion=info&foco=historia',
     },
     {
       id: 'website',
@@ -89,7 +89,7 @@ export default function WineryChecklistCard({
       description: 'Facilitá a los sommeliers visitar tu portal y redes institucionales.',
       completed: Boolean(winery.website && winery.website.trim().length > 0),
       actionText: 'Agregar',
-      actionTo: '/bodega/configuracion',
+      actionTo: '/bodega/configuracion?seccion=info&foco=web',
     },
     {
       id: 'wines',
@@ -97,7 +97,7 @@ export default function WineryChecklistCard({
       description: 'Publicá al menos una botella oficial con su corte de uvas y añada.',
       completed: winesCount > 0,
       actionText: 'Cargar vino',
-      actionTo: '/bodega/vinos',
+      actionTo: '/bodega/vinos/nuevo',
     },
   ];
 

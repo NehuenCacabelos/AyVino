@@ -23,6 +23,10 @@ public interface IWineService
         Task.FromResult(new PagedResult<CatalogWineItemDto>([], 0));
     Task<PagedResult<CatalogWineItemDto>> SearchCatalogPagedAsync(string? search, string? name, string? winery, int? year, string? wineType, int pageNumber, int pageSize, Actor? actor, int? grapeId, int? stateId, int? wineryId, string? origin, CancellationToken ct = default) =>
         SearchCatalogPagedAsync(search, name, winery, year, wineType, pageNumber, pageSize, actor, grapeId, stateId, wineryId, ct);
+    Task<PagedResult<CatalogWineItemDto>> SearchCatalogPagedAsync(string? search, string? name, string? winery, int? year, string? wineType, int pageNumber, int pageSize, Actor? actor, int? grapeId, int? stateId, int? wineryId, string? origin, decimal? minRating, decimal? maxRating = null, CancellationToken ct = default) =>
+        SearchCatalogPagedAsync(search, name, winery, year, wineType, pageNumber, pageSize, actor, grapeId, stateId, wineryId, origin, ct);
     Task<WineDuplicateCheckResponseDto> CheckDuplicateAsync(string? name, string? winery, CancellationToken ct = default);
+    Task<WineDuplicateCheckResponseDto> CheckDuplicateAsync(string? name, string? winery, string? wineType, int? mainGrapeId = null, CancellationToken ct = default) =>
+        CheckDuplicateAsync(name, winery, ct);
     Task<MergeWinesResultDto> MergeWinesAsync(int targetId, int duplicateId, Actor actor, CancellationToken ct = default);
 }

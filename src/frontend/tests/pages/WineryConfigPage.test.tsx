@@ -52,6 +52,7 @@ vi.mock('@/features/winery/context/WineryContext', () => ({
 
 vi.mock('@/features/winery/api/wineryApi', () => ({
   updateWinery: vi.fn(),
+  updateWineryLocation: vi.fn(),
   uploadImage: vi.fn(),
   getMyWinery: vi.fn(),
   getWineryById: vi.fn(),
@@ -69,8 +70,6 @@ vi.mock('@/features/winery/api/imageApi', () => ({
   deleteWineryBanner: vi.fn(),
   uploadVintageImage: vi.fn(),
   deleteVintageImage: vi.fn(),
-  uploadMyAvatar: vi.fn(),
-  deleteMyAvatar: vi.fn(),
 }));
 
 // Mock de RegionPicker
@@ -211,12 +210,15 @@ describe('WineryConfigPage (/bodega/configuracion)', () => {
     });
   });
 
-  it('permite actualizar el terruño mediante el RegionPicker', async () => {
-    const updateSpy = vi.spyOn(wineryApi, 'updateWinery').mockResolvedValueOnce({
-      ...mockWinery,
-      latitude: -34.1111,
-      longitude: -69.2222,
-    });
+  it('permite actualizar el terruño mediante el RegionPicker usando PATCH /location sin borrar datos de la bodega', async () => {
+    const updateLocationSpy = vi
+      .spyOn(wineryApi, 'updateWineryLocation')
+      .mockResolvedValueOnce({
+        ...mockWinery,
+        latitude: -34.1111,
+        longitude: -69.2222,
+      });
+    const updateSpy = vi.spyOn(wineryApi, 'updateWinery');
 
     renderComponent();
 
@@ -232,17 +234,31 @@ describe('WineryConfigPage (/bodega/configuracion)', () => {
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
-      expect(updateSpy).toHaveBeenCalledWith(
+      expect(updateLocationSpy).toHaveBeenCalledWith(
         42,
         expect.objectContaining({
           latitude: -34.1111,
           longitude: -69.2222,
         })
       );
+      expect(updateSpy).not.toHaveBeenCalled();
     });
 
     await waitFor(() => {
       expect(screen.getByText(/¡Ubicación y terruño actualizados correctamente!/i)).toBeInTheDocument();
+    });
+  });
+
+  it('soporta navegación profunda con ?seccion=info&foco=web señalizando el campo destino', async () => {
+    render(
+      <MemoryRouter initialEntries={['/bodega/configuracion?seccion=info&foco=web']}>
+        <WineryConfigPage />
+      </MemoryRouter>
+    );
+
+    const webInput = screen.getByPlaceholderText(/tuestablecimiento\.com\.ar/i);
+    await waitFor(() => {
+      expect(webInput.className).toContain('ring-amber-400');
     });
   });
 

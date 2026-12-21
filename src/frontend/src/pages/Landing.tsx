@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar';
 import { WineCard, WineDetailModal, CURATED_WINES } from '../features/wines';
+import { getCatalogFeed } from '../features/dashboard/api/catalogApi';
+import { getWineVintages } from '../features/winery/api/wineApi';
+import { imageUrl } from '../lib/image';
 import { useAuth } from '../features/auth';
 import CommunityModal from '../components/community/CommunityModal';
-import type { CuratedWine } from '../types/wine';
+import type { CatalogWineItemDto, CuratedWine } from '../types/wine';
 import {
   Sparkles,
   ArrowDown,
@@ -24,10 +27,108 @@ import {
  * - Lenguaje cercano y directo para notas de cata y origen.
  * - Selección curada en tarjetas a dos columnas sin precios.
  */
+function mapCatalogWineToCurated(item: CatalogWineItemDto): CuratedWine {
+  const isOfficial = item.sourceType === 'Official';
+  return {
+    id: item.id,
+    name: item.name,
+    winery: item.wineryName || item.wineryNameText || 'Bodega Independiente',
+    grape: item.varietal || 'Varietal',
+    vintage: item.vintage ? String(item.vintage) : 'S/A',
+    region: item.regionName || 'Argentina',
+    rating: item.averageRating ?? null,
+    reviewCount: item.reviewCount ?? 0,
+    imageUrl:
+      (item.imageId ? imageUrl(item.imageId, 'detail') : item.imageUrl) ?? undefined,
+    sourceType: isOfficial ? 'Official' : 'Community',
+    isOfficial,
+    tastingNotes: item.description ?? undefined,
+    longDescription: item.description ?? undefined,
+  };
+}
+
 export default function Landing() {
   const [selectedWine, setSelectedWine] = useState<CuratedWine | null>(null);
   const [communityModalOpen, setCommunityModalOpen] = useState(false);
+  const [featuredWines, setFeaturedWines] = useState<CuratedWine[]>(CURATED_WINES);
+  const [feedSeed] = useState<string>(() => Math.random().toString(36).slice(2, 10));
   const { isAuthenticated } = useAuth();
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    getCatalogFeed(
+      { seed: feedSeed, pageNumber: 1, pageSize: 4, winesPerBlock: 4 },
+      controller.signal,
+    )
+      .then((feed) => {
+        if (controller.signal.aborted || !feed?.blocks?.length) return;
+
+        // Priorizar variedad tomando 1 vino por bloque primero y luego completar hasta 4
+        const picked: CatalogWineItemDto[] = [];
+        const seenIds = new Set<number>();
+
+        for (const block of feed.blocks) {
+          const first = block.wines?.find((w) => !seenIds.has(w.id));
+          if (first) {
+            seenIds.add(first.id);
+            picked.push(first);
+          }
+          if (picked.length === 4) break;
+        }
+
+        if (picked.length < 4) {
+          for (const block of feed.blocks) {
+            for (const w of block.wines ?? []) {
+              if (!seenIds.has(w.id)) {
+                seenIds.add(w.id);
+                picked.push(w);
+                if (picked.length === 4) break;
+              }
+            }
+            if (picked.length === 4) break;
+          }
+        }
+
+        if (picked.length > 0) {
+          setFeaturedWines(picked.map(mapCatalogWineToCurated));
+        }
+      })
+      .catch(() => {
+        // Si falla o está offline, conserva CURATED_WINES como respaldo
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [feedSeed]);
+
+  const handleSelectWine = (wine: CuratedWine) => {
+    setSelectedWine(wine);
+
+    // Enriquecer datos de cosecha (alcohol, temperatura, guarda) si es un vino real del catálogo
+    if (wine.alcoholContent === undefined && wine.servingTemperature === undefined) {
+      getWineVintages(wine.id)
+        .then((vintages) => {
+          if (!Array.isArray(vintages) || vintages.length === 0) return;
+          const matching =
+            vintages.find((v) => v.year != null && String(v.year) === wine.vintage) ??
+            vintages[0];
+          setSelectedWine((prev) => {
+            if (!prev || prev.id !== wine.id) return prev;
+            return {
+              ...prev,
+              alcoholContent: matching.alcoholContent ?? null,
+              servingTemperature: matching.servingTemperature ?? null,
+              aging: matching.agingAdvice ?? undefined,
+            };
+          });
+        })
+        .catch(() => {
+          // No crítico: el modal ya muestra el resto de la ficha
+        });
+    }
+  };
 
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
@@ -144,21 +245,15 @@ export default function Landing() {
               Explorá estas 4 etiquetas representativas con acceso directo a notas de cata, aromas, maridaje y origen.
             </p>
           </div>
-
-          <div className="hidden md:flex items-center gap-2">
-            <span className="font-mono text-[10px] tracking-[0.2em] uppercase text-neutral-500">
-              Acceso libre sin registro previo
-            </span>
-          </div>
         </div>
 
         {/* Grilla a dos columnas para escaneo horizontal rápido de tarjetas */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {CURATED_WINES.map((wine) => (
+          {featuredWines.map((wine) => (
             <WineCard
               key={wine.id}
               wine={wine}
-              onSelect={(selected) => setSelectedWine(selected)}
+              onSelect={handleSelectWine}
             />
           ))}
         </div>
@@ -365,12 +460,6 @@ export default function Landing() {
               >
                 Comunidad
               </button>
-              <Link
-                to="/bodegas/registro"
-                className="hover:text-amber-200/90 transition-colors cursor-pointer"
-              >
-                Para Bodegas
-              </Link>
               <Link
                 to="/login"
                 className="hover:text-neutral-100 transition-colors cursor-pointer"

@@ -75,7 +75,8 @@ public class GrapeServiceTests
             ColorType = ColorType.Red,
             TypicalBody = TypicalBody.Full,
             TypicalTannins = TypicalTannins.Medium,
-            TypicalAcidity = TypicalAcidity.Medium
+            TypicalAcidity = TypicalAcidity.Medium,
+            TypicalFruit = TypicalFruit.MediumHigh
         };
         _grapeRepo.GetByIdAsync(10, Arg.Any<CancellationToken>())
             .Returns(grape);
@@ -88,6 +89,7 @@ public class GrapeServiceTests
         Assert.Equal(10, result.Id);
         Assert.Equal("Malbec", result.Name);
         Assert.Equal("Red", result.ColorType);
+        Assert.Equal("MediumHigh", result.TypicalFruit);
     }
 
     [Fact]

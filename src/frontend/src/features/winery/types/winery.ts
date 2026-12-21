@@ -26,6 +26,7 @@ export interface WineryResponseDto {
   registerDate: string;
   latitude?: number | null;
   longitude?: number | null;
+  address?: string | null;
   logoImageId?: string | null;
   bannerImageId?: string | null;
   logoUrl?: string | null;
@@ -45,6 +46,7 @@ export interface RegisterWineryRequestDto {
   locationId?: number | null;
   latitude?: number | null;
   longitude?: number | null;
+  address?: string | null;
   description?: string | null;
   foundationYear?: number | null;
   website?: string | null;
@@ -69,11 +71,22 @@ export interface UpdateWineryRequestDto {
   locationId?: number | null;
   latitude?: number | null;
   longitude?: number | null;
+  address?: string | null;
   logoUrl?: string | null;
   bannerUrl?: string | null;
   description?: string | null;
   foundationYear?: number | null;
   website?: string | null;
+}
+
+/**
+ * Contrato de actualización parcial de ubicación y terruño de bodega (PATCH /api/wineries/{id}/location).
+ */
+export interface UpdateWineryLocationRequestDto {
+  locationId?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  address?: string | null;
 }
 
 /**

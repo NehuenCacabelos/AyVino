@@ -71,6 +71,12 @@ public static class WineryEndpoints
             .WithName("UpdateWinery")
             .WithSummary("Updates an existing winery's data.");
 
+        group.MapPatch("/{id:int}/location", async (int id, UpdateWineryLocationRequestDto request, ClaimsPrincipal user, IWineryService service, CancellationToken ct) =>
+            Results.Ok(await service.UpdateLocationAsync(id, request, user.GetActor(), ct)))
+            .RequireAuthorization()
+            .WithName("UpdateWineryLocation")
+            .WithSummary("Updates an existing winery's geographic location and address without altering metadata.");
+
         group.MapPatch("/{id:int}/status", async (int id, ChangeWineryStatusRequestDto request, IWineryService service, CancellationToken ct) =>
             Results.Ok(await service.ChangeStatusAsync(id, request, ct)))
             .RequireAuthorization(AppPolicies.RequireAdmin)

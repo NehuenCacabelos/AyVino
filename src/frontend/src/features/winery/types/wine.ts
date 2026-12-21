@@ -47,6 +47,7 @@ export interface WineVintageResponseDto {
   year: number | null;
   alcoholContent: number | null;
   servingTemperature: number | null;
+  servingTemperatureMax?: number | null;
   agingAdvice: string | null;
   imageId?: string | null;
   imageUrl?: string | null;
@@ -56,6 +57,25 @@ export interface WineVintageResponseDto {
   averageRating: number | null;
   reviewCount: number;
   grapes: WineGrapeResponseDto[];
+}
+
+/**
+ * Añada comunitaria pendiente de moderación sobre una etiqueta ya vinculada a la bodega.
+ */
+export interface ClaimVintageCandidateDto {
+  vintageId: number;
+  wineId: number;
+  wineName: string;
+  wineType: WineType | string;
+  wineryId: number | null;
+  wineryName: string | null;
+  year: number | null;
+  alcoholContent: number | null;
+  imageId: string | null;
+  approvalStatus: ApprovalStatus | string;
+  uploadedByUserId: number;
+  uploadedByUsername: string | null;
+  registerDate: string;
 }
 
 /**
@@ -73,6 +93,7 @@ export interface CreateWineVintageRequestDto {
   year?: number | null;
   alcoholContent?: number | null;
   servingTemperature?: number | null;
+  servingTemperatureMax?: number | null;
   agingAdvice?: string | null;
   imageUrl?: string | null;
   grapes?: WineGrapeRequestDto[] | null;
@@ -131,6 +152,7 @@ export interface UpdateWineVintageRequestDto {
   year?: number | null;
   alcoholContent?: number | null;
   servingTemperature?: number | null;
+  servingTemperatureMax?: number | null;
   agingAdvice?: string | null;
   imageUrl?: string | null;
   grapes?: WineGrapeRequestDto[] | null;
@@ -141,5 +163,14 @@ export interface UpdateWineVintageRequestDto {
  */
 export interface ClaimWinesRequestDto {
   wineIds: number[];
+}
+
+/**
+ * Respuesta al desvincular una cosecha comunitaria/rechazada hacia un vino comunitario independiente.
+ */
+export interface DetachWineVintageResultDto {
+  detachedWineId: number;
+  vintageId: number;
+  approvalStatus: ApprovalStatus | string;
 }
 

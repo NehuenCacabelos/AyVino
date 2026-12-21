@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Wine, ArrowLeft, AlertCircle, CheckCircle2, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { useAuth } from '../features/auth';
 import { registerWinery, RegionPicker, type RegionPickerValue } from '../features/winery';
-import authVineyardImg from '../assets/auth-vineyard.webp';
+import { getRandomAuthPlace } from '../data/placesData';
 
 /**
  * WineryRegisterPage Component (/bodega/registro)
@@ -20,6 +20,7 @@ export default function WineryRegisterPage() {
 
   // Paso actual del Stepper: 1 | 2
   const [currentStep, setCurrentStep] = useState<1 | 2>(1);
+  const [placePhoto] = useState(() => getRandomAuthPlace());
 
   // Paso 1: Responsable y Cuenta
   const [username, setUsername] = useState('');
@@ -164,6 +165,7 @@ export default function WineryRegisterPage() {
         latitude: isMapMode ? selectedRegion!.latitude : null,
         longitude: isMapMode ? selectedRegion!.longitude : null,
         locationId: !isMapMode ? selectedRegion!.locationId : null,
+        address: selectedRegion!.address?.trim() || null,
       });
 
       // 2. Login inmediato con las mismas credenciales para obtener sesión completa
@@ -232,7 +234,7 @@ export default function WineryRegisterPage() {
               </button>
             ) : (
               <Link
-                to="/bodegas/registro"
+                to="/"
                 className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
@@ -590,11 +592,11 @@ export default function WineryRegisterPage() {
           </div>
         </div>
 
-        {/* Columna Derecha: Foto Vertical de Viñedos */}
+        {/* Columna Derecha: Foto Vertical de Regiones Argentinas */}
         <div className="hidden lg:relative lg:flex lg:flex-col lg:justify-end p-8 md:p-10 overflow-hidden h-full border-l border-white/10">
           <img
-            src={authVineyardImg}
-            alt="Viñedos y cordillera en Valle de Uco, Mendoza"
+            src={placePhoto.src}
+            alt={placePhoto.alt}
             loading="lazy"
             decoding="async"
             width={600}
@@ -610,7 +612,7 @@ export default function WineryRegisterPage() {
               Voz de Productor
             </span>
             <p className="text-xs tracking-[0.3em] text-white/90 font-light uppercase">
-              VALLE DE UCO · MENDOZA
+              {placePhoto.label}
             </p>
           </div>
         </div>

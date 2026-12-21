@@ -10,6 +10,8 @@ public interface IWineryCatalogRepository
     Task<IReadOnlyList<WineryCatalogWineRow>> GetWinesByWineryIdAsync(int wineryId, int limit, CancellationToken ct = default);
     Task<IReadOnlyList<WineryCatalogVintageRow>> GetVintagesByWineIdsAsync(IEnumerable<int> wineIds, CancellationToken ct = default);
     Task<IReadOnlyList<WineryCatalogGrapeRow>> GetGrapesByVintageIdsAsync(IEnumerable<int> vintageIds, CancellationToken ct = default);
+    Task<IReadOnlyList<WineryCatalogWinePairingCountRow>> GetPairingCountsByWineIdsAsync(IEnumerable<int> wineIds, CancellationToken ct = default);
+    Task<IReadOnlyList<WineryCatalogVintageSensoryFlagsRow>> GetManualSensoryFlagsByVintageIdsAsync(IEnumerable<int> vintageIds, CancellationToken ct = default);
 
     Task<WineryPublicProfileRow?> GetWineryPublicProfileRowAsync(int wineryId, CancellationToken ct = default);
     Task<int> GetFollowersCountAsync(int wineryId, CancellationToken ct = default);

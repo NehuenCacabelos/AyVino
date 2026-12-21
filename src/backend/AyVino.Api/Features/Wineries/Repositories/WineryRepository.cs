@@ -11,7 +11,7 @@ public class WineryRepository(IDbConnectionFactory connectionFactory) : IWineryR
 {
     private const string SelectColumns = """
         w.id, w.name, w.description, w.location_id, w.foundation_year, w.website,
-        w.user_id, w.status, w.register_date, w.latitude, w.longitude,
+        w.user_id, w.status, w.register_date, w.latitude, w.longitude, w.address,
         w.logo_image_id AS LogoImageId, w.banner_image_id AS BannerImageId,
         w.name_key AS NameKey,
         s.name AS StateName, c.name AS RegionName
@@ -114,8 +114,8 @@ public class WineryRepository(IDbConnectionFactory connectionFactory) : IWineryR
     {
         var nameKey = WineLabelNormalizer.ComputeWineryKey(winery.Name);
         const string sql = """
-            INSERT INTO wineries (name, description, location_id, foundation_year, website, user_id, status, register_date, latitude, longitude, logo_image_id, banner_image_id, name_key)
-            VALUES (@Name, @Description, @LocationId, @FoundationYear, @Website, @UserId, @Status, @RegisterDate, @Latitude, @Longitude, @LogoImageId, @BannerImageId, @NameKey)
+            INSERT INTO wineries (name, description, location_id, foundation_year, website, user_id, status, register_date, latitude, longitude, address, logo_image_id, banner_image_id, name_key)
+            VALUES (@Name, @Description, @LocationId, @FoundationYear, @Website, @UserId, @Status, @RegisterDate, @Latitude, @Longitude, @Address, @LogoImageId, @BannerImageId, @NameKey)
             RETURNING id;
             """;
         await using var connection = await connectionFactory.CreateConnectionAsync(ct);
@@ -133,6 +133,7 @@ public class WineryRepository(IDbConnectionFactory connectionFactory) : IWineryR
                 winery.RegisterDate,
                 winery.Latitude,
                 winery.Longitude,
+                winery.Address,
                 winery.LogoImageId,
                 winery.BannerImageId,
                 NameKey = nameKey
@@ -153,6 +154,7 @@ public class WineryRepository(IDbConnectionFactory connectionFactory) : IWineryR
                 website = @Website,
                 latitude = @Latitude,
                 longitude = @Longitude,
+                address = @Address,
                 name_key = @NameKey
             WHERE id = @Id;
             """;
@@ -168,6 +170,7 @@ public class WineryRepository(IDbConnectionFactory connectionFactory) : IWineryR
                 winery.Website,
                 winery.Latitude,
                 winery.Longitude,
+                winery.Address,
                 NameKey = nameKey
             }, cancellationToken: ct));
         return rowsAffected > 0;
