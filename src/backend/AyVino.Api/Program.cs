@@ -73,6 +73,8 @@ using AyVino.Api.Features.Sensory.Repositories;
 using AyVino.Api.Features.Sensory.Services;
 using FluentMigrator.Runner;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 
@@ -81,6 +83,25 @@ JwtSecurityTokenHandler.DefaultInboundClaimTypeMap.Clear();
 DapperConfiguration.Configure();
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 1 * 1024 * 1024;
+    options.Limits.MaxConcurrentConnections = 200;
+    options.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(15);
+});
+
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = 6 * 1024 * 1024;
+});
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    // En producción detrás de Cloudflare o reverse proxy, agregar los rangos de IP del proxy a KnownIPNetworks/KnownProxies.
+});
 
 
 builder.Logging.ClearProviders(); // Elimina los duplicados por defecto
@@ -95,8 +116,15 @@ builder.Services.ConfigureJsonOptions();
 
 // CORS configuration
 const string frontendCorsPolicy = "FrontendPolicy";
-var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
-    ?? ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:5174", "http://127.0.0.1:5174", "http://localhost:3000", "http://127.0.0.1:3000"];
+var configuredOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+if (!builder.Environment.IsDevelopment() && (configuredOrigins is null || configuredOrigins.Length == 0))
+{
+    throw new InvalidOperationException("Configuración CORS 'Cors:AllowedOrigins' no encontrada o vacía en producción.");
+}
+
+var allowedOrigins = configuredOrigins is { Length: > 0 }
+    ? configuredOrigins
+    : ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:5174", "http://127.0.0.1:5174", "http://localhost:3000", "http://127.0.0.1:3000"];
 
 builder.Services.AddCors(options =>
 {
@@ -105,7 +133,6 @@ builder.Services.AddCors(options =>
         policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
               .AllowAnyMethod()
-              .AllowCredentials()
               .WithExposedHeaders(HttpResponseExtensions.TotalCountHeader);
     });
 });
@@ -117,6 +144,21 @@ builder.Services.AddOpenApi();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+    {
+        var ipAddress = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: ipAddress,
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 120,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            });
+    });
+
     options.AddPolicy("AuthLimit", context =>
     {
         var ipAddress = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
@@ -128,6 +170,48 @@ builder.Services.AddRateLimiter(options =>
                 PermitLimit = 15,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
+            });
+    });
+
+    options.AddPolicy("RegisterLimit", context =>
+    {
+        var ipAddress = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: ipAddress,
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(15),
+                QueueLimit = 0
+            });
+    });
+
+    options.AddPolicy("UploadLimit", context =>
+    {
+        var ipAddress = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: ipAddress,
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            });
+    });
+
+    options.AddPolicy("SearchLimit", context =>
+    {
+        var ipAddress = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: ipAddress,
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 60,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 2
             });
     });
 
@@ -198,8 +282,8 @@ builder.Services.AddAuthentication(options =>
 })
 .AddJwtBearer(options =>
 {
-    options.RequireHttpsMetadata = false;
-    options.SaveToken = true;
+    options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+    options.SaveToken = false;
     options.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuerSigningKey = true,
@@ -354,6 +438,20 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+// Forwarded Headers (debe ser el primer middleware para que RateLimiter, Logging y HttpsRedirection vean la IP y esquema reales)
+app.UseForwardedHeaders();
+
+// Security Headers
+app.Use(async (context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers["X-Content-Type-Options"] = "nosniff";
+    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    headers["X-Frame-Options"] = "DENY";
+    headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()";
+    await next();
+});
+
 // Global Exception Handler & Status Code Pages Middleware
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -372,6 +470,7 @@ app.UseHttpLogging(); // Debe ir al inicio del pipeline, antes de UseAuthenticat
 
 if (!app.Environment.IsDevelopment())
 {
+    app.UseHsts();
     app.UseHttpsRedirection();
 }
 

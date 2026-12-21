@@ -10,6 +10,7 @@ using AyVino.Api.Features.Users.DTOs;
 using AyVino.Api.Features.Users.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 
 namespace AyVino.Api.Features.Users.Endpoints;
@@ -28,6 +29,7 @@ public static class UserEndpoints
             return Results.Created("/api/users/me", createdUser);
         })
         .AllowAnonymous()
+        .RequireRateLimiting("RegisterLimit")
         .WithName("RegisterUser")
         .WithSummary("Registra un nuevo usuario con sus credenciales");
 
@@ -79,6 +81,8 @@ public static class UserEndpoints
             return Results.Ok(new { imageId });
         })
         .DisableAntiforgery()
+        .RequireRateLimiting("UploadLimit")
+        .WithMetadata(new RequestSizeLimitAttribute(6 * 1024 * 1024))
         .WithName("UploadMyAvatar")
         .WithSummary("Sube una foto de perfil personalizada para el usuario autenticado");
 

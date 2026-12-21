@@ -9,6 +9,7 @@ using AyVino.Api.Features.Wineries.DTOs;
 using AyVino.Api.Features.Wineries.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 
 namespace AyVino.Api.Features.Wineries.Endpoints;
@@ -39,6 +40,7 @@ public static class WineryEndpoints
         group.MapGet("/suggest", async (string? q, IWineryService service, CancellationToken ct) =>
             Results.Ok(await service.SuggestAsync(q, ct)))
             .AllowAnonymous()
+            .RequireRateLimiting("SearchLimit")
             .WithName("SuggestWineries")
             .WithSummary("Sugiere hasta 5 bodegas registradas y aprobadas por coincidencia tolerante.");
 
@@ -62,6 +64,7 @@ public static class WineryEndpoints
             return Results.Created($"/api/wineries/{created.Winery.Id}", created);
         })
             .AllowAnonymous()
+            .RequireRateLimiting("RegisterLimit")
             .WithName("RegisterWinery")
             .WithSummary("Creates a User (Role=Winery) and its associated Winery in a single flow, returns a JWT.");
 
@@ -102,6 +105,8 @@ public static class WineryEndpoints
         })
             .RequireAuthorization()
             .DisableAntiforgery()
+            .RequireRateLimiting("UploadLimit")
+            .WithMetadata(new RequestSizeLimitAttribute(6 * 1024 * 1024))
             .WithName("UploadWineryLogo")
             .WithSummary("Sube o reemplaza el logo de una bodega.");
 
@@ -123,6 +128,8 @@ public static class WineryEndpoints
         })
             .RequireAuthorization()
             .DisableAntiforgery()
+            .RequireRateLimiting("UploadLimit")
+            .WithMetadata(new RequestSizeLimitAttribute(6 * 1024 * 1024))
             .WithName("UploadWineryBanner")
             .WithSummary("Sube o reemplaza el banner de una bodega.");
 

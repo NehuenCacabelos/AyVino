@@ -78,11 +78,13 @@ public static class WineEndpoints
                 : await service.SearchCatalogPagedAsync(search, name, winery, year, wineType, pageNumber.GetValueOrDefault(1), pageSize.GetValueOrDefault(12), user.GetActorOrNull(), grapeId, stateId, wineryId, origin, ct);
             return response.OkWithTotalCount(result.Items, result.TotalCount);
         })
+            .RequireRateLimiting("SearchLimit")
             .WithName("SearchWines")
             .WithSummary("Busca vinos por nombre, bodega, año y/o tipo — reemplaza el escaneo de etiqueta en la versión web.");
 
         group.MapGet("/check-duplicate", async (string? name, string? winery, string? wineType, int? mainGrapeId, IWineService service, CancellationToken ct) =>
             Results.Ok(await service.CheckDuplicateAsync(name, winery, wineType, mainGrapeId, ct)))
+            .RequireRateLimiting("SearchLimit")
             .WithName("CheckWineDuplicate")
             .WithSummary("Busca etiquetas existentes similares por nombre, bodega y opcionalmente tipo/uva para evitar duplicados.");
 

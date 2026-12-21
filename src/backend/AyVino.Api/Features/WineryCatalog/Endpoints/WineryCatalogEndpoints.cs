@@ -28,6 +28,7 @@ public static class WineryCatalogEndpoints
             return Results.Ok(profile);
         })
         .AllowAnonymous()
+        .RequireRateLimiting("SearchLimit")
         .WithName("GetWineryPublicProfile")
         .WithSummary("Devuelve el perfil público de una bodega con seguidores, totales y valoración agregada.");
 
@@ -50,6 +51,7 @@ public static class WineryCatalogEndpoints
             return Results.Ok(catalog);
         })
         .AllowAnonymous()
+        .RequireRateLimiting("SearchLimit")
         .WithName("GetWineryPublicCatalog")
         .WithSummary("Devuelve el catálogo público paginado de una bodega con filtros del servidor, añadas y uvas.");
 

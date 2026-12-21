@@ -42,6 +42,7 @@ public static class AuthEndpoints
             await authService.RevokeAsync(request, ipAddress, ct);
             return Results.NoContent();
         })
+        .RequireRateLimiting("AuthLimit")
         .WithName("Revoke")
         .WithSummary("Revoca manualmente un token de refresco (logout)");
 

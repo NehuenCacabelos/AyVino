@@ -9,6 +9,7 @@ using AyVino.Api.Features.Wines.DTOs;
 using AyVino.Api.Features.Wines.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 
 namespace AyVino.Api.Features.Wines.Endpoints;
@@ -76,6 +77,8 @@ public static class WineVintageEndpoints
         })
             .RequireAuthorization()
             .DisableAntiforgery()
+            .RequireRateLimiting("UploadLimit")
+            .WithMetadata(new RequestSizeLimitAttribute(6 * 1024 * 1024))
             .WithName("UploadVintageImage")
             .WithSummary("Sube o reemplaza la imagen de una cosecha.");
 
