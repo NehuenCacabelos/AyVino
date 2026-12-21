@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { imageUrl, WINE_IMAGE_VERSION } from '@/lib/image';
+import { imageUrl, IMAGES_API_BASE, resolveImagesApiBase, WINE_IMAGE_VERSION } from '@/lib/image';
 
 describe('imageUrl helper', () => {
   it('returns null if imageId is null, undefined, or empty string', () => {
@@ -9,29 +9,37 @@ describe('imageUrl helper', () => {
     expect(imageUrl('   ')).toBeNull();
   });
 
+  it('resolves API base URL without duplicating /api', () => {
+    expect(resolveImagesApiBase('https://api.ayvino.com.ar/api', true)).toBe('https://api.ayvino.com.ar/api');
+    expect(resolveImagesApiBase('https://api.ayvino.com.ar/', true)).toBe('https://api.ayvino.com.ar/api');
+    expect(resolveImagesApiBase('https://api.ayvino.com.ar', true)).toBe('https://api.ayvino.com.ar/api');
+    expect(resolveImagesApiBase(undefined, true)).toBe('https://api.ayvino.com.ar/api');
+    expect(resolveImagesApiBase(undefined, false)).toBe('http://localhost:5230/api');
+  });
+
   it('falls back to card variant when no variant is provided', () => {
     const id = '123e4567-e89b-12d3-a456-426614174000';
-    expect(imageUrl(id)).toBe(`/api/images/${id}?variant=card&v=${WINE_IMAGE_VERSION}`);
+    expect(imageUrl(id)).toBe(`${IMAGES_API_BASE}/images/${id}?variant=card&v=${WINE_IMAGE_VERSION}`);
   });
 
   it('generates the exact delivery URL for wine variants (card, detail, thumb)', () => {
     const id = '123e4567-e89b-12d3-a456-426614174000';
-    expect(imageUrl(id, 'card')).toBe(`/api/images/${id}?variant=card&v=${WINE_IMAGE_VERSION}`);
-    expect(imageUrl(id, 'detail')).toBe(`/api/images/${id}?variant=detail&v=${WINE_IMAGE_VERSION}`);
-    expect(imageUrl(id, 'thumb')).toBe(`/api/images/${id}?variant=thumb&v=${WINE_IMAGE_VERSION}`);
+    expect(imageUrl(id, 'card')).toBe(`${IMAGES_API_BASE}/images/${id}?variant=card&v=${WINE_IMAGE_VERSION}`);
+    expect(imageUrl(id, 'detail')).toBe(`${IMAGES_API_BASE}/images/${id}?variant=detail&v=${WINE_IMAGE_VERSION}`);
+    expect(imageUrl(id, 'thumb')).toBe(`${IMAGES_API_BASE}/images/${id}?variant=thumb&v=${WINE_IMAGE_VERSION}`);
   });
 
   it('falls back to card when unknown variant is passed and preserves bottle for out-of-scope compatibility', () => {
     const id = '123e4567-e89b-12d3-a456-426614174000';
-    expect(imageUrl(id, 'bottle')).toBe(`/api/images/${id}?variant=bottle&v=${WINE_IMAGE_VERSION}`);
-    expect(imageUrl(id, 'unknown_variant' as unknown as Parameters<typeof imageUrl>[1])).toBe(`/api/images/${id}?variant=card&v=${WINE_IMAGE_VERSION}`);
+    expect(imageUrl(id, 'bottle')).toBe(`${IMAGES_API_BASE}/images/${id}?variant=bottle&v=${WINE_IMAGE_VERSION}`);
+    expect(imageUrl(id, 'unknown_variant' as unknown as Parameters<typeof imageUrl>[1])).toBe(`${IMAGES_API_BASE}/images/${id}?variant=card&v=${WINE_IMAGE_VERSION}`);
   });
 
   it('preserves out-of-scope variants (avatar, logo, banner)', () => {
     const id = '123e4567-e89b-12d3-a456-426614174000';
-    expect(imageUrl(id, 'logo')).toBe(`/api/images/${id}?variant=logo`);
-    expect(imageUrl(id, 'avatar')).toBe(`/api/images/${id}?variant=avatar`);
-    expect(imageUrl(id, 'banner')).toBe(`/api/images/${id}?variant=banner`);
+    expect(imageUrl(id, 'logo')).toBe(`${IMAGES_API_BASE}/images/${id}?variant=logo`);
+    expect(imageUrl(id, 'avatar')).toBe(`${IMAGES_API_BASE}/images/${id}?variant=avatar`);
+    expect(imageUrl(id, 'banner')).toBe(`${IMAGES_API_BASE}/images/${id}?variant=banner`);
   });
 
   it('never outputs e_make_transparent or b_transparent in any generated URL', () => {

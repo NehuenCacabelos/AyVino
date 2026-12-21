@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import WineCard from '@/features/wines/components/WineCard';
 import DashboardWineCard from '@/features/dashboard/components/DashboardWineCard';
 import WineDetailView from '@/features/wines/components/WineDetailView';
-import { imageUrl, WINE_IMAGE_VERSION } from '@/lib/image';
+import { imageUrl, IMAGES_API_BASE, WINE_IMAGE_VERSION } from '@/lib/image';
 import type { CuratedWine, DashboardWine } from '@/types/wine';
 import type { EditorialWine } from '@/features/wines/data/editorialWines';
 
@@ -74,16 +74,16 @@ describe('Bloque U12 - Presentación y Uniformidad de Imágenes de Vinos', () =>
   describe('1. Variantes y helper imageUrl', () => {
     it('construye URLs con variante card, detail y thumb usando la versión vigente', () => {
       const id = 'sample-uuid-42';
-      expect(imageUrl(id, 'card')).toBe(`/api/images/${id}?variant=card&v=${WINE_IMAGE_VERSION}`);
-      expect(imageUrl(id, 'detail')).toBe(`/api/images/${id}?variant=detail&v=${WINE_IMAGE_VERSION}`);
-      expect(imageUrl(id, 'thumb')).toBe(`/api/images/${id}?variant=thumb&v=${WINE_IMAGE_VERSION}`);
+      expect(imageUrl(id, 'card')).toBe(`${IMAGES_API_BASE}/images/${id}?variant=card&v=${WINE_IMAGE_VERSION}`);
+      expect(imageUrl(id, 'detail')).toBe(`${IMAGES_API_BASE}/images/${id}?variant=detail&v=${WINE_IMAGE_VERSION}`);
+      expect(imageUrl(id, 'thumb')).toBe(`${IMAGES_API_BASE}/images/${id}?variant=thumb&v=${WINE_IMAGE_VERSION}`);
     });
 
     it('variante ausente o desconocida cae en card, y bottle mantiene compatibilidad', () => {
       const id = 'sample-uuid-42';
-      expect(imageUrl(id)).toBe(`/api/images/${id}?variant=card&v=${WINE_IMAGE_VERSION}`);
-      expect(imageUrl(id, 'bottle')).toBe(`/api/images/${id}?variant=bottle&v=${WINE_IMAGE_VERSION}`);
-      expect(imageUrl(id, 'desconocida' as unknown as Parameters<typeof imageUrl>[1])).toBe(`/api/images/${id}?variant=card&v=${WINE_IMAGE_VERSION}`);
+      expect(imageUrl(id)).toBe(`${IMAGES_API_BASE}/images/${id}?variant=card&v=${WINE_IMAGE_VERSION}`);
+      expect(imageUrl(id, 'bottle')).toBe(`${IMAGES_API_BASE}/images/${id}?variant=bottle&v=${WINE_IMAGE_VERSION}`);
+      expect(imageUrl(id, 'desconocida' as unknown as Parameters<typeof imageUrl>[1])).toBe(`${IMAGES_API_BASE}/images/${id}?variant=card&v=${WINE_IMAGE_VERSION}`);
     });
 
     it('id vacío o nulo retorna null para activar el fallback del componente', () => {

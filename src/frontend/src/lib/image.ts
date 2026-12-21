@@ -12,6 +12,20 @@ export const BOTTLE_IMAGE_VERSION = WINE_IMAGE_VERSION;
 export const WINE_VARIANTS: readonly ImageVariant[] = ['card', 'detail', 'thumb'] as const;
 
 /**
+ * Resuelve la URL base del endpoint de imágenes a partir de VITE_API_URL
+ * (evitando duplicar `/api`) y usando https://api.ayvino.com.ar en producción como respaldo.
+ */
+export function resolveImagesApiBase(rawApiUrl?: string | null, isProd: boolean = import.meta.env.PROD): string {
+  const trimmed = (rawApiUrl ?? '').trim().replace(/\/+$/, '');
+  if (!trimmed) {
+    return isProd ? 'https://api.ayvino.com.ar/api' : 'http://localhost:5230/api';
+  }
+  return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
+}
+
+export const IMAGES_API_BASE = resolveImagesApiBase(import.meta.env.VITE_API_URL, import.meta.env.PROD);
+
+/**
  * Centraliza la construcción de URLs de entrega de imágenes.
  * - Una variante desconocida o ausente cae en 'card'.
  * - Un identificador vacío, null o undefined retorna null (disparando el fallback visual correspondiente).
@@ -24,7 +38,7 @@ export function imageUrl(
 ): string | null {
   if (!imageId || imageId.trim() === '') return null;
   const cleanId = encodeURIComponent(imageId.trim());
-  const base = `/api/images/${cleanId}`;
+  const base = `${IMAGES_API_BASE}/images/${cleanId}`;
 
   // Si no se especifica variante, cae en 'card'
   if (!variant) {
