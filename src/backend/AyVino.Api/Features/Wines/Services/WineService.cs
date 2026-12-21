@@ -1,6 +1,7 @@
 using AyVino.Api.Common.Exceptions;
 using AyVino.Api.Common.Models;
 using AyVino.Api.Common.Security;
+using AyVino.Api.Common.Text;
 using AyVino.Api.Features.Grapes.Repositories;
 using AyVino.Api.Features.Locations.Repositories;
 using AyVino.Api.Features.Wineries.Enums;
@@ -66,6 +67,12 @@ public class WineService(
 
     public async Task<WineResponseDto> CreateAsync(CreateWineRequestDto dto, Actor actor, CancellationToken ct = default)
     {
+        dto = dto with
+        {
+            Name = TextNormalizer.ToTitleCase(dto.Name),
+            WineryNameText = TextNormalizer.ToTitleCaseOrNull(dto.WineryNameText)
+        };
+
         var wineType = await ValidateLabelAsync(dto.Name, dto.WineType, dto.WineryId, dto.LocationId, ct);
 
         ApprovalStatus approvalStatus;
@@ -126,6 +133,12 @@ public class WineService(
             if (dto.WineryId != existing.WineryId)
                 throw new ForbiddenException("Solo un administrador puede cambiar la bodega de un vino.");
         }
+
+        dto = dto with
+        {
+            Name = TextNormalizer.ToTitleCase(dto.Name),
+            WineryNameText = TextNormalizer.ToTitleCaseOrNull(dto.WineryNameText)
+        };
 
         var wineType = await ValidateLabelAsync(dto.Name, dto.WineType, dto.WineryId, dto.LocationId, ct);
         var sourceType = dto.WineryId.HasValue ? SourceType.Official : SourceType.Community;

@@ -75,6 +75,12 @@ Documentación viva de los ajustes de interfaz en el área de bodega (`/bodega/*
 - **Actualización de región sin pérdida de metadatos (`WineryConfigPage.tsx` + `PATCH /api/wineries/{id}/location`)**: `"Región y terruño"` utiliza el endpoint parcial `PATCH /api/wineries/{id}/location` para conservar intactos `foundationYear`, `website`, `description` y `name`.
 - **Sincronización automática de catálogo tras mutaciones (`WineryCatalogContext.tsx`, `WineDetailView.tsx`, `WineryClaimPage.tsx`)**: `WineryCatalogContext.reload()` ejecuta un refresco silencioso y esperable (`Promise<void>`) invocado tras crear, editar, eliminar o moderar vinos/cosechas y al reclamar vinos comunitarios, manteniendo actualizados `/bodega/dashboard`, `/bodega/vinos` y `/bodega/perfil` sin recargar la página.
 
+## Refactorización editorial del encabezado de `/bodega/dashboard` (`feat/estetica-bodega`)
+
+- **Header de bodega con acciones integradas (`WineryDashboardPage.tsx`)**: se incorporaron a la derecha del bloque de logo/nombre/ubicación las acciones `Ver perfil público ↗` (enlace de texto limpio a la izquierda, o `Perfil público (en revisión)` deshabilitado cuando no está aprobada) y `+ Publicar etiqueta` (botón primario borgoña a la derecha).
+- **Franja editorial de métricas (`WineryKpiRibbon.tsx`)**: se reemplazaron las 4 tarjetas con íconos circulares por una franja horizontal única con líneas divisorias finas (`borderTop`/`borderBottom` `rgba(255,255,255,0.10)` y divisores verticales en desktop). Las métricas interactivas (`/bodega/vinos`, `/bodega/seguidores`, `/bodega/puntajes`) incluyen flecha discreta `↗`, `cursor: pointer` y realce en hover, mientras que `Cosechas` permanece estática (`cursor: default`).
+- **Barras operativas a ancho completo (`WineryQuickActions.tsx`)**: se eliminó el título `"Accesos Rápidos"` y se ubicó sobre `"Etiquetas Registradas"` una grilla de 2 columnas (`gridTemplateColumns: 1fr` / `repeat(2, 1fr)`) con barras compactas de una sola línea: indicador ámbar + `[N] vinos con datos pendientes` + `Completar →` (`/bodega/vinos?datos=incompletos`) cuando `incompleteCount > 0`, y `Reclamar vinos comunitarios` + `Revisar →` / `Reclamar →` (`/bodega/reclamar`).
+
 
 
 

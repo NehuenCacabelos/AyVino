@@ -21,7 +21,7 @@ describe('WineryKpiRibbon', () => {
       </MemoryRouter>
     );
 
-    const skeletons = container.querySelectorAll('.animate-pulse');
+    const skeletons = container.querySelectorAll('.MuiSkeleton-root');
     expect(skeletons.length).toBeGreaterThan(0);
   });
 

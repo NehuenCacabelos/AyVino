@@ -3,6 +3,7 @@ using AyVino.Api.Common.Exceptions;
 using AyVino.Api.Common.Models;
 using AyVino.Api.Common.Security.Hashing;
 using AyVino.Api.Common.Constants;
+using AyVino.Api.Common.Text;
 using AyVino.Api.Features.Users.DTOs;
 using AyVino.Api.Features.Users.Enums;
 using AyVino.Api.Features.Users.Repositories;
@@ -26,7 +27,8 @@ public partial class UserService(IUserRepository userRepository, IPasswordHasher
         ValidateCreateUserRequest(dto);
 
         var normalizedEmail = dto.Email.Trim().ToLowerInvariant();
-        var normalizedUsername = dto.Username.Trim();
+        var normalizedUsername = TextNormalizer.ToTitleCase(dto.Username);
+        dto = dto with { Username = normalizedUsername };
 
         if (await userRepository.ExistsByEmailAsync(normalizedEmail, ct))
         {
@@ -168,7 +170,7 @@ public partial class UserService(IUserRepository userRepository, IPasswordHasher
         var existingUser = await userRepository.GetByIdAsync(id, ct)
             ?? throw new NotFoundException($"Usuario con ID {id} no encontrado.");
 
-        var normalizedUsername = dto.Username.Trim();
+        var normalizedUsername = TextNormalizer.ToTitleCase(dto.Username);
         if (!existingUser.Username.Equals(normalizedUsername, StringComparison.OrdinalIgnoreCase)
             && await userRepository.ExistsByUsernameAsync(normalizedUsername, ct))
         {

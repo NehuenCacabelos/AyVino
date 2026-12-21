@@ -2,6 +2,7 @@ using AyVino.Api.Common.Exceptions;
 using AyVino.Api.Common.Models;
 using AyVino.Api.Common.Security;
 using AyVino.Api.Common.Security.Jwt;
+using AyVino.Api.Common.Text;
 using AyVino.Api.Features.Locations.Repositories;
 using AyVino.Api.Features.Locations.Services;
 using AyVino.Api.Features.Users.DTOs;
@@ -97,7 +98,9 @@ public class WineryService(
 
     public async Task<WineryResponseDto> CreateAsync(CreateWineryRequestDto dto, CancellationToken ct = default)
     {
-        ValidateName(dto.Name);
+        var normalizedName = TextNormalizer.ToTitleCase(dto.Name);
+        ValidateName(normalizedName);
+        dto = dto with { Name = normalizedName };
         var (locationId, latitude, longitude) = await ResolveLocationChoiceAsync(dto.LocationId, dto.Latitude, dto.Longitude, isRequired: true, ct);
 
         var winery = dto.ToEntity(locationId, latitude, longitude, userId: null);
@@ -108,7 +111,8 @@ public class WineryService(
 
     public async Task<WineryResponseDto> UpdateAsync(int id, UpdateWineryRequestDto dto, Actor actor, CancellationToken ct = default)
     {
-        ValidateName(dto.Name);
+        var normalizedName = TextNormalizer.ToTitleCase(dto.Name);
+        ValidateName(normalizedName);
 
         var existing = await wineryRepository.GetByIdAsync(id, ct)
             ?? throw new NotFoundException($"Winery with ID {id} not found.");
@@ -142,7 +146,7 @@ public class WineryService(
 
         var winery = existing with
         {
-            Name = dto.Name,
+            Name = normalizedName,
             Description = dto.Description,
             LocationId = targetLocationId,
             Latitude = targetLatitude,
@@ -232,7 +236,8 @@ public class WineryService(
 
     public async Task<RegisterWineryResponseDto> RegisterWineryAsync(RegisterWineryRequestDto dto, CancellationToken ct = default)
     {
-        ValidateName(dto.WineryName);
+        var normalizedWineryName = TextNormalizer.ToTitleCase(dto.WineryName);
+        ValidateName(normalizedWineryName);
         var (locationId, latitude, longitude) = await ResolveLocationChoiceAsync(dto.LocationId, dto.Latitude, dto.Longitude, isRequired: true, ct);
 
         var createdUser = await userService.RegisterAsync(
@@ -243,7 +248,7 @@ public class WineryService(
         {
             var wineryEntity = new Winery
             {
-                Name = dto.WineryName,
+                Name = normalizedWineryName,
                 Description = dto.Description,
                 LocationId = locationId,
                 Latitude = latitude,

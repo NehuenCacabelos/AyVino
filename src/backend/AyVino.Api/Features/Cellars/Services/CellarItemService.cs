@@ -1,4 +1,5 @@
 using AyVino.Api.Common.Exceptions;
+using AyVino.Api.Common.Text;
 using AyVino.Api.Features.Cellars.DTOs;
 using AyVino.Api.Features.Cellars.Models;
 using AyVino.Api.Features.Cellars.Repositories;
@@ -356,9 +357,9 @@ public class CellarItemService(
     {
         var wineEntity = new Wine
         {
-            Name = name,
+            Name = TextNormalizer.ToTitleCase(name),
             WineType = parsedWineType,
-            WineryNameText = wineryName,
+            WineryNameText = TextNormalizer.ToTitleCaseOrNull(wineryName),
             WineryId = null,
             SourceType = SourceType.Community
         };

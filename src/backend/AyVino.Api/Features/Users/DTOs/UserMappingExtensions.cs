@@ -1,4 +1,5 @@
 using AyVino.Api.Common.Constants;
+using AyVino.Api.Common.Text;
 using AyVino.Api.Features.Users.Models;
 
 namespace AyVino.Api.Features.Users.DTOs;
@@ -20,7 +21,7 @@ public static class UserMappingExtensions
     {
         return new User
         {
-            Username = dto.Username.Trim(),
+            Username = TextNormalizer.ToTitleCase(dto.Username),
             Email = dto.Email.Trim().ToLowerInvariant(),
             Role = string.IsNullOrWhiteSpace(dto.Role) ? "User" : dto.Role.Trim(),
             RegisterDate = DateTime.UtcNow,

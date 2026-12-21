@@ -1,3 +1,4 @@
+using AyVino.Api.Common.Text;
 using AyVino.Api.Features.Wineries.Enums;
 using AyVino.Api.Features.Wineries.Models;
 
@@ -7,7 +8,7 @@ public static class WineryMappingExtensions
 {
     public static Winery ToEntity(this CreateWineryRequestDto dto, int locationId, decimal? latitude, decimal? longitude, int? userId) => new()
     {
-        Name = dto.Name,
+        Name = TextNormalizer.ToTitleCase(dto.Name),
         Description = dto.Description,
         LocationId = locationId,
         Latitude = latitude,
