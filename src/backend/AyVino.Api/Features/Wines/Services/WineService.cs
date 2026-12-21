@@ -324,6 +324,13 @@ public class WineService(
 
     public async Task<PagedResult<CatalogWineItemDto>> SearchCatalogPagedAsync(string? search, string? name, string? winery, int? year, string? wineType, int pageNumber, int pageSize, Actor? actor, int? grapeId, int? stateId, int? wineryId, string? origin, decimal? minRating, decimal? maxRating = null, CancellationToken ct = default)
     {
+        if ((!string.IsNullOrWhiteSpace(search) && search.Trim().Length > 150) ||
+            (!string.IsNullOrWhiteSpace(name) && name.Trim().Length > 150) ||
+            (!string.IsNullOrWhiteSpace(winery) && winery.Trim().Length > 150))
+        {
+            throw new ValidationException("Los términos de búsqueda no pueden superar los 150 caracteres.");
+        }
+
         if (minRating is < 0 or > 5)
         {
             throw new ValidationException("minRating debe estar entre 0 y 5.");
@@ -385,6 +392,12 @@ public class WineService(
 
     public async Task<WineDuplicateCheckResponseDto> CheckDuplicateAsync(string? name, string? winery, string? wineType, int? mainGrapeId = null, CancellationToken ct = default)
     {
+        if ((!string.IsNullOrWhiteSpace(name) && name.Trim().Length > 150) ||
+            (!string.IsNullOrWhiteSpace(winery) && winery.Trim().Length > 150))
+        {
+            throw new ValidationException("Los términos de búsqueda no pueden superar los 150 caracteres.");
+        }
+
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(winery))
         {
             return new WineDuplicateCheckResponseDto(false, null, Array.Empty<int>());

@@ -351,6 +351,11 @@ public class WineryService(
 
     public async Task<IReadOnlyList<WinerySuggestItemDto>> SuggestAsync(string? query, CancellationToken ct = default)
     {
+        if (!string.IsNullOrWhiteSpace(query) && query.Trim().Length > 100)
+        {
+            throw new ValidationException("El término de búsqueda no puede superar los 100 caracteres.");
+        }
+
         var key = WineLabelNormalizer.ToSearchKey(query);
         if (key.Length < 2)
         {

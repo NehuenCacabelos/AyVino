@@ -204,6 +204,11 @@ public class WineryCatalogService(IWineryCatalogRepository repository) : IWinery
             throw new ValidationException("pageSize debe estar entre 1 y 50.");
         }
 
+        if (!string.IsNullOrWhiteSpace(query.Search) && query.Search.Trim().Length > 100)
+        {
+            throw new ValidationException("El término de búsqueda no puede superar los 100 caracteres.");
+        }
+
         var winery = await repository.GetWineryPublicProfileRowAsync(wineryId, ct)
             ?? throw new NotFoundException("Esta bodega no está disponible.");
 

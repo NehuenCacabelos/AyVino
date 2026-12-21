@@ -7,7 +7,8 @@ public static class CatalogEndpoints
     public static IEndpointRouteBuilder MapCatalogEndpoints(this IEndpointRouteBuilder app)
     {
         var catalogGroup = app.MapGroup("/api/catalog")
-            .WithTags("Catalog");
+            .WithTags("Catalog")
+            .RequireRateLimiting("SearchLimit");
 
         catalogGroup.MapGet("/filters", async (ICatalogService service, CancellationToken ct) =>
             Results.Ok(await service.GetFiltersAsync(ct)))
@@ -33,7 +34,8 @@ public static class CatalogEndpoints
             .WithSummary("Obtiene el feed paginado de bodegas rotadas aleatoriamente por seed, incluyendo el bloque fijo de Vinos de la Comunidad en la página 1.");
 
         var searchGroup = app.MapGroup("/api/search")
-            .WithTags("Search");
+            .WithTags("Search")
+            .RequireRateLimiting("SearchLimit");
 
         searchGroup.MapGet("/suggestions", async (
             string? q,

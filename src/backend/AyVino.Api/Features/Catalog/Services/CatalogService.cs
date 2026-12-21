@@ -37,6 +37,11 @@ public class CatalogService(
             return new SearchSuggestionsResponseDto([], [], [], []);
         }
 
+        if (q.Trim().Length > 100)
+        {
+            throw new ValidationException("El término de búsqueda no puede superar los 100 caracteres.");
+        }
+
         var searchKey = WineLabelNormalizer.ToSearchKey(q);
         if (searchKey.Length < 2)
         {
