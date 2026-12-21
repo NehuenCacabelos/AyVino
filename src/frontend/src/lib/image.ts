@@ -24,6 +24,20 @@ export function resolveImagesApiBase(rawApiUrl?: string | null, isProd: boolean 
 }
 
 export const IMAGES_API_BASE = resolveImagesApiBase(import.meta.env.VITE_API_URL, import.meta.env.PROD);
+export const API_ORIGIN = IMAGES_API_BASE.replace(/\/api$/, '');
+
+/**
+ * Resuelve una URL de imagen proveniente de la API (por ejemplo `/api/images/...?variant=card`)
+ * anteponiendo el origen del backend cuando es una ruta relativa a `/api/`.
+ */
+export function resolveImageSrc(src: string | null | undefined): string | null {
+  if (!src || src.trim() === '') return null;
+  const trimmed = src.trim();
+  if (trimmed.startsWith('/api/')) {
+    return `${API_ORIGIN}${trimmed}`;
+  }
+  return trimmed;
+}
 
 /**
  * Centraliza la construcción de URLs de entrega de imágenes.

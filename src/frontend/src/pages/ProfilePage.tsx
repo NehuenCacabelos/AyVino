@@ -17,7 +17,7 @@ import {
 import { useAuth } from '../features/auth';
 import ProfileTopBar from '../components/layout/ProfileTopBar';
 import { getAvatarUrl } from '../lib/avatar';
-import { imageUrl } from '../lib/image';
+import { imageUrl, resolveImageSrc } from '../lib/image';
 import {
   getPublicUserProfileApi,
   getPublicCellarItemsApi,
@@ -40,11 +40,12 @@ function ShowcaseWineBottle({ src, alt, variant = 'card' }: { src?: string | nul
   const [hasError, setHasError] = useState(false);
 
   const effectiveSrc = useMemo(() => {
-    if (!src) return null;
+    const resolved = resolveImageSrc(src);
+    if (!resolved) return null;
     if (variant === 'thumb') {
-      return src.replace('variant=card', 'variant=thumb').replace('variant=bottle', 'variant=thumb');
+      return resolved.replace('variant=card', 'variant=thumb').replace('variant=bottle', 'variant=thumb');
     }
-    return src;
+    return resolved;
   }, [src, variant]);
 
   return (

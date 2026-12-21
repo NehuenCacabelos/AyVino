@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { imageUrl, IMAGES_API_BASE, resolveImagesApiBase, WINE_IMAGE_VERSION } from '@/lib/image';
+import { API_ORIGIN, imageUrl, IMAGES_API_BASE, resolveImageSrc, resolveImagesApiBase, WINE_IMAGE_VERSION } from '@/lib/image';
 
 describe('imageUrl helper', () => {
   it('returns null if imageId is null, undefined, or empty string', () => {
@@ -15,6 +15,9 @@ describe('imageUrl helper', () => {
     expect(resolveImagesApiBase('https://api.ayvino.com.ar', true)).toBe('https://api.ayvino.com.ar/api');
     expect(resolveImagesApiBase(undefined, true)).toBe('https://api.ayvino.com.ar/api');
     expect(resolveImagesApiBase(undefined, false)).toBe('http://localhost:5230/api');
+    expect(resolveImageSrc('/api/images/abc?variant=card')).toBe(`${API_ORIGIN}/api/images/abc?variant=card`);
+    expect(resolveImageSrc('https://res.cloudinary.com/demo/image.webp')).toBe('https://res.cloudinary.com/demo/image.webp');
+    expect(resolveImageSrc(null)).toBeNull();
   });
 
   it('falls back to card variant when no variant is provided', () => {

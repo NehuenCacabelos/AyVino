@@ -5,6 +5,7 @@ import BottleVector from './BottleVector';
 import type { DashboardWine } from '../../../types/wine';
 import { normalizeWineSlug } from '../../wines';
 import { apiClient } from '../../../services/apiClient';
+import { resolveImageSrc } from '../../../lib/image';
 
 export type WineStatusChipTone = 'emerald' | 'amber' | 'neutral' | 'rose';
 
@@ -152,9 +153,9 @@ export default function DashboardWineCard({
                 ))}
               </div>
             )}
-            {wine.imageUrl && !hasError ? (
+            {resolveImageSrc(wine.imageUrl) && !hasError ? (
               <img
-                src={wine.imageUrl}
+                src={resolveImageSrc(wine.imageUrl)!}
                 alt={wine.name}
                 onError={() => setHasError(true)}
                 className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"

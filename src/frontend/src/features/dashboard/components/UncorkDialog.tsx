@@ -3,7 +3,7 @@ import { X, Wine as WineIcon, Sparkles, Heart, Minus, Plus } from 'lucide-react'
 import BottleVector from './BottleVector';
 import RatingInput from '../../../components/RatingInput';
 import { formatRating, normalizeRating } from '../../../lib/formatRating';
-import { imageUrl } from '../../../lib/image';
+import { imageUrl, resolveImageSrc } from '../../../lib/image';
 import { getMyVintageReview, type ReviewResponseDto } from '../../../features/wines';
 import type { DashboardWine, UncorkSubmission } from '../../../types/wine';
 
@@ -173,9 +173,9 @@ export default function UncorkDialog({ wine, onClose, onSave }: UncorkDialogProp
               <div className="absolute inset-0 h-64 w-48 rounded-full bg-wine-800/25 blur-3xl pointer-events-none" />
 
               <div className="relative z-10 flex items-center justify-center">
-                {!hasImageError && (wine.imageUrl || (wine.imageId ? imageUrl(wine.imageId, 'detail') : null)) ? (
+                {!hasImageError && (resolveImageSrc(wine.imageUrl) || (wine.imageId ? imageUrl(wine.imageId, 'detail') : null)) ? (
                   <img
-                    src={wine.imageUrl || (wine.imageId ? imageUrl(wine.imageId, 'detail')! : '')}
+                    src={resolveImageSrc(wine.imageUrl) || (wine.imageId ? imageUrl(wine.imageId, 'detail')! : '')}
                     alt={wine.name}
                     onError={() => imageKey && setFailedImageWineKey(imageKey)}
                     className="h-64 sm:h-72 w-auto object-contain drop-shadow-2xl relative z-10 transition-transform duration-300"

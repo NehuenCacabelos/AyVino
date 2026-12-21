@@ -4,6 +4,7 @@ import { X, Star, MapPin, ShieldCheck } from 'lucide-react';
 import type { CuratedWine } from '../../../types/wine';
 import type { AuthMode } from '../../auth';
 import WineBottleSilhouette from './WineBottleSilhouette';
+import { resolveImageSrc } from '../../../lib/image';
 
 interface WineDetailModalProps {
   wine: CuratedWine | null;
@@ -101,9 +102,9 @@ export default function WineDetailModal({ wine, onClose }: WineDetailModalProps)
 
           {/* Visualización de la botella real con sombra profunda */}
           <div className="relative z-10 flex items-center justify-center my-auto py-3 min-h-[220px] sm:min-h-[260px]">
-            {wine.imageUrl ? (
+            {resolveImageSrc(wine.imageUrl) ? (
               <img
-                src={wine.imageUrl}
+                src={resolveImageSrc(wine.imageUrl)!}
                 alt={wine.name}
                 loading="lazy"
                 decoding="async"
